@@ -25,10 +25,10 @@ jobs:
         working-directory: frontend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"               # satisfies engines: ^20.19 || >=22.12 (Vite 8 + React 19)
           cache: "npm"
