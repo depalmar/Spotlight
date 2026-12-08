@@ -365,6 +365,41 @@ class TestEnvSettings:
         assert any("TAVILY_API_KEY" in c for c in calls)
         assert not any("SERPER_API_KEY" in c for c in calls)  # empty key not saved
 
+    def test_get_env_masks_firecrawl_key(self, client):
+        with patch("os.getenv") as mock_env:
+            mock_env.side_effect = lambda key, default="": {
+                "FIRECRAWL_API_KEY": "fc-secretvalue-1234",
+            }.get(key, default)
+            data = client.get("/api/settings/env").json()
+        assert "••••••••" in data["FIRECRAWL_API_KEY"]
+        assert "secretvalue" not in data["FIRECRAWL_API_KEY"]
+
+    def test_get_env_firecrawl_placeholder_is_unset(self, client):
+        with patch("os.getenv") as mock_env:
+            mock_env.side_effect = lambda key, default="": {
+                "FIRECRAWL_API_KEY": "your-firecrawl-key",
+            }.get(key, default)
+            data = client.get("/api/settings/env").json()
+        assert data["FIRECRAWL_API_KEY"] == ""
+
+    def test_put_env_persists_firecrawl_key_but_not_mask(self, client):
+        import config
+        base = {
+            "AI_PROVIDER": "gemini", "CHAT_AI_PROVIDER": "gemini",
+            "ANTHROPIC_API_KEY": "", "GOOGLE_API_KEY": "", "OPENAI_API_KEY": "",
+        }
+        with patch("api.set_key") as mock_set, \
+             patch("importlib.reload"), \
+             patch("dotenv.load_dotenv"), \
+             patch.object(config, "FIRECRAWL_API_KEY", ""):
+            assert client.put("/api/settings/env", json={**base, "FIRECRAWL_API_KEY": "fc-realkey"}).status_code == 200
+            saved = [c for c in mock_set.call_args_list if c.args[1] == "FIRECRAWL_API_KEY"]
+            assert len(saved) == 1 and saved[0].args[2] == "fc-realkey"
+            assert config.FIRECRAWL_API_KEY == "fc-realkey"
+            mock_set.reset_mock()
+            client.put("/api/settings/env", json={**base, "FIRECRAWL_API_KEY": "fc-r••••••••key1"})
+            assert not any(c.args[1] == "FIRECRAWL_API_KEY" for c in mock_set.call_args_list)
+
 
 class TestSuggestEndpoints:
     def test_suggest_companies(self, client):
@@ -536,6 +571,32 @@ class TestKeyTesting:
         with patch.object(config, "BRAVE_API_KEY", "bad-key"), \
              patch("httpx.get", return_value=resp):
             data = client.post("/api/settings/test-key", json={"provider": "brave"}).json()
+        assert data["status"] == "error"
+        assert "HTTP 401" in data["message"]
+
+    def test_firecrawl_without_key_reports_error(self, client):
+        import config
+        with patch.object(config, "FIRECRAWL_API_KEY", ""), patch("httpx.get") as get:
+            data = client.post("/api/settings/test-key", json={"provider": "firecrawl"}).json()
+        assert data["status"] == "error"
+        assert "No key saved" in data["message"]
+        get.assert_not_called()
+
+    def test_firecrawl_key_uses_free_credit_check(self, client):
+        import config
+        resp = MagicMock(status_code=200, text="{}")
+        with patch.object(config, "FIRECRAWL_API_KEY", "fc-good"), \
+             patch("httpx.get", return_value=resp) as get:
+            data = client.post("/api/settings/test-key", json={"provider": "firecrawl"}).json()
+        assert data["status"] == "ok"
+        assert get.call_args.args[0] == "https://api.firecrawl.dev/v2/team/credit-usage"
+        assert get.call_args.kwargs["headers"]["Authorization"] == "Bearer fc-good"
+
+    def test_firecrawl_rejected_key(self, client):
+        import config
+        resp = MagicMock(status_code=401, text="Unauthorized")
+        with patch.object(config, "FIRECRAWL_API_KEY", "fc-bad"), patch("httpx.get", return_value=resp):
+            data = client.post("/api/settings/test-key", json={"provider": "firecrawl"}).json()
         assert data["status"] == "error"
         assert "HTTP 401" in data["message"]
 

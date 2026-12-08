@@ -1026,6 +1026,7 @@ def api_analytics_insights() -> dict[str, str]:
 _SECRET_KEYS = {
     "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
     "BRAVE_API_KEY", "TAVILY_API_KEY", "SERPER_API_KEY",
+    "FIRECRAWL_API_KEY",
 }
 _MASK = "••••••••"
 
@@ -1055,6 +1056,7 @@ async def api_get_env() -> dict[str, str]:
         "SEARCH_PROVIDER": os.getenv("SEARCH_PROVIDER", "brave"),
         "TAVILY_API_KEY": _mask_key(env_api_key("TAVILY_API_KEY")),
         "SERPER_API_KEY": _mask_key(env_api_key("SERPER_API_KEY")),
+        "FIRECRAWL_API_KEY": _mask_key(env_api_key("FIRECRAWL_API_KEY")),
         # A stale/retired saved model id is reported as the current default.
         "GEMINI_MODEL": resolve_model("GEMINI_MODEL", os.getenv("GEMINI_MODEL")),
         "CLAUDE_MODEL": resolve_model("CLAUDE_MODEL", os.getenv("CLAUDE_MODEL")),
@@ -1076,6 +1078,7 @@ class EnvRequest(BaseModel):
     SEARCH_PROVIDER: str = "brave"
     TAVILY_API_KEY: str = ""
     SERPER_API_KEY: str = ""
+    FIRECRAWL_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-4-hydrogen"
     CLAUDE_MODEL: str = "claude-sonnet-5-5"
     GPT_MODEL: str = "gpt-6-luna"
@@ -1121,6 +1124,8 @@ async def api_put_env(payload: EnvRequest):
         set_key(str(env_path), "TAVILY_API_KEY", payload.TAVILY_API_KEY)
     if _should_save_key(payload.SERPER_API_KEY):
         set_key(str(env_path), "SERPER_API_KEY", payload.SERPER_API_KEY)
+    if _should_save_key(payload.FIRECRAWL_API_KEY):
+        set_key(str(env_path), "FIRECRAWL_API_KEY", payload.FIRECRAWL_API_KEY)
     set_key(str(env_path), "GEMINI_MODEL", payload.GEMINI_MODEL)
     set_key(str(env_path), "CLAUDE_MODEL", payload.CLAUDE_MODEL)
     set_key(str(env_path), "GPT_MODEL", payload.GPT_MODEL)
@@ -1158,6 +1163,8 @@ async def api_put_env(payload: EnvRequest):
         config.TAVILY_API_KEY = payload.TAVILY_API_KEY
     if _should_save_key(payload.SERPER_API_KEY):
         config.SERPER_API_KEY = payload.SERPER_API_KEY
+    if _should_save_key(payload.FIRECRAWL_API_KEY):
+        config.FIRECRAWL_API_KEY = payload.FIRECRAWL_API_KEY
     config.GEMINI_MODEL = payload.GEMINI_MODEL
     config.CLAUDE_MODEL = payload.CLAUDE_MODEL
     config.GPT_MODEL = payload.GPT_MODEL
@@ -1165,7 +1172,7 @@ async def api_put_env(payload: EnvRequest):
     return {"status": "ok"}
 
 class TestKeyRequest(BaseModel):
-    provider: str  # anthropic | gemini | openai | brave | tavily | serper
+    provider: str  # anthropic | gemini | openai | brave | tavily | serper | firecrawl
 
 
 @app.post("/api/settings/test-key")
@@ -1219,6 +1226,19 @@ def api_test_key(payload: TestKeyRequest) -> dict[str, Any]:
             if r.status_code == 200:
                 return {"status": "ok", "message": f"{provider.title()} responded (HTTP 200)."}
             return _err(f"{provider.title()} rejected the key (HTTP {r.status_code}): {r.text[:120]}")
+
+        if provider == "firecrawl":
+            if not cfg.FIRECRAWL_API_KEY:
+                return _err("No key saved for this provider — enter it and Save Settings first.")
+            # Free auth check (no scrape credits used):
+            # https://docs.firecrawl.dev/api-reference/endpoint/credit-usage
+            r = httpx.get(
+                "https://api.firecrawl.dev/v2/team/credit-usage",
+                headers={"Authorization": f"Bearer {cfg.FIRECRAWL_API_KEY}"}, timeout=15.0,
+            )
+            if r.status_code == 200:
+                return {"status": "ok", "message": "Firecrawl responded (HTTP 200)."}
+            return _err(f"Firecrawl rejected the key (HTTP {r.status_code}): {r.text[:120]}")
 
         raise HTTPException(status_code=400, detail=f"Unknown provider: {provider!r}")
     except HTTPException:

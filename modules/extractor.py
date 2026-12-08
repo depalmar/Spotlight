@@ -146,8 +146,9 @@ def _get_following_redirects(url: str, headers: dict, max_redirects: int = 5) ->
 def _fetch_url(url: str) -> str:
     """Fetch a URL and return its HTML content.
 
-    Tries plain httpx first (fast). Falls back to Playwright headless Chromium
-    if the response looks JS-gated (SPA job boards like Ashby, Greenhouse, Lever).
+    Tries plain httpx first (fast). If that fails or the page looks JS-gated
+    (SPA job boards like Ashby, Greenhouse, Lever), falls back to Firecrawl
+    when FIRECRAWL_API_KEY is set, then to Playwright headless Chromium.
     """
     _assert_fetchable_url(url)
     headers = {
@@ -161,18 +162,102 @@ def _fetch_url(url: str) -> str:
         html = response.text
     except (httpx.HTTPStatusError, httpx.RequestError) as e:
         status = getattr(getattr(e, "response", None), "status_code", None)
-        logger.warning("httpx failed (%s) — trying Playwright: %s", status or "network error", url)
+        logger.warning("httpx failed (%s): %s", status or "network error", url)
+        firecrawl_html = _try_firecrawl(url)
+        if firecrawl_html is not None:
+            return firecrawl_html
+        logger.info("Trying Playwright: %s", url)
         try:
-            return _fetch_url_with_playwright(url)
+            html = _fetch_url_with_playwright(url)
         except Exception as pw_err:
             raise RuntimeError(
                 f"Could not fetch URL (HTTP {status or 'error'}, Playwright also failed): {url}"
             ) from pw_err
+        logger.info("Fetched with Playwright: %s", url)
+        return html
 
     if _is_js_gated(html):
-        logger.info("JS-gated page detected — retrying with Playwright: %s", url)
+        logger.info("JS-gated page detected: %s", url)
+        firecrawl_html = _try_firecrawl(url)
+        if firecrawl_html is not None:
+            return firecrawl_html
+        logger.info("Retrying with Playwright: %s", url)
         html = _fetch_url_with_playwright(url)
+        logger.info("Fetched with Playwright: %s", url)
+        return html
 
+    logger.info("Fetched with httpx: %s", url)
+    return html
+
+
+# Firecrawl scrape API (v2). Docs: https://docs.firecrawl.dev/api-reference/endpoint/scrape
+# POST {"url", "formats": ["html"], "onlyMainContent", "timeout" (ms)} with
+# "Authorization: Bearer <key>"; 200 -> {"success": true, "data": {"html": ...,
+# "metadata": {"statusCode": ...}}}. Errors: 400/402/403/408/429/5xx.
+FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
+_FIRECRAWL_TIMEOUT_MS = 30000  # server-side scrape budget
+_FIRECRAWL_HTTP_TIMEOUT = 45.0  # client-side ceiling, includes queueing
+
+
+def _firecrawl_key() -> str:
+    """Current Firecrawl key (read at call time so Settings changes apply live)."""
+    import config
+    return getattr(config, "FIRECRAWL_API_KEY", "") or ""
+
+
+def _try_firecrawl(url: str) -> str | None:
+    """Return usable HTML from Firecrawl, or None if unset/failed/unusable.
+
+    Never raises: any Firecrawl problem falls through to Playwright.
+    """
+    if not _firecrawl_key():
+        return None
+    try:
+        html = _fetch_url_with_firecrawl(url)
+    except Exception as e:  # noqa: BLE001 - any failure means "fall back"
+        logger.warning("Firecrawl failed (%s) — falling back to Playwright: %s", type(e).__name__, url)
+        return None
+    if _is_js_gated(html):
+        logger.warning("Firecrawl returned an unusable page — falling back to Playwright: %s", url)
+        return None
+    logger.info("Fetched with Firecrawl: %s", url)
+    return html
+
+
+def _fetch_url_with_firecrawl(url: str) -> str:
+    """Fetch rendered HTML for ``url`` via the Firecrawl scrape API.
+
+    The URL is re-validated with the same SSRF guard as the local fetchers, so
+    non-HTTP(S) or private/internal URLs are never sent to Firecrawl.
+    """
+    _assert_fetchable_url(url)
+    key = _firecrawl_key()
+    if not key:
+        raise RuntimeError("FIRECRAWL_API_KEY is not set")
+    response = httpx.post(
+        FIRECRAWL_SCRAPE_URL,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json={
+            "url": url,
+            "formats": ["html"],
+            # Keep the full page; _clean_html does its own boilerplate removal.
+            "onlyMainContent": False,
+            "timeout": _FIRECRAWL_TIMEOUT_MS,
+        },
+        timeout=_FIRECRAWL_HTTP_TIMEOUT,
+    )
+    if response.status_code != 200:
+        raise RuntimeError(f"Firecrawl HTTP {response.status_code}")
+    payload = response.json()
+    if not payload.get("success"):
+        raise RuntimeError("Firecrawl reported failure")
+    data = payload.get("data") or {}
+    target_status = (data.get("metadata") or {}).get("statusCode")
+    if isinstance(target_status, int) and target_status >= 400:
+        raise RuntimeError(f"Target page returned HTTP {target_status} via Firecrawl")
+    html = data.get("html") or ""
+    if not html.strip():
+        raise RuntimeError("Firecrawl returned no HTML")
     return html
 
 

@@ -14,7 +14,7 @@ const SettingsView = () => {
   const updateCriterion = (id, patch) => setCriteria(rows => rows.map(r => (r._id === id ? { ...r, ...patch } : r)));
   const [searchConfig, setSearchConfig] = useState({ search_queries: [] });
   const [resumeJson, setResumeJson] = useState('{}');
-  const [env, setEnv] = useState({ AI_PROVIDER: 'gemini', CHAT_AI_PROVIDER: 'gemini', ANTHROPIC_API_KEY: '', GOOGLE_API_KEY: '', OPENAI_API_KEY: '', BRAVE_API_KEY: '', SEARCH_PROVIDER: 'brave', TAVILY_API_KEY: '', SERPER_API_KEY: '', ...DEFAULT_MODELS, TARGET_COMP_FLOOR: '100000', TARGET_COMP_CEILING: '200000', SCORING_WEIGHTS: '40,30,20,10', POLLING_ENABLED: 'false', POLLING_INTERVAL_HOURS: '6' });
+  const [env, setEnv] = useState({ AI_PROVIDER: 'gemini', CHAT_AI_PROVIDER: 'gemini', ANTHROPIC_API_KEY: '', GOOGLE_API_KEY: '', OPENAI_API_KEY: '', BRAVE_API_KEY: '', SEARCH_PROVIDER: 'brave', TAVILY_API_KEY: '', SERPER_API_KEY: '', FIRECRAWL_API_KEY: '', ...DEFAULT_MODELS, TARGET_COMP_FLOOR: '100000', TARGET_COMP_CEILING: '200000', SCORING_WEIGHTS: '40,30,20,10', POLLING_ENABLED: 'false', POLLING_INTERVAL_HOURS: '6' });
   const [saving, setSaving] = useState(false);
   const [uploadingDocx, setUploadingDocx] = useState(false);
   const [suggestingCompanies, setSuggestingCompanies] = useState(false);
@@ -49,6 +49,7 @@ const SettingsView = () => {
     BRAVE_API_KEY: 'https://brave.com/search/api/',
     TAVILY_API_KEY: 'https://app.tavily.com/',
     SERPER_API_KEY: 'https://serper.dev/api-key',
+    FIRECRAWL_API_KEY: 'https://www.firecrawl.dev/app/api-keys',
   };
   const renderKeyLabel = (text, envKey) => (
     <div className="flex items-center justify-between mb-1.5">
@@ -661,6 +662,18 @@ const SettingsView = () => {
                 onChange={(e) => setEnv({ ...env, SERPER_API_KEY: e.target.value })}
               />
               {renderKeyTest('serper')}
+            </div>
+            <div>
+              {renderKeyLabel('Firecrawl API key (optional)', 'FIRECRAWL_API_KEY')}
+              <input
+                type="password"
+                placeholder="fc-..."
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                value={env.FIRECRAWL_API_KEY || ''}
+                onChange={(e) => setEnv({ ...env, FIRECRAWL_API_KEY: e.target.value })}
+              />
+              <p className="text-xs text-slate-500 mt-1.5">Used to read job pages that need JavaScript or block simple requests. Without it, Spotlight uses a local headless browser.</p>
+              {renderKeyTest('firecrawl')}
             </div>
           </div>
         </div>
