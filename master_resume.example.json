@@ -1,0 +1,69 @@
+{
+  "contact": {
+    "name": "Jane Doe",
+    "location": "San Francisco, CA",
+    "email": "jane.doe@example.com",
+    "linkedin": "linkedin.com/in/janedoe",
+    "github": "github.com/janedoe"
+  },
+  "summary": "Experienced software engineer with 8+ years building scalable web applications and distributed systems. Passionate about clean architecture, developer tooling, and mentoring junior engineers.",
+  "experience": [
+    {
+      "title": "Senior Software Engineer",
+      "company": "Acme Corp",
+      "dates": "Jan 2022 \u2013 Present",
+      "bullets": [
+        "Lead backend team of 5 engineers building microservices handling 10M+ daily requests.",
+        "Designed and implemented event-driven architecture reducing latency by 40%.",
+        "Mentored 3 junior engineers through promotion cycles."
+      ]
+    },
+    {
+      "title": "Software Engineer",
+      "company": "StartupCo",
+      "dates": "Jun 2018 \u2013 Dec 2021",
+      "bullets": [
+        "Built core API platform from scratch serving 500k+ users.",
+        "Implemented CI/CD pipeline reducing deployment time from 2 hours to 15 minutes.",
+        "Led migration from monolith to microservices architecture."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.S. Computer Science",
+      "school": "State University",
+      "year": "2018"
+    }
+  ],
+  "certifications": [
+    "AWS Solutions Architect",
+    "Kubernetes Administrator"
+  ],
+  "skills": {
+    "languages": [
+      "Python",
+      "TypeScript",
+      "Go",
+      "SQL"
+    ],
+    "frameworks": [
+      "React",
+      "FastAPI",
+      "Django",
+      "Node.js"
+    ],
+    "infrastructure": [
+      "AWS",
+      "Docker",
+      "Kubernetes",
+      "Terraform"
+    ],
+    "tools": [
+      "Git",
+      "PostgreSQL",
+      "Redis",
+      "Kafka"
+    ]
+  }
+}

@@ -1,0 +1,1301 @@
+"""FastAPI sidecar for webhook ingestion from browser extension."""
+
+import base64
+import contextlib
+import io
+import logging
+import os
+import sqlite3
+import threading
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+import docx
+from dotenv import set_key
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+import db
+from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
+from modules.ai_client import call_ai, call_ai_json
+from modules.extractor import extract_job, extract_job_from_html
+from modules.scorer import score_job
+
+logger = logging.getLogger(__name__)
+
+API_SECRET = os.getenv("SPOTLIGHT_API_SECRET", "")
+
+_ALLOWED_ORIGINS = [
+    "http://localhost:8501",
+    "http://127.0.0.1:8501",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+    # chrome-extension origins are matched via allow_origin_regex below
+    # (exact-string wildcards don't work in allow_origins).
+]
+
+# Simple in-memory rate limiter: IP -> list of timestamps
+_rate_store: dict[str, list[float]] = defaultdict(list)
+_RATE_LIMIT = 30  # max requests
+_RATE_WINDOW = 60  # per seconds
+
+app = FastAPI(title="Spotlight Webhook API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_ALLOWED_ORIGINS,
+    allow_origin_regex=r"^chrome-extension://.*$",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+_MAX_BODY_BYTES = 20 * 1024 * 1024  # 20 MB ceiling on any single request body
+
+
+@app.middleware("http")
+async def _limit_body_size(request: Request, call_next):
+    """Reject oversized bodies up-front (DoS guard for /ingest HTML + docx upload)."""
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        with contextlib.suppress(ValueError):
+            if int(content_length) > _MAX_BODY_BYTES:
+                return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def _require_api_secret(request: Request, call_next):
+    """Enforce the API secret (when one is configured) across the whole /api/* surface.
+
+    A no-op when SPOTLIGHT_API_SECRET is unset (the default for local use).
+    OPTIONS preflight is allowed through so CORS still works.
+    """
+    if (
+        API_SECRET
+        and request.method != "OPTIONS"
+        and request.url.path.startswith("/api/")
+        and request.headers.get("X-API-Secret") != API_SECRET
+    ):
+        return JSONResponse(status_code=401, content={"detail": "Invalid or missing API secret"})
+    return await call_next(request)
+
+
+def _server_error(e: Exception, status_code: int = 500, public: str = "Internal server error") -> HTTPException:
+    """Log the real error server-side and return a client-safe HTTPException."""
+    logger.exception("Request failed: %s", e)
+    return HTTPException(status_code=status_code, detail=public)
+
+
+def _check_rate_limit(client_ip: str) -> None:
+    """Raise 429 if the client exceeds the rate limit."""
+    now = time.time()
+    # Opportunistically evict stale IP buckets so the store can't grow unbounded.
+    if len(_rate_store) > 1024:
+        for ip in [k for k, ts in list(_rate_store.items()) if not ts or now - ts[-1] >= _RATE_WINDOW]:
+            del _rate_store[ip]
+    recent = [t for t in _rate_store.get(client_ip, []) if now - t < _RATE_WINDOW]
+    if len(recent) >= _RATE_LIMIT:
+        _rate_store[client_ip] = recent
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    recent.append(now)
+    _rate_store[client_ip] = recent
+
+
+def _check_auth(request: Request) -> None:
+    """Validate API secret if one is configured."""
+    if API_SECRET and request.headers.get("X-API-Secret") != API_SECRET:
+        raise HTTPException(status_code=401, detail="Invalid or missing API secret")
+
+
+class IngestRequest(BaseModel):
+    """Request body for job ingestion."""
+    url: str = Field(max_length=4096)
+    title: str | None = Field(default=None, max_length=2048)
+    html: str | None = Field(default=None, max_length=3_000_000)
+
+
+class IngestResponse(BaseModel):
+    """Response for job ingestion."""
+    status: str
+    message: str
+    job_id: int | None = None
+
+
+@app.post("/ingest", response_model=IngestResponse)
+async def ingest_job(request: IngestRequest, raw_request: Request) -> IngestResponse:
+    """Ingest a job from the browser extension.
+
+    Accepts URL and optional HTML content. Processes asynchronously
+    and returns 200 immediately.
+    """
+    _check_auth(raw_request)
+    _check_rate_limit(raw_request.client.host if raw_request.client else "unknown")
+
+    if db.job_exists_by_url(request.url):
+        return IngestResponse(
+            status="duplicate",
+            message=f"Job at {request.url} already exists.",
+        )
+
+    thread = threading.Thread(
+        target=_process_job,
+        args=(request.url, request.title, request.html),
+        daemon=True,
+    )
+    thread.start()
+
+    return IngestResponse(
+        status="queued",
+        message="Job queued for processing.",
+    )
+
+
+@app.get("/health")
+async def health() -> dict:
+    """Health check endpoint."""
+    return {"status": "ok"}
+
+
+@app.get("/jobs")
+async def list_jobs(raw_request: Request) -> list[dict]:
+    """List all jobs (for extension to check status)."""
+    _check_auth(raw_request)
+    return db.get_all_jobs()
+
+
+def _process_job(url: str, title: str | None, html: str | None) -> None:
+    """Process a job in the background — extract, score, save."""
+    try:
+        if html:
+            extracted = extract_job_from_html(html)
+            extracted["url"] = url
+        else:
+            extracted = extract_job(url)
+
+        if title and not extracted.get("title"):
+            extracted["title"] = title
+
+        scores = score_job(extracted)
+        db.create_job(
+            title=extracted["title"],
+            company=extracted["company"],
+            url=url,
+            source="browser_extension",
+            location=extracted.get("location"),
+            remote_policy=extracted.get("remote_policy"),
+            description_raw=extracted.get("description_raw"),
+            requirements=extracted.get("requirements", []),
+            tech_stack=extracted.get("tech_stack", []),
+            salary_posted_min=extracted.get("salary_posted_min"),
+            salary_posted_max=extracted.get("salary_posted_max"),
+            **scores,
+        )
+        logger.info("Processed job: %s at %s", extracted["title"], extracted["company"])
+    except sqlite3.IntegrityError:
+        # Lost a dedup race with a concurrent ingest of the same URL — not an error.
+        logger.info("Job already exists (concurrent ingest), skipping: %s", url)
+    except Exception as e:
+        logger.error("Failed to process job from %s: %s", url, e)
+        with contextlib.suppress(Exception):
+            db.log_activity(
+                None, "ingest_failed",
+                f"Failed to process {url}: {e}",
+            )
+
+
+class JobUpdateRequest(BaseModel):
+    """Fields that can be updated from the frontend."""
+
+    status: str | None = None
+    follow_up_date: str | None = None
+    interview_notes: str | None = None
+    company_notes: str | None = None
+    archived: bool | None = None
+    contacts: list[dict[str, Any]] | None = None
+
+
+@app.get("/api/jobs")
+async def api_list_jobs(
+    status: str | None = None,
+    remote_only: bool = False,
+    min_score: float | None = None,
+    search: str | None = None,
+) -> list[dict[str, Any]]:
+    """List jobs for the React dashboard."""
+    return db.get_all_jobs(
+        status=status,
+        remote_only=remote_only,
+        min_score=min_score,
+        search=search,
+    )
+
+
+@app.get("/api/jobs/{job_id}")
+async def api_get_job(job_id: int) -> dict[str, Any]:
+    """Get a single job by ID."""
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
+@app.patch("/api/jobs/{job_id}")
+async def api_update_job(job_id: int, payload: JobUpdateRequest) -> dict[str, str]:
+    """Update mutable job fields."""
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if not updates:
+        return {"status": "noop", "message": "No fields to update"}
+
+    db.update_job(job_id, **updates)
+    return {"status": "ok", "message": "Job updated"}
+
+
+
+@app.post("/api/jobs/{job_id}/enrich")
+def api_enrich_job(job_id: int) -> dict[str, Any]:
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    try:
+        from modules.enrichment import enrich_job
+        from modules.scorer import score_job
+
+        result = enrich_job(job)
+        if result:
+            db.update_job(job_id, **result)
+            db.log_activity(job_id, "enriched", f"Company intel fetched for {job['company']}")
+
+            # Rescore after enriching
+            updated = db.get_job(job_id)
+            new_scores = score_job(updated)
+            db.update_job(job_id, **new_scores)
+            db.log_activity(job_id, "scored", f"Re-scored with intel: {new_scores['score_total']}")
+
+            return {"status": "success", "message": "Enriched successfully", "job": db.get_job(job_id)}
+        else:
+            return {"status": "no_data", "message": "No enrichment data found"}
+    except Exception as e:
+        raise _server_error(e) from e
+
+@app.post("/api/jobs/{job_id}/interview-prep")
+def api_generate_interview_prep(job_id: int) -> dict[str, Any]:
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    try:
+        from modules.interview_prep import generate_interview_questions
+        questions = generate_interview_questions(job)
+
+        # Format and append to interview notes
+        formatted = "\n\n=== AI Interview Prep ===\n\n"
+        for k, v in questions.items():
+            formatted += f"** {k.replace('_', ' ').title()} **\n"
+            for q in v:
+                formatted += f"- {q}\n"
+            formatted += "\n"
+
+        existing_notes = job.get("interview_notes") or ""
+        new_notes = (existing_notes + formatted).strip()
+        db.update_job(job_id, interview_notes=new_notes)
+
+        return {"status": "success", "new_notes": new_notes}
+    except Exception as e:
+        raise _server_error(e) from e
+
+@app.post("/api/jobs/{job_id}/format-description")
+def api_format_description(job_id: int) -> dict:
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    try:
+        import markdown as md_lib
+
+        import config
+        from modules.ai_client import call_ai
+
+        raw_text = job.get("description_raw") or job.get("description") or ""
+        if not raw_text.strip():
+            raise HTTPException(status_code=400, detail="No description text to format.")
+
+        prompt = (
+            "You are a helpful AI formatting a job description for a candidate. "
+            "1. Start by providing a brief '## AI Analysis' section (2-3 bullet points) evaluating the job's most critical requirements or red flags.\n"
+            "2. Below that, format the following job description into clean, well-structured Markdown (use headings like '## Responsibilities', '## Requirements', and nice bulleted lists).\n"
+            "3. Do NOT include generic conversational text, just output the final markdown.\n\n"
+            f"Job Description:\n{raw_text[:8000]}"
+        )
+
+        formatted_md = call_ai(prompt, max_tokens=2000, provider_name=config.AI_PROVIDER)
+        formatted_html = md_lib.markdown(formatted_md, extensions=["extra", "nl2br"])
+        db.update_job(job_id, description_formatted=formatted_html)
+
+        return {"status": "success", "description_formatted": formatted_html}
+    except Exception as e:
+        raise _server_error(e) from e
+
+@app.delete("/api/jobs/{job_id}")
+async def api_delete_job(job_id: int) -> dict[str, str]:
+    """Delete a job."""
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    db.delete_job(job_id)
+    return {"status": "ok", "message": "Job deleted"}
+
+
+_last_poll_result: dict[str, Any] = {}
+
+@app.post("/api/poll")
+async def api_poll_now() -> dict[str, Any]:
+    """Trigger a poll cycle to search for new jobs."""
+    global _last_poll_result
+    try:
+        import json
+
+        from modules.poller import poll_now
+        from modules.search import search_is_configured
+
+        # Polling needs *some* source: a web-search provider (Brave/Tavily/Serper)
+        # or direct ATS feeds in search_config.json. Don't hard-require Brave.
+        try:
+            with open(SEARCH_CONFIG_PATH, encoding="utf-8") as f:
+                has_feeds = bool(json.load(f).get("direct_career_apis"))
+        except Exception:
+            has_feeds = False
+        if not search_is_configured() and not has_feeds:
+            return {
+                "status": "error",
+                "message": "No job source configured. Add a search API key "
+                "(Brave/Tavily/Serper) or direct ATS feeds in search_config.json.",
+            }
+        _last_poll_result = {"status": "running", "added": 0, "skipped": 0, "queries_run": 0}
+        def _run_poll():
+            global _last_poll_result
+            try:
+                result = poll_now()
+                _last_poll_result = {**result, "status": "complete"}
+            except Exception as e:
+                logger.error("Poll failed: %s", e)
+                _last_poll_result = {"status": "error", "message": str(e)}
+        thread = threading.Thread(target=_run_poll, daemon=True)
+        thread.start()
+        return {"status": "started"}
+    except Exception as e:
+        raise _server_error(e) from e
+
+@app.get("/api/poll/status")
+async def api_poll_status() -> dict[str, Any]:
+    """Check the result of the last poll cycle."""
+    return _last_poll_result
+
+
+_rescore_state: dict[str, Any] = {}
+
+@app.post("/api/rescore-all")
+async def api_rescore_all() -> dict[str, Any]:
+    """Re-score every job with the current weights, comp targets, and profile.
+
+    Existing jobs keep their old scores when you change tuning settings; this
+    recomputes them. Runs in the background (re-runs the AI role-fit analysis
+    per job) — poll /api/rescore-all/status for progress.
+    """
+    global _rescore_state
+    # Ensure scoring uses the latest saved profile.
+    with contextlib.suppress(Exception):
+        from modules.scorer import _load_candidate_profile
+        _load_candidate_profile.cache_clear()
+    jobs = db.get_all_jobs(include_archived=True)
+    _rescore_state = {"status": "running", "rescored": 0, "total": len(jobs)}
+
+    def _run_rescore() -> None:
+        global _rescore_state
+        done = 0
+        for job in jobs:
+            try:
+                db.update_job(job["id"], **score_job(job))
+            except Exception as e:
+                logger.warning("Re-score failed for job %s: %s", job.get("id"), e)
+            done += 1
+            _rescore_state = {"status": "running", "rescored": done, "total": len(jobs)}
+        _rescore_state = {"status": "complete", "rescored": done, "total": len(jobs)}
+
+    threading.Thread(target=_run_rescore, daemon=True).start()
+    return {"status": "started", "total": len(jobs)}
+
+@app.get("/api/rescore-all/status")
+async def api_rescore_status() -> dict[str, Any]:
+    """Progress of the last re-score-all run."""
+    return _rescore_state
+
+
+class BulkDeleteRequest(BaseModel):
+    job_ids: list[int]
+
+@app.post("/api/jobs/bulk-delete")
+async def api_bulk_delete(payload: BulkDeleteRequest) -> dict[str, Any]:
+    """Delete multiple jobs at once."""
+    deleted = 0
+    for job_id in payload.job_ids:
+        try:
+            job = db.get_job(job_id)
+            if job:
+                db.delete_job(job_id)
+                deleted += 1
+        except Exception:
+            pass
+    return {"status": "ok", "deleted": deleted}
+
+
+@app.post("/api/jobs/{job_id}/tailor")
+def api_tailor_resume(job_id: int) -> dict[str, Any]:
+    """Generate a tailored resume for this job."""
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    try:
+        import json
+        resume = {}
+        try:
+            with open(MASTER_RESUME_PATH, encoding="utf-8") as f:
+                resume = json.load(f)
+        except Exception:
+            raise HTTPException(status_code=400, detail="No master resume found. Upload one in Settings first.") from None
+
+        description = job.get("description_raw") or job.get("description") or ""
+        if not description.strip():
+            raise HTTPException(status_code=400, detail="No job description to tailor against.")
+
+        candidate_name = resume.get("contact", {}).get("name", "Candidate")
+        prompt = (
+            f"You are a senior career strategist tailoring a resume for {candidate_name}.\n\n"
+            f"TARGET ROLE: {job.get('title', '')} at {job.get('company', '')}\n\n"
+            f"JOB DESCRIPTION:\n{description[:5000]}\n\n"
+            f"MASTER RESUME:\n{json.dumps(resume, indent=2)[:8000]}\n\n"
+            "Analyze the job requirements against the resume and produce a tailoring strategy. "
+            "Return ONLY valid JSON with ALL of these keys filled in:\n"
+            "{\n"
+            '  "tailored_summary": "A 2-3 sentence professional summary rewritten specifically for this role",\n'
+            '  "priority_skills": ["skill1", "skill2", ...],  // 8-10 most relevant skills to feature prominently\n'
+            '  "talking_points": [\n'
+            '    "First key selling point connecting candidate experience to a specific job requirement",\n'
+            '    "Second selling point with concrete metrics or achievements from the resume",\n'
+            '    "Third point addressing a unique qualification the candidate brings",\n'
+            '    "Fourth point about leadership, culture fit, or growth trajectory",\n'
+            '    "Fifth point about technical depth or domain expertise"\n'
+            "  ],\n"
+            '  "bullets_to_emphasize": ["Exact bullet text from resume to move to top of each role section"],\n'
+            '  "gaps_to_address": ["Any gaps between JD requirements and resume to prepare for in interviews"],\n'
+            '  "application_strategy": "2-3 sentences on how to position this application — what to emphasize in cover letter, which connections to highlight, angle of approach"\n'
+            "}\n\n"
+            "Be specific and actionable. Reference actual content from both the resume and JD."
+        )
+
+        result = call_ai_json(prompt, max_tokens=6000)
+
+        sections = []
+        sections.append(f"=== Tailored for: {job.get('title', '')} at {job.get('company', '')} ===")
+
+        if result.get('tailored_summary'):
+            sections.append(f"\n📋 TAILORED SUMMARY\n{result['tailored_summary']}")
+
+        skills = result.get('priority_skills', [])
+        if skills:
+            sections.append(f"\n🎯 PRIORITY SKILLS ({len(skills)})\n" + ', '.join(str(s) for s in skills))
+
+        points = result.get('talking_points', [])
+        if points:
+            sections.append("\n💬 TALKING POINTS")
+            for i, p in enumerate(points, 1):
+                sections.append(f"  {i}. {p}")
+
+        bullets = result.get('bullets_to_emphasize', [])
+        if bullets:
+            sections.append("\n📌 BULLETS TO FEATURE")
+            for b in bullets:
+                sections.append(f"  → {b}")
+
+        gaps = result.get('gaps_to_address', [])
+        if gaps:
+            sections.append("\n⚠️ GAPS TO PREPARE FOR")
+            for g in gaps:
+                sections.append(f"  • {g}")
+
+        if result.get('application_strategy'):
+            sections.append(f"\n🎯 APPLICATION STRATEGY\n{result['application_strategy']}")
+
+        notes = '\n'.join(sections)
+        existing = job.get("tailoring_notes") or ""
+        db.update_job(job_id, tailoring_notes=(existing + "\n\n" + notes).strip())
+
+        # Build a downloadable tailored .docx from the strategy — no extra AI
+        # call. Bullets are only reordered (emphasized ones first); the summary
+        # uses the tailored summary. Honors the "reorder, don't modify" rule.
+        resume_path = None
+        with contextlib.suppress(Exception):
+            from modules.tailor import generate_resume_docx
+            tailored = dict(resume)
+            if result.get("tailored_summary"):
+                tailored["summary"] = result["tailored_summary"]
+            emphasize = {str(b) for b in result.get("bullets_to_emphasize", [])}
+            tailored["experience"] = [
+                {**exp, "bullets": (
+                    [b for b in exp.get("bullets", []) if b in emphasize]
+                    + [b for b in exp.get("bullets", []) if b not in emphasize]
+                )} if isinstance(exp, dict) else exp
+                for exp in tailored.get("experience", [])
+            ]
+            out_path = OUTPUT_DIR / f"resume_{job_id}.docx"
+            generate_resume_docx(tailored, str(out_path))
+            resume_path = str(out_path)
+            db.update_job(job_id, tailored_resume_path=resume_path)
+
+        db.log_activity(job_id, "tailored", f"Resume tailored for {job.get('title', '')} at {job.get('company', '')}")
+        return {"status": "success", "result": result, "notes": notes, "resume_path": resume_path}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _server_error(e) from e
+
+
+@app.post("/api/jobs/{job_id}/cover-letter")
+def api_generate_cover_letter(job_id: int) -> dict[str, Any]:
+    """Generate a cover letter for this job."""
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    try:
+        import json
+        resume = {}
+        try:
+            with open(MASTER_RESUME_PATH, encoding="utf-8") as f:
+                resume = json.load(f)
+        except Exception:
+            raise HTTPException(status_code=400, detail="No master resume found.") from None
+
+        description = job.get("description_raw") or job.get("description") or ""
+        candidate_name = resume.get("contact", {}).get("name", "the candidate")
+
+        prompt = (
+            "You are an expert cover letter writer. Write a compelling, personalized cover letter.\n\n"
+            "RULES:\n"
+            "- 3-4 paragraphs, professional but warm tone\n"
+            "- Open with a hook specific to the company/role — not 'I am writing to apply'\n"
+            "- Connect specific candidate experience to job requirements\n"
+            "- Show knowledge of the company and why it's a fit\n"
+            "- Close with confidence and a clear call to action\n"
+            "- Use the candidate's real experience — do not fabricate\n\n"
+            f"CANDIDATE: {candidate_name}\n"
+            f"RESUME SUMMARY: {resume.get('summary', '')}\n"
+            f"KEY SKILLS: {json.dumps(resume.get('skills', {}))[:1000]}\n"
+            f"RECENT ROLE: {json.dumps(resume.get('experience', [{}])[0] if resume.get('experience') else {})[:1500]}\n\n"
+            f"JOB: {job.get('title', '')} at {job.get('company', '')}\n"
+            f"DESCRIPTION:\n{description[:4000]}\n\n"
+            "Return the cover letter as plain text (not JSON). Do not include subject lines or addresses."
+        )
+
+        letter = call_ai(prompt, max_tokens=2000)
+
+        # Render the cover letter to a downloadable .docx (no extra AI call).
+        cover_path = None
+        with contextlib.suppress(Exception):
+            from modules.cover_letter import generate_cover_letter_docx
+            out_path = OUTPUT_DIR / f"cover_letter_{job_id}.docx"
+            generate_cover_letter_docx(letter, str(out_path))
+            cover_path = str(out_path)
+            db.update_job(job_id, cover_letter_path=cover_path)
+
+        existing = job.get("interview_notes") or ""
+        full_notes = (
+            existing + f"\n\n=== Cover Letter for {job.get('company', '')} ===\n\n" + letter
+        ).strip()
+        db.update_job(job_id, interview_notes=full_notes)
+        db.log_activity(job_id, "cover_letter", f"Cover letter generated for {job.get('title', '')} at {job.get('company', '')}")
+        return {"status": "success", "letter": letter, "cover_path": cover_path}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _server_error(e) from e
+
+
+def _download_doc(job_id: int, field: str, prefix: str) -> FileResponse:
+    job = db.get_job(job_id)
+    path = job.get(field) if job else None
+    if not path or not Path(path).exists():
+        raise HTTPException(status_code=404, detail="Not generated yet — run Tailor / Cover Letter first.")
+    return FileResponse(
+        path,
+        filename=f"{prefix}_{job_id}.docx",
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+
+
+@app.get("/api/jobs/{job_id}/resume.docx")
+def api_download_resume(job_id: int) -> FileResponse:
+    """Download the tailored résumé .docx (after running Tailor)."""
+    return _download_doc(job_id, "tailored_resume_path", "resume")
+
+
+@app.get("/api/jobs/{job_id}/cover-letter.docx")
+def api_download_cover_letter(job_id: int) -> FileResponse:
+    """Download the cover letter .docx (after running Cover Letter)."""
+    return _download_doc(job_id, "cover_letter_path", "cover_letter")
+
+
+def _extract_salary_from_text(text: str) -> dict[str, Any]:
+    """Extract salary range from job description text using regex patterns."""
+    import re
+    if not text:
+        return {}
+
+    cleaned = re.sub(r'<[^>]+>', ' ', text)
+    cleaned = cleaned.replace('&mdash;', '—').replace('&ndash;', '–').replace('&#8212;', '—')
+
+    patterns = [
+        r'\$\s*([\d,]+(?:\.\d+)?)\s*[k]?\s*[-–—]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*[k]?\s*(?:USD|usd|per year|annually|/yr|/year)?',
+        r'(?:salary|compensation|pay|range)[:\s]*\$\s*([\d,]+(?:\.\d+)?)\s*[-–—to]+\s*\$?\s*([\d,]+(?:\.\d+)?)',
+        r'(?:Annual Salary)[:\s]*\$\s*([\d,]+(?:\.\d+)?)\s*[-–—]+\s*\$?\s*([\d,]+(?:\.\d+)?)',
+    ]
+
+    for pattern in patterns:
+        matches = re.findall(pattern, cleaned, re.IGNORECASE)
+        for m in matches:
+            try:
+                lo = int(m[0].replace(',', '').replace('.00', '').split('.')[0])
+                hi = int(m[1].replace(',', '').replace('.00', '').split('.')[0])
+                if lo < 1000:
+                    lo *= 1000
+                if hi < 1000:
+                    hi *= 1000
+                if 30000 <= lo <= 900000 and 30000 <= hi <= 900000 and hi >= lo:
+                    return {"salary_posted_min": lo, "salary_posted_max": hi}
+            except (ValueError, IndexError):
+                continue
+    return {}
+
+
+@app.post("/api/settings/suggest-queries")
+def api_suggest_queries() -> dict[str, Any]:
+    """AI-powered search query suggestions based on candidate profile."""
+    try:
+        import json
+        profile = {}
+        try:
+            with open(CANDIDATE_PROFILE_PATH, encoding="utf-8") as f:
+                profile = json.load(f)
+        except Exception:
+            pass
+
+        resume = {}
+        try:
+            with open(MASTER_RESUME_PATH, encoding="utf-8") as f:
+                resume = json.load(f)
+        except Exception:
+            pass
+
+        existing_queries: list[str] = []
+        try:
+            with open(SEARCH_CONFIG_PATH, encoding="utf-8") as f:
+                existing_queries = json.load(f).get("search_queries", [])
+        except Exception:
+            pass
+
+        skills = ', '.join(profile.get('core_skills', []))[:200]
+        titles = ', '.join(profile.get('target_titles', []))[:200]
+        companies = ', '.join(profile.get('preferred_companies', []))[:200]
+        summary = (resume.get('summary') or 'N/A')[:300]
+        existing_str = json.dumps(existing_queries[:20]) if existing_queries else "[]"
+
+        prompt = (
+            f"Generate 15 job search queries for: {titles}. "
+            f"Skills: {skills}. "
+            f"Target companies: {companies or 'any'}. "
+            f"Background: {summary}\n\n"
+            f"EXISTING QUERIES (do NOT repeat these): {existing_str}\n\n"
+            "Include queries with site:lever.co, site:greenhouse.io, company career pages, "
+            "remote variants, and skill-specific combinations.\n\n"
+            "Respond with ONLY a JSON object, no other text:\n"
+            '{"queries":["query 1","query 2","query 3"]}'
+        )
+
+        result = call_ai_json(prompt, max_tokens=2000, retries=3)
+        queries = result.get("queries", [])
+        if not queries and isinstance(result, list):
+            queries = result
+        return {"status": "success", "queries": [str(q) for q in queries if q]}
+    except Exception as e:
+        raise _server_error(e) from e
+
+
+@app.post("/api/settings/suggest-companies")
+def api_suggest_companies() -> dict[str, Any]:
+    """AI-powered company suggestions based on candidate profile and pipeline."""
+    try:
+        import json
+        profile = {}
+        try:
+            with open(CANDIDATE_PROFILE_PATH, encoding="utf-8") as f:
+                profile = json.load(f)
+        except Exception:
+            pass
+
+        resume = {}
+        try:
+            with open(MASTER_RESUME_PATH, encoding="utf-8") as f:
+                resume = json.load(f)
+        except Exception:
+            pass
+
+        jobs = db.get_all_jobs()
+        top_scored = sorted(jobs, key=lambda x: x.get("score_total") or 0, reverse=True)[:15]
+        top_company_scores = {}
+        for j in top_scored:
+            co = j.get("company", "")
+            if co and co not in top_company_scores:
+                top_company_scores[co] = round(float(j.get("score_total") or 0), 1)
+
+        prompt = (
+            "You are a career strategist helping a cybersecurity professional find their ideal employers.\n\n"
+            f"CANDIDATE SKILLS: {', '.join(profile.get('core_skills', []))}\n"
+            f"TARGET TITLES: {', '.join(profile.get('target_titles', []))}\n"
+            f"RESUME SUMMARY: {resume.get('summary', 'N/A')}\n"
+            f"CURRENT PIPELINE ({len(jobs)} jobs across these companies): {', '.join(list(top_company_scores.keys())[:10])}\n"
+            f"TOP SCORING COMPANIES: {json.dumps(top_company_scores)}\n\n"
+            "Based on the candidate's skills, experience, and the types of roles they score highest on, "
+            "suggest 12-15 companies that would be excellent targets for their job search.\n\n"
+            "RULES:\n"
+            "- Include a mix of large tech, AI/ML leaders, cybersecurity firms, and promising startups\n"
+            "- Focus on companies that value the candidate's specific skill set (DFIR, AI security, detection engineering)\n"
+            "- Include companies known for strong security teams and competitive compensation\n"
+            "- Don't just suggest obvious FAANG — include hidden gems and fast-growing companies\n\n"
+            "Return ONLY valid JSON:\n"
+            '{"companies": [{"name": "Company Name", "reason": "1-sentence reason this is a good fit"}]}'
+        )
+
+        result = call_ai_json(prompt, max_tokens=3000)
+        return {"status": "success", "companies": result.get("companies", [])}
+    except Exception as e:
+        raise _server_error(e) from e
+
+
+@app.post("/api/jobs/backfill-salary")
+async def api_backfill_salary() -> dict[str, Any]:
+    """Extract salary data from job descriptions that are missing it."""
+    jobs = db.get_all_jobs()
+    updated = 0
+    for j in jobs:
+        if j.get("salary_posted_min") or j.get("salary_posted_max"):
+            continue
+        desc = j.get("description_raw") or ""
+        salary = _extract_salary_from_text(desc)
+        if salary:
+            db.update_job(j["id"], **salary)
+            updated += 1
+    return {"status": "ok", "updated": updated, "total": len(jobs)}
+
+
+@app.get("/api/stats")
+async def api_stats() -> dict[str, Any]:
+    """Aggregate stats for analytics cards."""
+    stats = db.get_job_stats()
+    jobs = db.get_all_jobs()
+
+    avg_score = 0.0
+    avg_comp = None
+    in_progress = 0
+    rejected = 0
+
+    if jobs:
+        avg_score = sum((j.get("score_total") or 0) for j in jobs) / len(jobs)
+        mids = []
+        for j in jobs:
+            lo = j.get("salary_posted_min") or j.get("salary_estimated_min")
+            hi = j.get("salary_posted_max") or j.get("salary_estimated_max")
+            tc = j.get("salary_estimated_tc")
+            if tc:
+                mids.append(tc)
+            elif lo and hi:
+                mids.append((lo + hi) / 2)
+            elif hi:
+                mids.append(hi)
+            elif lo:
+                mids.append(lo)
+        if mids:
+            avg_comp = int(sum(mids) / len(mids))
+
+        for j in jobs:
+            st = (j.get("status") or "").lower()
+            if st in {"applied", "screen", "interview", "offer"}:
+                in_progress += 1
+            if st in {"rejected", "withdrawn"}:
+                rejected += 1
+
+    return {
+        **stats,
+        "in_progress": in_progress,
+        "rejected_or_withdrawn": rejected,
+        "avg_score": round(avg_score, 1),
+        "avg_comp": avg_comp,
+    }
+
+
+@app.get("/api/activity")
+async def api_activity(limit: int = 30, job_id: int | None = None) -> list[dict[str, Any]]:
+    """Recent activity for timeline views."""
+    return db.get_activity_log(job_id=job_id, limit=limit)
+
+
+class ChatRequest(BaseModel):
+    """Request body for pipeline chat."""
+
+    message: str
+    history: list[dict[str, str]] = []
+
+
+def _build_pipeline_context() -> str:
+    """Build rich pipeline context for API chat."""
+    try:
+        stats = db.get_job_stats()
+        jobs = db.get_all_jobs()
+    except Exception:
+        return "No job data available."
+
+    if not jobs:
+        return "No jobs in pipeline yet."
+
+    status_counts: dict[str, int] = {}
+    company_counts: dict[str, int] = {}
+    for j in jobs:
+        st = (j.get("status") or "saved").lower()
+        status_counts[st] = status_counts.get(st, 0) + 1
+        co = j.get("company") or "Unknown"
+        company_counts[co] = company_counts.get(co, 0) + 1
+
+    status_summary = ", ".join(f"{k}: {v}" for k, v in sorted(status_counts.items(), key=lambda x: -x[1]))
+    top_companies = ", ".join(f"{k} ({v})" for k, v in sorted(company_counts.items(), key=lambda x: -x[1])[:10])
+
+    lines = [
+        f"PIPELINE SUMMARY: {stats['total']} total jobs. Active: {stats['active']}. Follow-ups due: {stats['follow_ups']}.",
+        f"Status breakdown: {status_summary}",
+        f"Top companies: {top_companies}",
+        "",
+        "TOP 30 JOBS BY SCORE (title | company | score | status | remote | comp):",
+    ]
+    sorted_jobs = sorted(jobs, key=lambda x: x.get("score_total") or 0, reverse=True)
+    for j in sorted_jobs[:30]:
+        title = (j.get("title") or "?")[:60]
+        company = (j.get("company") or "?")[:35]
+        score = float(j.get("score_total") or 0)
+        status = j.get("status") or "saved"
+        remote = j.get("remote_policy") or "unknown"
+        tc = j.get("salary_estimated_tc") or j.get("salary_posted_max") or 0
+        comp_str = f"${float(tc):,.0f}" if tc else "N/A"
+        lines.append(f"- {title} | {company} | {score:.0f} | {status} | {remote} | {comp_str}")
+
+    applied = [j for j in jobs if (j.get("status") or "").lower() in ("applied", "screen", "interview", "offer")]
+    if applied:
+        lines.append("\nACTIVE APPLICATIONS:")
+        for j in applied:
+            score = float(j.get("score_total") or 0)
+            lines.append(f"- {j.get('title')} at {j.get('company')} — status: {j.get('status')}, score: {score:.0f}")
+
+    return "\n".join(lines)
+
+
+@app.post("/api/chat")
+def api_chat(payload: ChatRequest) -> dict[str, str]:
+    """Chat over pipeline data for React frontend."""
+    msg = (payload.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Message is required")
+
+    pipeline_context = _build_pipeline_context()
+    history_lines = []
+    for item in payload.history[-8:]:
+        role = (item.get("role") or "user").capitalize()
+        content = (item.get("content") or "").strip()
+        if content:
+            history_lines.append(f"{role}: {content}")
+
+    system = (
+        "You are Spotlight, an expert job-search strategist and pipeline analyst. "
+        "You have access to the candidate's full job pipeline data below.\n\n"
+        "GUIDELINES:\n"
+        "- Be specific and actionable — cite actual job titles, companies, and scores from the data\n"
+        "- When analyzing skill gaps, cross-reference multiple job descriptions and identify patterns\n"
+        "- For follow-up suggestions, consider status, score, and time since last activity\n"
+        "- For strategy advice, consider pipeline health (conversion rates, score distribution, timing)\n"
+        "- Use markdown formatting: **bold** for emphasis, bullet points for lists\n"
+        "- Be concise but thorough — quality over brevity\n"
+        "- If the question is about a specific company, provide company-specific insights\n"
+        "- End every response with 1-2 suggested follow-up questions the user might want to ask\n\n"
+        "Pipeline context:\n"
+        f"{pipeline_context}"
+    )
+
+    prompt = "Recent conversation:\n" + ("\n".join(history_lines) if history_lines else "(none)") + f"\n\nUser: {msg}"
+
+    try:
+        import config
+        reply = call_ai(prompt, system=system, max_tokens=1200, provider_name=config.CHAT_AI_PROVIDER)
+        return {"reply": reply}
+    except Exception as e:
+        raise _server_error(e, status_code=502, public="The chat provider is currently unavailable.") from e
+
+
+@app.get("/api/analytics")
+async def api_analytics() -> dict[str, Any]:
+    """Analytics payload for charts in React frontend."""
+    jobs = db.get_all_jobs()
+    status_counts: dict[str, int] = {}
+    buckets = {"0-39": 0, "40-59": 0, "60-79": 0, "80-100": 0}
+
+    for j in jobs:
+        st = (j.get("status") or "saved").lower()
+        status_counts[st] = status_counts.get(st, 0) + 1
+
+        score = float(j.get("score_total") or 0)
+        if score < 40:
+            buckets["0-39"] += 1
+        elif score < 60:
+            buckets["40-59"] += 1
+        elif score < 80:
+            buckets["60-79"] += 1
+        else:
+            buckets["80-100"] += 1
+
+    return {
+        "status_counts": status_counts,
+        "score_buckets": buckets,
+        "total": len(jobs),
+    }
+
+# --- Settings Endpoints ---
+
+class ProfileRequest(BaseModel):
+    core_skills: list[str] = []
+    target_titles: list[str] = []
+    preferred_regions: list[str] = []
+    preferred_companies: list[str] = []
+
+
+@app.get("/api/analytics/insights")
+def api_analytics_insights() -> dict[str, str]:
+    """Generate an AI summary of the user's pipeline."""
+    try:
+        pipeline_context = _build_pipeline_context()
+        prompt = (
+            "You are a senior career strategist analyzing a job search pipeline. "
+            "Given the data below, provide exactly 5 bullet points using • character.\n\n"
+            "Include:\n"
+            "1. Pipeline health assessment (conversion rate from saved → applied → interview)\n"
+            "2. Biggest opportunity the candidate is overlooking\n"
+            "3. Pattern in the highest-scoring jobs (what they have in common)\n"
+            "4. Specific next action to take THIS WEEK with a named company/role\n"
+            "5. Strategic risk or blind spot in the current approach\n\n"
+            "Be specific — name actual companies and roles from the data. No generic advice.\n\n"
+            "Pipeline Data:\n" + pipeline_context
+        )
+        import config
+        from modules.ai_client import call_ai
+        reply = call_ai(prompt, max_tokens=4096, provider_name=config.CHAT_AI_PROVIDER)
+        return {"insights": reply}
+    except Exception as e:
+        return {"insights": f"Insight generation failed: {e}"}
+
+
+_SECRET_KEYS = {
+    "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
+    "BRAVE_API_KEY", "TAVILY_API_KEY", "SERPER_API_KEY",
+}
+_MASK = "••••••••"
+
+def _mask_key(val: str) -> str:
+    """Return a masked version of a secret key for safe display."""
+    if not val:
+        return ""
+    if len(val) <= 8:
+        return _MASK
+    return val[:4] + _MASK + val[-4:]
+
+@app.get("/api/settings/env")
+async def api_get_env() -> dict[str, str]:
+    import os
+
+    from dotenv import load_dotenv
+
+    from config import BASE_DIR, env_api_key, resolve_model
+    load_dotenv(BASE_DIR / ".env", override=True)
+    return {
+        "AI_PROVIDER": os.getenv("AI_PROVIDER", "gemini"),
+        "CHAT_AI_PROVIDER": os.getenv("CHAT_AI_PROVIDER", "gemini"),
+        "ANTHROPIC_API_KEY": _mask_key(env_api_key("ANTHROPIC_API_KEY")),
+        "GOOGLE_API_KEY": _mask_key(env_api_key("GOOGLE_API_KEY")),
+        "OPENAI_API_KEY": _mask_key(env_api_key("OPENAI_API_KEY")),
+        "BRAVE_API_KEY": _mask_key(env_api_key("BRAVE_API_KEY")),
+        "SEARCH_PROVIDER": os.getenv("SEARCH_PROVIDER", "brave"),
+        "TAVILY_API_KEY": _mask_key(env_api_key("TAVILY_API_KEY")),
+        "SERPER_API_KEY": _mask_key(env_api_key("SERPER_API_KEY")),
+        # A stale/retired saved model id is reported as the current default.
+        "GEMINI_MODEL": resolve_model("GEMINI_MODEL", os.getenv("GEMINI_MODEL")),
+        "CLAUDE_MODEL": resolve_model("CLAUDE_MODEL", os.getenv("CLAUDE_MODEL")),
+        "GPT_MODEL": resolve_model("GPT_MODEL", os.getenv("GPT_MODEL")),
+        "TARGET_COMP_FLOOR": os.getenv("TARGET_COMP_FLOOR", "100000"),
+        "TARGET_COMP_CEILING": os.getenv("TARGET_COMP_CEILING", "200000"),
+        "SCORING_WEIGHTS": os.getenv("SCORING_WEIGHTS", "40,30,20,10"),
+        "POLLING_ENABLED": os.getenv("POLLING_ENABLED", "false"),
+        "POLLING_INTERVAL_HOURS": os.getenv("POLLING_INTERVAL_HOURS", "6"),
+    }
+
+class EnvRequest(BaseModel):
+    AI_PROVIDER: str
+    CHAT_AI_PROVIDER: str
+    ANTHROPIC_API_KEY: str
+    GOOGLE_API_KEY: str
+    OPENAI_API_KEY: str
+    BRAVE_API_KEY: str = ""
+    SEARCH_PROVIDER: str = "brave"
+    TAVILY_API_KEY: str = ""
+    SERPER_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-4-hydrogen"
+    CLAUDE_MODEL: str = "claude-sonnet-5-5"
+    GPT_MODEL: str = "gpt-6-luna"
+    TARGET_COMP_FLOOR: str = "100000"
+    TARGET_COMP_CEILING: str = "200000"
+    SCORING_WEIGHTS: str = "40,30,20,10"
+    POLLING_ENABLED: str = "false"
+    POLLING_INTERVAL_HOURS: str = "6"
+
+@app.get("/api/settings/models")
+async def api_get_models() -> dict[str, Any]:
+    """Model menu per provider plus the defaults (single source: config.MODEL_OPTIONS)."""
+    import config
+    return {"options": config.MODEL_OPTIONS, "defaults": config.MODEL_DEFAULTS}
+
+
+@app.put("/api/settings/env")
+async def api_put_env(payload: EnvRequest):
+    from config import is_placeholder_key, resolve_model
+    env_path = BASE_DIR / ".env"
+
+    def _should_save_key(new_val: str) -> bool:
+        """Only save a key if the user provided a real value, not the mask or a placeholder."""
+        return _MASK not in (new_val or "") and not is_placeholder_key(new_val)
+
+    # Unknown/retired model ids fall back to the default instead of being persisted.
+    payload.GEMINI_MODEL = resolve_model("GEMINI_MODEL", payload.GEMINI_MODEL)
+    payload.CLAUDE_MODEL = resolve_model("CLAUDE_MODEL", payload.CLAUDE_MODEL)
+    payload.GPT_MODEL = resolve_model("GPT_MODEL", payload.GPT_MODEL)
+
+    set_key(str(env_path), "AI_PROVIDER", payload.AI_PROVIDER)
+    set_key(str(env_path), "CHAT_AI_PROVIDER", payload.CHAT_AI_PROVIDER)
+    if _should_save_key(payload.ANTHROPIC_API_KEY):
+        set_key(str(env_path), "ANTHROPIC_API_KEY", payload.ANTHROPIC_API_KEY)
+    if _should_save_key(payload.GOOGLE_API_KEY):
+        set_key(str(env_path), "GOOGLE_API_KEY", payload.GOOGLE_API_KEY)
+    if _should_save_key(payload.OPENAI_API_KEY):
+        set_key(str(env_path), "OPENAI_API_KEY", payload.OPENAI_API_KEY)
+    if _should_save_key(payload.BRAVE_API_KEY):
+        set_key(str(env_path), "BRAVE_API_KEY", payload.BRAVE_API_KEY)
+    set_key(str(env_path), "SEARCH_PROVIDER", payload.SEARCH_PROVIDER)
+    if _should_save_key(payload.TAVILY_API_KEY):
+        set_key(str(env_path), "TAVILY_API_KEY", payload.TAVILY_API_KEY)
+    if _should_save_key(payload.SERPER_API_KEY):
+        set_key(str(env_path), "SERPER_API_KEY", payload.SERPER_API_KEY)
+    set_key(str(env_path), "GEMINI_MODEL", payload.GEMINI_MODEL)
+    set_key(str(env_path), "CLAUDE_MODEL", payload.CLAUDE_MODEL)
+    set_key(str(env_path), "GPT_MODEL", payload.GPT_MODEL)
+    set_key(str(env_path), "TARGET_COMP_FLOOR", payload.TARGET_COMP_FLOOR)
+    set_key(str(env_path), "TARGET_COMP_CEILING", payload.TARGET_COMP_CEILING)
+    set_key(str(env_path), "SCORING_WEIGHTS", payload.SCORING_WEIGHTS)
+    set_key(str(env_path), "POLLING_ENABLED", payload.POLLING_ENABLED)
+    set_key(str(env_path), "POLLING_INTERVAL_HOURS", payload.POLLING_INTERVAL_HOURS)
+
+    # Reload config variables dynamically
+    import importlib
+
+    from dotenv import load_dotenv
+
+    import config
+    load_dotenv(dotenv_path=env_path, override=True)
+    importlib.reload(config)
+
+    # We must also reload modules that imported them directly
+    import modules.ai_client
+    importlib.reload(modules.ai_client)
+
+    config.AI_PROVIDER = payload.AI_PROVIDER
+    config.CHAT_AI_PROVIDER = payload.CHAT_AI_PROVIDER
+    if _should_save_key(payload.ANTHROPIC_API_KEY):
+        config.ANTHROPIC_API_KEY = payload.ANTHROPIC_API_KEY
+    if _should_save_key(payload.GOOGLE_API_KEY):
+        config.GOOGLE_API_KEY = payload.GOOGLE_API_KEY
+    if _should_save_key(payload.OPENAI_API_KEY):
+        config.OPENAI_API_KEY = payload.OPENAI_API_KEY
+    if _should_save_key(payload.BRAVE_API_KEY):
+        config.BRAVE_API_KEY = payload.BRAVE_API_KEY
+    config.SEARCH_PROVIDER = payload.SEARCH_PROVIDER
+    if _should_save_key(payload.TAVILY_API_KEY):
+        config.TAVILY_API_KEY = payload.TAVILY_API_KEY
+    if _should_save_key(payload.SERPER_API_KEY):
+        config.SERPER_API_KEY = payload.SERPER_API_KEY
+    config.GEMINI_MODEL = payload.GEMINI_MODEL
+    config.CLAUDE_MODEL = payload.CLAUDE_MODEL
+    config.GPT_MODEL = payload.GPT_MODEL
+
+    return {"status": "ok"}
+
+class TestKeyRequest(BaseModel):
+    provider: str  # anthropic | gemini | openai | brave | tavily | serper
+
+
+@app.post("/api/settings/test-key")
+def api_test_key(payload: TestKeyRequest) -> dict[str, Any]:
+    """Live-test the SAVED key for one provider with a minimal round-trip.
+
+    Returns {"status": "ok"|"error", "message": ...}. Provider error text is
+    included on purpose — this is a localhost diagnostic and "401 invalid
+    x-api-key" is exactly what the user needs to see. Runs sync (threadpool).
+    """
+    import httpx
+
+    import config as cfg
+    provider = (payload.provider or "").lower().strip()
+
+    def _err(msg: str) -> dict[str, Any]:
+        return {"status": "error", "message": str(msg)[:300]}
+
+    try:
+        if provider in ("anthropic", "gemini", "openai"):
+            from modules.ai_client import get_provider
+            p = get_provider(provider)
+            if p is None or not p.is_available():
+                return _err("No key saved for this provider — enter it and Save Settings first.")
+            reply = p.call("Reply with the single word OK.", None, 8)
+            model = {"anthropic": cfg.CLAUDE_MODEL, "gemini": cfg.GEMINI_MODEL, "openai": cfg.GPT_MODEL}[provider]
+            text = (str(reply) or "").strip()[:40] or "(empty reply)"
+            return {"status": "ok", "message": f"{model} responded: {text}"}
+
+        if provider in ("brave", "tavily", "serper"):
+            key = {"brave": cfg.BRAVE_API_KEY, "tavily": cfg.TAVILY_API_KEY, "serper": cfg.SERPER_API_KEY}[provider]
+            if not key:
+                return _err("No key saved for this provider — enter it and Save Settings first.")
+            if provider == "brave":
+                r = httpx.get(
+                    "https://api.search.brave.com/res/v1/web/search",
+                    headers={"Accept": "application/json", "X-Subscription-Token": key},
+                    params={"q": "test", "count": 1}, timeout=15.0,
+                )
+            elif provider == "tavily":
+                r = httpx.post(
+                    "https://api.tavily.com/search",
+                    json={"api_key": key, "query": "test", "max_results": 1}, timeout=15.0,
+                )
+            else:
+                r = httpx.post(
+                    "https://google.serper.dev/search",
+                    headers={"X-API-KEY": key, "Content-Type": "application/json"},
+                    json={"q": "test", "num": 1}, timeout=15.0,
+                )
+            if r.status_code == 200:
+                return {"status": "ok", "message": f"{provider.title()} responded (HTTP 200)."}
+            return _err(f"{provider.title()} rejected the key (HTTP {r.status_code}): {r.text[:120]}")
+
+        raise HTTPException(status_code=400, detail=f"Unknown provider: {provider!r}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        return _err(f"{type(e).__name__}: {e}")
+
+
+@app.get("/api/settings/profile")
+async def api_get_profile() -> dict[str, Any]:
+    try:
+        import json
+        with open(CANDIDATE_PROFILE_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"core_skills": [], "target_titles": [], "preferred_regions": [], "preferred_companies": []}
+
+@app.put("/api/settings/profile")
+async def api_put_profile(profile: ProfileRequest):
+    import json
+    with open(CANDIDATE_PROFILE_PATH, "w", encoding="utf-8") as f:
+        json.dump(profile.model_dump(), f, indent=2)
+    # Invalidate the scorer's cached profile so subsequent scores use the edits.
+    with contextlib.suppress(Exception):
+        from modules.scorer import _load_candidate_profile
+        _load_candidate_profile.cache_clear()
+    return {"status": "ok"}
+
+@app.get("/api/settings/search")
+async def api_get_search():
+    try:
+        import json
+        with open(SEARCH_CONFIG_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"search_queries": []}
+
+@app.put("/api/settings/search")
+async def api_put_search(payload: dict):
+    import json
+    with open(SEARCH_CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+    return {"status": "ok"}
+
+@app.get("/api/settings/resume")
+async def api_get_resume():
+    try:
+        import json
+        with open(MASTER_RESUME_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+@app.put("/api/settings/resume")
+async def api_put_resume(payload: dict):
+    import json
+    with open(MASTER_RESUME_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+    return {"status": "ok"}
+
+class DocxUploadRequest(BaseModel):
+    base64_data: str = Field(max_length=15_000_000)
+
+@app.post("/api/settings/resume/docx")
+def api_upload_docx(payload: DocxUploadRequest):
+    try:
+        data = base64.b64decode(payload.base64_data)
+        doc = docx.Document(io.BytesIO(data))
+        text = "\n".join(para.text for para in doc.paragraphs)
+
+        prompt = '''Convert this resume into a single JSON object with exactly these keys (valid JSON only, no markdown):
+- contact: object with name, location, email, linkedin (optional), github (optional)
+- summary: string (1-2 sentences)
+- experience: array of objects, each with title, company, dates, bullets (array of strings)
+- education: array of objects with degree, school, year
+- certifications: array of strings
+- skills: object with languages, frameworks, infrastructure, tools (each array of strings)
+
+Resume text:
+'''
+        out = call_ai_json(prompt + text[:15000], max_tokens=8192)
+        import json
+        with open(MASTER_RESUME_PATH, "w", encoding="utf-8") as f:
+            json.dump(out, f, indent=2)
+        return {"status": "ok", "resume": out}
+    except Exception as e:
+        raise _server_error(e) from e
+

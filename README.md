@@ -1,0 +1,240 @@
+# Spotlight
+
+AI-powered job search intelligence platform. Ingests job listings, scores them against your profile, and generates tailored resumes and cover letters.
+
+## Features
+
+- **React Frontend** -- Modern dark-themed dashboard with real-time filtering, multi-select company filter, bulk delete, and salary columns
+- **AI-Powered Extraction** -- Paste a job URL or raw HTML and get structured job data automatically
+- **Weighted Scoring** -- Jobs scored 0-100 based on remote policy, role fit, company health, and compensation
+- **Company Intelligence** -- Automatic enrichment via web search (Brave / Tavily / Serper) with AI analysis (Glassdoor, headcount, funding, risk flags)
+- **Resume Tailoring** -- AI generates tailored summaries, priority skills, talking points, and application strategy per job
+- **Cover Letter Generation** -- AI-written cover letters personalized to each role and company
+- **Interview Prep** -- AI-generated behavioral, technical, and company-fit questions based on the JD and your resume
+- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions
+- **Automated Polling** -- Scheduled job discovery via pluggable web search (Brave / Tavily / Serper) and direct ATS feeds (Greenhouse, Lever, Ashby, Workday)
+- **AI-Powered Settings** -- Suggest target companies and search queries based on your profile
+- **Chrome Extension** -- One-click job capture from any job posting page
+- **Analytics Dashboard** -- Pipeline funnel, score distributions, comp vs. score scatter, AI insights
+- **Multiple AI Providers** -- Anthropic Claude, Google Gemini, OpenAI GPT, Ollama (local)
+
+## Screenshots
+
+| Dashboard | Job detail | Analytics |
+|-----------|------------|-----------|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Job detail](docs/screenshots/job-detail.png) | ![Analytics](docs/screenshots/analytics.png) |
+
+## Architecture
+
+```
+URL/HTML -> Extractor (AI) -> Scorer -> SQLite DB -> React Frontend (port 5173)
+   |                                        |                |
+   |                             Tailoring / Cover Letter     |
+   |                             Interview Prep / Chat        |
+   |                                                          |
+Chrome Extension -> FastAPI (port 8001) <-------- API --------+
+                         |
+                    Web Search -> Poller -> New Jobs
+```
+
+| Component | Technology |
+|-----------|------------|
+| Frontend | React 19 + Vite + Tailwind CSS |
+| Legacy Dashboard | Streamlit |
+| API Server | FastAPI + Uvicorn |
+| Database | SQLite |
+| AI | Anthropic Claude, Google Gemini, OpenAI GPT, Ollama |
+| Search | Pluggable: Brave / Tavily / Serper |
+| Browser Ext | Chrome Extension |
+
+## Quick Start
+
+Full walkthrough: **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**. The repo contains **no personal data**; your jobs, resume and API keys stay on your machine (all gitignored).
+
+### Prerequisites
+
+- Python 3.10+ and Node 22 (Node is only needed for the React UI)
+- One AI provider key: Anthropic, Google Gemini, or OpenAI (or a local Ollama)
+- Optional: a Brave / Tavily / Serper key for web-search job discovery and company enrichment
+
+### 1. Install
+
+```bash
+git clone https://github.com/depalmar/Spotlight.git
+cd Spotlight
+python -m venv .venv
+source .venv/bin/activate              # PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt        # or: uv pip install -r requirements.txt
+playwright install chromium            # browser engine for JavaScript-heavy job pages
+cd frontend && npm ci && cd ..         # React UI
+```
+
+`playwright install chromium` is a one-time download; without it, extracting jobs from pages that render with JavaScript fails (plain-HTML pages still work).
+
+### 2. Configure
+
+```bash
+cp .env.example .env
+cp candidate_profile.example.json candidate_profile.json
+cp master_resume.example.json master_resume.json
+cp search_config.example.json search_config.json
+```
+
+On PowerShell use `Copy-Item` instead of `cp`. Then edit `.env`: set one key (`ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`) and point `AI_PROVIDER` at it. Keys, models and scoring can also be changed later under **Settings** in the app. Run `python doctor.py` to check your setup.
+
+### 3. Run
+
+```bash
+bash scripts/start.sh                                        # Linux / macOS / WSL
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows
+```
+
+Both scripts start the FastAPI backend on `http://localhost:8001` and the React dashboard on **`http://localhost:5173`** (open this). If `frontend/node_modules` is missing they fall back to the legacy Streamlit dashboard on `:8501`.
+
+To try the UI before configuring anything real, load a few fake jobs: `python seed_demo.py` (remove them with `python seed_demo.py --clear`).
+
+The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Streamlit + API) is the legacy UI; new features land in the React frontend.
+
+### Docker
+
+```bash
+docker compose up --build
+```
+
+The dashboard will be available at `http://localhost:8501` and the webhook at `http://localhost:8001`.
+
+## Configuration
+
+### API Keys (`.env`)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `ANTHROPIC_API_KEY` | One of these | Anthropic Claude API key |
+| `GOOGLE_API_KEY`  | One of these | Google Gemini API key |
+| `OPENAI_API_KEY`  | One of these | OpenAI GPT API key |
+| `SEARCH_PROVIDER` / `BRAVE_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY` | Optional | Web search backend (`brave`, `tavily`, `serper`) for job discovery and company enrichment |
+| `AI_PROVIDER`     | No | `anthropic`, `gemini`, `openai`, or `ollama` (default: gemini) |
+| `CHAT_AI_PROVIDER` | No | Provider for pipeline chat (default: same as AI_PROVIDER) |
+| `GEMINI_MODEL`    | No | Gemini model (default: gemini-4-hydrogen) |
+| `CLAUDE_MODEL`    | No | Claude model (default: claude-sonnet-5-5) |
+| `GPT_MODEL`       | No | OpenAI model (default: gpt-6-luna) |
+
+Model defaults were last updated in Dec 2026. The choices offered in Settings live in `config.py` (`MODEL_OPTIONS`); a saved model id that is no longer listed falls back to the default.
+| `POLLING_ENABLED` | No | Enable automated polling (default: false) |
+| `POLLING_INTERVAL_HOURS` | No | Hours between poll cycles (default: 6) |
+
+### Candidate Profile (`candidate_profile.json`)
+
+Defines your skills, target titles, and preferred regions for scoring. See `candidate_profile.example.json` for the full schema.
+
+### Master Resume (`master_resume.json`)
+
+Your resume in structured JSON. Used for tailoring and cover letter generation. The AI reorders bullets to match each job but never modifies the content.
+
+### Search Config (`search_config.json`)
+
+Configures automated job discovery:
+- `search_queries` -- web search queries for job discovery (uses `SEARCH_PROVIDER`)
+- `direct_career_apis` -- Direct ATS API endpoints (Greenhouse, Lever, Ashby, Workday)
+- `role_keywords` / `level_keywords` -- Filters for relevant roles
+
+## Chrome Extension
+
+1. Open `chrome://extensions/`
+2. Enable "Developer mode"
+3. Click "Load unpacked" and select the `extension/` directory
+4. Navigate to any job posting and click the Spotlight icon
+
+## Scoring Model
+
+Jobs are scored 0-100 with configurable weights:
+
+| Factor | Default Weight | Description |
+|-------|----------------|-------------|
+| Remote Policy | 40% | Remote > hybrid > onsite (preferred regions boost) |
+| Role Fit | 30% | AI-analyzed skill match against your profile |
+| Company Health | 20% | Glassdoor rating, headcount trend, funding |
+| Compensation | 10% | Salary relative to your target range |
+
+Weights are configurable via `SCORING_WEIGHTS` in `.env` or Settings. Role fit is an AI score; its prompt (`ROLE_FIT_PROMPT` in `modules/scorer.py`) weighs core-skill overlap 40%, AI/ML-in-security work 30%, title/seniority 15% and leadership scope 15% — edit it if your target roles differ. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
+
+## Project Structure
+
+```
+Spotlight/
+|-- api.py                 # FastAPI server (all endpoints)
+|-- app.py                 # Streamlit dashboard (legacy)
+|-- run.py                 # Launcher for both servers
+|-- config.py              # Configuration management
+|-- db.py                  # SQLite database layer
+|-- modules/
+|   |-- ai_client.py       # Multi-provider AI interface
+|   |-- extractor.py       # Job description extraction
+|   |-- scorer.py          # Weighted job scoring
+|   |-- enrichment.py      # Company intelligence via web search
+|   |-- interview_prep.py  # AI interview question generator
+|   |-- poller.py          # Automated job discovery
+|   |-- search.py          # Pluggable search backend
+|   |-- ats_adapters.py    # ATS platform adapters (Greenhouse, Lever, Ashby, Workday)
+|-- frontend/              # React + Vite + Tailwind frontend
+|   |-- src/App.jsx        # Main application component
+|   |-- package.json       # Node dependencies
+|   |-- vite.config.js     # Vite configuration
+|-- extension/             # Chrome extension
+|-- scripts/               # Utility scripts
+|-- data/                  # SQLite DB (gitignored)
+|-- output/                # Generated documents
+```
+
+## Extending
+
+### Adding an AI Provider
+
+Implement the `AIProvider` interface in `modules/ai_client.py` and register it:
+
+```python
+from modules.ai_client import AIProvider, register_provider
+
+class MyProvider(AIProvider):
+    name = "my_provider"
+
+    def is_available(self) -> bool:
+        return bool(os.getenv("MY_PROVIDER_KEY"))
+
+    def call(self, prompt, system, max_tokens) -> str:
+        # Your API call here
+        ...
+
+register_provider(MyProvider())
+```
+
+### Adding an ATS Adapter
+
+Implement the `ATSAdapter` interface in `modules/ats_adapters.py`:
+
+```python
+from modules.ats_adapters import ATSAdapter, register_adapter
+
+class LeverAdapter(ATSAdapter):
+    name = "lever"
+
+    def fetch_jobs(self, api_url, company) -> list[dict]:
+        # Fetch and normalize jobs from Lever API
+        ...
+
+register_adapter(LeverAdapter())
+```
+
+Then add entries to `search_config.json`:
+
+```json
+{ "company": "Acme", "url": "https://api.lever.co/v0/postings/acme", "type": "lever" }
+```
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.

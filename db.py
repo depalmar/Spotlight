@@ -1,0 +1,377 @@
+"""SQLite database connection, schema management, and CRUD operations."""
+
+import json
+import logging
+import sqlite3
+from contextlib import contextmanager, suppress
+from datetime import datetime, timezone
+from typing import Any
+
+from config import DB_PATH
+
+logger = logging.getLogger(__name__)
+
+
+SCHEMA_VERSION = 2
+
+
+def _now_iso() -> str:
+    """Current time as a UTC ISO-8601 string (e.g. 2026-06-10T03:25:00.123456Z)."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+VALID_COLUMNS: frozenset[str] = frozenset({
+    "title", "company", "location", "remote_policy", "url", "source",
+    "description_raw", "requirements", "tech_stack",
+    "salary_posted_min", "salary_posted_max",
+    "salary_estimated_min", "salary_estimated_max", "salary_estimated_tc",
+    "company_glassdoor_rating", "company_glassdoor_url",
+    "company_headcount_trend", "company_recent_layoffs", "company_notes",
+    "score_total", "score_remote", "score_role_fit", "score_company", "score_comp",
+    "score_breakdown",
+    "tailored_resume_path", "cover_letter_path", "tailoring_notes",
+    "status", "applied_date", "follow_up_date", "contacts",
+    "interview_notes", "archived", "updated_at",
+    "description_formatted",
+})
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS schema_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- Core fields
+    title TEXT NOT NULL,
+    company TEXT NOT NULL,
+    location TEXT,
+    remote_policy TEXT,  -- 'remote', 'hybrid', 'onsite', 'unknown'
+    url TEXT UNIQUE,
+    source TEXT,  -- 'indeed', 'linkedin', 'career_page', 'browser_extension', 'manual'
+
+    -- JD Content
+    description_raw TEXT,
+    description_formatted TEXT,
+    requirements TEXT,  -- JSON array
+    tech_stack TEXT,  -- JSON array
+
+    -- Salary
+    salary_posted_min INTEGER,
+    salary_posted_max INTEGER,
+    salary_estimated_min INTEGER,
+    salary_estimated_max INTEGER,
+    salary_estimated_tc INTEGER,
+
+    -- Company Intel
+    company_glassdoor_rating REAL,
+    company_glassdoor_url TEXT,
+    company_headcount_trend TEXT,  -- 'growing', 'stable', 'shrinking', 'unknown'
+    company_recent_layoffs BOOLEAN DEFAULT 0,
+    company_notes TEXT,
+
+    -- Scoring
+    score_total REAL,
+    score_remote REAL,
+    score_role_fit REAL,
+    score_company REAL,
+    score_comp REAL,
+    score_breakdown TEXT,  -- JSON
+
+    -- Tailoring
+    tailored_resume_path TEXT,
+    cover_letter_path TEXT,
+    tailoring_notes TEXT,
+
+    -- Pipeline
+    status TEXT DEFAULT 'saved',
+    applied_date TEXT,
+    follow_up_date TEXT,
+    contacts TEXT,  -- JSON array
+    interview_notes TEXT,
+
+    -- Meta
+    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    archived BOOLEAN DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS activity_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id INTEGER REFERENCES jobs(id),
+    action TEXT,
+    details TEXT,
+    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+"""
+
+
+def _ensure_db_dir() -> None:
+    """Create the data directory if it doesn't exist."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+
+@contextmanager
+def get_db():
+    """Context manager for database connections with Row factory."""
+    _ensure_db_dir()
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns that were introduced after the initial schema."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+    migrations = [
+        ("description_formatted", "TEXT"),
+    ]
+    for col, col_type in migrations:
+        if col not in existing:
+            conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} {col_type}")
+            logger.info("Migrated: added column jobs.%s", col)
+
+    # Normalize legacy space-separated UTC timestamps ("2026-06-10 02:41:27")
+    # to ISO-8601 ("2026-06-10T02:41:27Z"). Idempotent: only old-format rows
+    # (which still contain a space) match the filter.
+    for table in ("jobs", "activity_log"):
+        conn.execute(
+            f"UPDATE {table} SET created_at = REPLACE(created_at, ' ', 'T') || 'Z' "
+            "WHERE created_at LIKE '% %'"
+        )
+
+
+def init_db() -> None:
+    """Initialize database schema if not already created."""
+    with get_db() as conn:
+        conn.executescript(SCHEMA_SQL)
+        _migrate(conn)
+        conn.execute(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+            ("schema_version", str(SCHEMA_VERSION)),
+        )
+
+
+def _filter_valid_columns(data: dict[str, Any]) -> dict[str, Any]:
+    """Reject keys that aren't in the schema allowlist to prevent SQL injection."""
+    invalid = set(data.keys()) - VALID_COLUMNS
+    if invalid:
+        logger.warning("Rejecting invalid column names: %s", invalid)
+    return {k: v for k, v in data.items() if k in VALID_COLUMNS}
+
+
+def create_job(
+    title: str,
+    company: str,
+    url: str | None = None,
+    source: str = "manual",
+    **kwargs: Any,
+) -> int:
+    """Create a new job record. Returns the job ID."""
+    fields = {"title": title, "company": company, "url": url, "source": source}
+    json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    for key, value in kwargs.items():
+        if key in json_fields and isinstance(value, (list, dict)):
+            fields[key] = json.dumps(value)
+        elif isinstance(value, bool):
+            fields[key] = int(value)  # SQLite has no bool type — store 0/1 explicitly
+        else:
+            fields[key] = value
+
+    fields = _filter_valid_columns(fields)
+    columns = ", ".join(fields.keys())
+    placeholders = ", ".join(["?"] * len(fields))
+
+    ensure_initialized()
+    with get_db() as conn:
+        cursor = conn.execute(
+            f"INSERT INTO jobs ({columns}) VALUES ({placeholders})",
+            list(fields.values()),
+        )
+        job_id = cursor.lastrowid
+        log_activity(job_id, "created", f"Job '{title}' at {company} added", conn=conn)
+        return job_id
+
+
+def get_job(job_id: int) -> dict | None:
+    """Fetch a single job by ID. Returns dict or None."""
+    ensure_initialized()
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if row is None:
+            return None
+        return _row_to_dict(row)
+
+
+def get_all_jobs(
+    status: str | None = None,
+    remote_only: bool = False,
+    min_score: float | None = None,
+    search: str | None = None,
+    include_archived: bool = False,
+) -> list[dict]:
+    """Fetch all jobs with optional filters."""
+    query = "SELECT * FROM jobs WHERE 1=1"
+    params: list[Any] = []
+
+    if not include_archived:
+        query += " AND (archived = 0 OR archived IS NULL)"
+    if status:
+        query += " AND status = ?"
+        params.append(status)
+    if remote_only:
+        query += " AND remote_policy IN ('remote', 'hybrid')"
+    if min_score is not None:
+        # COALESCE so a 0 floor doesn't silently drop not-yet-scored jobs.
+        query += " AND COALESCE(score_total, 0) >= ?"
+        params.append(min_score)
+    if search:
+        query += " AND (title LIKE ? OR company LIKE ?)"
+        params.extend([f"%{search}%", f"%{search}%"])
+
+    # id DESC is a deterministic tie-breaker: created_at has only second
+    # granularity, so a poll batch inserts many rows with identical timestamps.
+    query += " ORDER BY created_at DESC, id DESC"
+
+    ensure_initialized()
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+
+def update_job(job_id: int, **kwargs: Any) -> None:
+    """Update fields on a job record."""
+    json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    updates = {}
+    for key, value in kwargs.items():
+        if key in json_fields and isinstance(value, (list, dict)):
+            updates[key] = json.dumps(value)
+        elif isinstance(value, bool):
+            updates[key] = int(value)  # store booleans as 0/1, not Python bools
+        else:
+            updates[key] = value
+
+    updates["updated_at"] = _now_iso()
+    updates = _filter_valid_columns(updates)
+
+    if not updates:
+        return
+
+    set_clause = ", ".join(f"{k} = ?" for k in updates)
+    with get_db() as conn:
+        conn.execute(
+            f"UPDATE jobs SET {set_clause} WHERE id = ?",
+            [*updates.values(), job_id],
+        )
+
+        # Auto-set applied_date when status changes to applied
+        if kwargs.get("status") == "applied":
+            conn.execute(
+                "UPDATE jobs SET applied_date = ? WHERE id = ? AND applied_date IS NULL",
+                (_now_iso(), job_id),
+            )
+            log_activity(job_id, "status_changed", "Status changed to applied", conn=conn)
+        elif "status" in kwargs:
+            log_activity(
+                job_id, "status_changed", f"Status changed to {kwargs['status']}", conn=conn
+            )
+
+
+def job_exists_by_url(url: str) -> bool:
+    """Check if a job with this URL already exists (for dedup)."""
+    with get_db() as conn:
+        row = conn.execute("SELECT id FROM jobs WHERE url = ?", (url,)).fetchone()
+        return row is not None
+
+
+def log_activity(
+    job_id: int | None,
+    action: str,
+    details: str = "",
+    conn: sqlite3.Connection | None = None,
+) -> None:
+    """Log an activity event. ``job_id`` may be None for system-level events."""
+    def _insert(c: sqlite3.Connection) -> None:
+        c.execute(
+            "INSERT INTO activity_log (job_id, action, details) VALUES (?, ?, ?)",
+            (job_id, action, details),
+        )
+
+    if conn is not None:
+        _insert(conn)
+    else:
+        with get_db() as c:
+            _insert(c)
+
+
+def get_activity_log(job_id: int | None = None, limit: int = 50) -> list[dict]:
+    """Fetch activity log entries, optionally filtered by job."""
+    query = "SELECT * FROM activity_log"
+    params: list[Any] = []
+    if job_id is not None:
+        query += " WHERE job_id = ?"
+        params.append(job_id)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+
+def delete_job(job_id: int) -> None:
+    """Permanently delete a job and its activity log."""
+    with get_db() as conn:
+        conn.execute("DELETE FROM activity_log WHERE job_id = ?", (job_id,))
+        conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+
+def _row_to_dict(row: sqlite3.Row) -> dict:
+    """Convert a Row to a dict, parsing JSON fields."""
+    d = dict(row)
+    json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    for field in json_fields:
+        if d.get(field) and isinstance(d[field], str):
+            with suppress(json.JSONDecodeError, TypeError):
+                d[field] = json.loads(d[field])
+    return d
+
+
+_initialized = False
+
+
+def ensure_initialized() -> None:
+    """Lazily initialize the DB schema (safe to call multiple times)."""
+    global _initialized
+    if not _initialized:
+        init_db()
+        _initialized = True
+
+
+def get_job_stats() -> dict[str, int]:
+    """Lightweight job counts without fetching all rows."""
+    ensure_initialized()
+    with get_db() as conn:
+        total = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE archived = 0 OR archived IS NULL"
+        ).fetchone()[0]
+        active = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('applied', 'screen', 'interview') "
+            "AND (archived = 0 OR archived IS NULL)"
+        ).fetchone()[0]
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        follow_ups = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE follow_up_date IS NOT NULL "
+            "AND substr(follow_up_date, 1, 10) <= ? AND (archived = 0 OR archived IS NULL)",
+            (today,),
+        ).fetchone()[0]
+    return {"total": total, "active": active, "follow_ups": follow_ups}

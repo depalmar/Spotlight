@@ -1,0 +1,244 @@
+# Spotlight — Setup & Tester Guide
+
+A friendly, end-to-end walkthrough to **install, configure, run, monitor, tune, and adopt** Spotlight on your own machine. Everything runs **locally on `localhost`** — your jobs, resume, API keys, and database never leave your computer and are never committed to git.
+
+You only do **Install** and **Configure** once. After that it's just **Run** and use.
+
+---
+
+## What you'll need
+
+| Need | Why | Required? |
+|------|-----|-----------|
+| **Python 3.10+** | Runs the backend (API, scoring, tailoring) | ✅ Required |
+| **One AI API key** — Anthropic, Google Gemini, **or** OpenAI | Scores jobs and writes tailored resumes/cover letters | ✅ Required (any one) |
+| **Node.js 20.19+ or 22+** | Runs the polished React dashboard | Optional (a no-Node Streamlit UI is included) |
+| **Google Chrome** | One-click "save this job" extension | Optional |
+| **A web-search key** (Brave / Tavily / Serper) | Broader job discovery + company enrichment | Optional — free ATS feeds work with no key |
+
+Get an AI key from: [Anthropic](https://console.anthropic.com/) · [Google AI Studio](https://aistudio.google.com/) · [OpenAI](https://platform.openai.com/).
+
+### Platform setup (macOS / Windows)
+
+**macOS** — install prerequisites with [Homebrew](https://brew.sh): `brew install python node`.
+
+**Windows — WSL (recommended)** — a clean Linux environment that matches what the app is tested on:
+1. PowerShell (admin): `wsl --install` → reboot → open **Ubuntu**.
+2. In WSL: `sudo apt update && sudo apt install -y python3 python3-pip python3-venv`, and install Node via [nvm](https://github.com/nvm-sh/nvm) → `nvm install 22`. Ubuntu ships `python3` (not `python`) — either work inside a venv (recommended; it gives you a `python`) or run `sudo apt install -y python-is-python3` so the docs' `python …` commands resolve. (`scripts/start.sh` auto-detects `python3`.)
+3. **Clone inside the WSL home dir** (`~/Spotlight`), **not** under `/mnt/c/...`. Running Node from `/mnt/c` is slow and mixes Windows/Linux native binaries — the cause of the `@rolldown/binding-*` crash. Already cloned under `/mnt/c`? Just reinstall in WSL: `rm -rf frontend/node_modules && (cd frontend && npm install)`.
+
+**Windows — native (PowerShell)** — install [Python](https://www.python.org/downloads/) (tick *Add to PATH*) and [Node 22](https://nodejs.org/). It works, but always install Node deps in the **same** shell you run from. A launcher is provided: `scripts\start.ps1`.
+
+---
+
+## 1. Install
+
+```bash
+git clone <repo-url> Spotlight
+cd Spotlight
+
+# Backend (Python) — a virtualenv keeps deps isolated (recommended)
+python -m venv .venv
+source .venv/bin/activate          # Windows PowerShell:  .venv\Scripts\Activate.ps1
+pip install -r requirements.txt     # or: uv pip install -r requirements.txt
+
+# (Optional) browser engine for scraping JavaScript-heavy job pages
+playwright install chromium
+
+# (Optional) React dashboard
+cd frontend && npm ci && cd ..
+```
+
+> No Node? Skip the `frontend` step and use the built-in **Streamlit** dashboard (covered in **Run**).
+
+---
+
+## 2. Configure
+
+### 2a. Copy the example files (one-time)
+
+**Linux / macOS:**
+```bash
+cp .env.example .env
+cp candidate_profile.example.json candidate_profile.json
+cp master_resume.example.json master_resume.json
+cp search_config.example.json search_config.json
+```
+
+**Windows (PowerShell):**
+```powershell
+Copy-Item .env.example .env
+Copy-Item candidate_profile.example.json candidate_profile.json
+Copy-Item master_resume.example.json master_resume.json
+Copy-Item search_config.example.json search_config.json
+```
+
+You can run the app immediately with the example data to explore the UI, then replace it with your own.
+
+### 2b. Add your AI key (`.env`)
+
+Open **`.env`** and set **one** key, and point **`AI_PROVIDER`** at the matching provider:
+
+```ini
+AI_PROVIDER=anthropic            # anthropic | gemini | openai | ollama
+ANTHROPIC_API_KEY=               # paste the key for the provider you chose
+```
+
+- Model defaults (`claude-sonnet-5-5`, `gemini-4-hydrogen`, `gpt-6-luna`) were last updated in Dec 2026. They're configurable in `.env` or **Settings**; the menu lives in `config.py` (`MODEL_OPTIONS`), and a saved model that's no longer listed falls back to the default.
+- If `AI_PROVIDER` and your key don't match, Spotlight falls back to whichever provider **is** configured, so it still works. With **no** key set it won't crash — it shows a clear "add an API key" message.
+
+### 2c. Localhost note (you're already set)
+
+By default the API binds to **`127.0.0.1`** (your machine only) and needs **no secret**. You can ignore `SPOTLIGHT_API_SECRET` entirely unless you later expose the API to other machines.
+
+### 2d. Add your resume (`master_resume.json`)
+
+This file is the **source of truth** for tailored resumes and cover letters. Three ways to build it:
+
+- **Edit the file** — open `master_resume.json` and replace the placeholders, keeping the structure: `contact`, `summary`, `experience` (array of `{title, company, dates, bullets[]}`), `education` (array of `{degree, school, year}`), `certifications` (array), `skills` (`languages`/`frameworks`/`infrastructure`/`tools`).
+- **Let an AI convert it** — paste your resume into Claude/ChatGPT with: *"Convert this resume into a JSON object with keys contact, summary, experience, education, certifications, skills (valid JSON only, no markdown)."* Save the result as `master_resume.json` (strip any ```` ```json ```` fences).
+- **Use the Settings UI** — in the app, **Settings → Resume → Paste text → Convert to JSON**, or **Upload JSON**.
+
+> Spotlight **reorders and selects** your bullets per job — it **never rewrites your wording**.
+
+### 2e. Set your preferences (`candidate_profile.json`)
+
+This drives **scoring** and the **Pipeline Chat**:
+
+| Field | What to put |
+|-------|-------------|
+| `core_skills` | Your main technologies (e.g. Python, React, AWS) |
+| `target_titles` | Titles you're aiming for (Senior/Staff/Principal Engineer…) |
+| `preferred_regions` | Locations that count as a good fit — include `"remote"` and any cities/states (e.g. `"sf"`, `"ny"`, `"seattle"`) |
+| `ai_ml_skills`, `platforms`, `languages_and_tools`, `leadership`, `certifications` | Sharpen role-fit and cover-letter differentiators |
+
+### 2f. (Optional) Search & compensation
+
+- **Compensation** (`.env`): set `TARGET_COMP_FLOOR` / `TARGET_COMP_CEILING` (annual USD) to your real targets.
+- **Search** (`.env`): leave it off and Spotlight still pulls jobs from **free ATS feeds**. To broaden discovery, set `SEARCH_PROVIDER` (`brave` | `tavily` | `serper`) and the matching key.
+
+### 2g. Verify your setup (recommended)
+
+Run the one-shot preflight check — it confirms your AI key, database, ports, and tooling and tells you exactly what to fix:
+
+```bash
+python doctor.py
+```
+
+Fix anything marked **FAIL**, then you're ready to run. (Warnings are fine — they just flag optional pieces like Node or a search key.)
+
+---
+
+## 3. Run (localhost)
+
+Spotlight has two interchangeable dashboards over the same local database — pick one.
+
+### One command (recommended) — starts everything
+
+```bash
+bash scripts/start.sh                                        # macOS / Linux / WSL
+```
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows (native)
+```
+Launches the **API** (`:8001`) and the **React dashboard** (`:5173`) together (falls back to Streamlit on `:8501` if Node isn't installed). Then open **http://localhost:5173**. `Ctrl+C` (or Enter, on Windows) stops both.
+
+Prefer to run them yourself? Use the two-terminal setup below.
+
+### Option A — React dashboard (recommended)
+
+```bash
+# Terminal 1: backend (API on :8001, also starts the Streamlit UI on :8501)
+python run.py
+
+# Terminal 2: React dashboard
+cd frontend && npm run dev
+```
+
+Open **http://localhost:5173**. It talks to the API at `127.0.0.1:8001` out of the box.
+
+### Option B — Streamlit only (no Node)
+
+```bash
+python run.py
+```
+
+Open **http://localhost:8501**.
+
+> Keep the backend terminal running while you use Spotlight. Press **Ctrl+C** to stop.
+
+### (Optional) Chrome extension — one-click "save job"
+
+1. Chrome → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the **`extension/`** folder.
+2. It posts to `http://localhost:8001` by default. To change it, open the extension's **Options** and set the ingest URL.
+3. On any job posting, click the Spotlight icon → **Save** → it appears in your dashboard, scored.
+
+---
+
+## 4. Monitor (is it working?)
+
+| Check | How |
+|-------|-----|
+| **API is up** | Visit **http://localhost:8001/health** → `{"status":"ok"}` |
+| **What it's doing** | Watch the **backend terminal** (`run.py`) — it logs extraction, scoring, and polling activity |
+| **Recent actions** | The dashboard's **Activity** feed (jobs added, status changes) |
+| **Polling progress** | After clicking **Poll Now**, the button polls real status and reports new/duplicate counts (no more guessing) |
+| **Your data** | SQLite DB at **`data/spotlight.db`**; generated resumes/cover letters in **`output/`**. Both are gitignored. |
+
+If a job you saved never appears, check the backend terminal — extraction failures are logged there (and surfaced in the UI) instead of being silently swallowed.
+
+---
+
+## 5. Tune (make the scores fit you)
+
+Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCORING_WEIGHTS=remote,role_fit,company,comp`):
+
+| Factor | Weight | Tune via |
+|--------|--------|----------|
+| Remote policy | **40%** | `preferred_regions` in `candidate_profile.json`; the weight itself in `SCORING_WEIGHTS` |
+| Role fit | **30%** | `core_skills`, `target_titles`, `ai_ml_skills`, … in `candidate_profile.json` |
+| Company stability | **20%** | Improves automatically with enrichment (needs a search key) |
+| Compensation | **10%** | `TARGET_COMP_FLOOR` / `TARGET_COMP_CEILING` in `.env` |
+
+- **Re-weight** by editing `SCORING_WEIGHTS` (four numbers that sum to 100), then restart the backend.
+- **Resume** — keep `master_resume.json` accurate; the tailoring engine only reorders/selects from it.
+- **Automated discovery** — edit `search_config.json`:
+  - `search_queries` — phrases to search (needs a search key).
+  - `direct_career_apis` — company ATS feeds (`{company, url, type}` for `greenhouse`/`lever`/`ashby`/`workday`) that work with **no** key. Add the companies you care about.
+  - `role_keywords` / `level_keywords` — filters for what counts as relevant.
+- **Turn polling on**: in `.env` set `POLLING_ENABLED=true` and `POLLING_INTERVAL_HOURS` (e.g. `6`), then run `python run.py`.
+- **(Optional) Alerts**: set `NOTIFICATION_SCORE_THRESHOLD` and a `SLACK_WEBHOOK_URL` or SMTP settings to be pinged when a high-scoring job appears.
+
+---
+
+## 6. Adopt (your day-to-day flow)
+
+> **Just exploring?** Run `python seed_demo.py` to populate the dashboard with a few sample jobs (and `python seed_demo.py --clear` to remove them).
+
+1. **Capture** — save jobs as you browse with the Chrome extension, or paste a URL via **Add Job by URL** in the dashboard. (Optional: enable polling to auto-discover roles from `search_config.json`.)
+2. **Review** — sort/filter by score; open a job and click **Format & Analyze** to get a clean, structured description.
+3. **Tailor** — generate a **tailored resume** and **cover letter** (saved as `.docx` in `output/`), reordered to match the role.
+4. **Track** — move each job through the pipeline (**Saved → Applied → Screen → Interview**), set **follow-up dates**, and keep interview notes.
+5. **Ask** — use **Pipeline Chat** to ask things like "which of these should I prioritize?" or "where are my skill gaps for this role?"
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| **`python: command not found`** (Ubuntu / WSL) | Ubuntu ships `python3`, not `python`. `scripts/start.sh` now auto-detects it; for the docs' `python …` commands either activate a venv, run `sudo apt install -y python-is-python3`, or substitute `python3`. |
+| **"API error: Failed to fetch"** in the dashboard | The backend isn't running. Start it (`python run.py` or `bash scripts/start.sh`) — the React UI on `:5173` needs the API on `:8001`. |
+| **`@rolldown/binding-…` (or esbuild) error on `npm run dev`** | Node deps were installed for a different OS (e.g. installed on Windows, run in WSL). Reinstall where you run: `rm -rf frontend/node_modules && (cd frontend && npm install)`. |
+| **Huge diff / "62 files changed" on Windows** | CRLF line-ending churn. The repo ships `.gitattributes` (`* text=auto eol=lf`); run `git add --renormalize .`, optionally `git config --global core.autocrlf input`. |
+| **Settings show an old model / old comp targets** | Stale clone or `.env`. Update code: `git fetch origin && git reset --hard origin/main`. A retired model id in your gitignored `.env` now falls back to the default automatically; pick a model in **Settings** and Save to clean it up. |
+| **Port already in use (8001 / 8501 / 5173)** | Another instance is running, or change `WEBHOOK_PORT` / `STREAMLIT_PORT` in `.env`. `python doctor.py` flags busy ports. |
+| **Not sure it's set up right** | Run **`python doctor.py`** — it checks your key, database, ports, and tooling and prints a green/red checklist. |
+
+---
+
+## Privacy & testers
+
+- A fresh clone contains **no personal data** — only `*.example` files.
+- Your `.env`, `data/` (database), `output/`, and your real `candidate_profile.json` / `master_resume.json` / `search_config.json` are all **gitignored**.
+- **Never commit `.env` or your real config files.** See `.gitignore` for the full list.

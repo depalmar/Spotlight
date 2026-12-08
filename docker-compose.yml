@@ -1,0 +1,15 @@
+services:
+  spotlight:
+    build: .
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+      - "${WEBHOOK_PORT:-8001}:8001"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./candidate_profile.json:/app/candidate_profile.json:ro
+      - ./master_resume.json:/app/master_resume.json:ro
+      - ./search_config.json:/app/search_config.json:ro
+    restart: unless-stopped

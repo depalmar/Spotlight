@@ -1,0 +1,463 @@
+"""Pluggable AI provider registry with fallback chain."""
+
+import json
+import logging
+import re
+import time
+from abc import ABC, abstractmethod
+from typing import Any
+
+import httpx
+
+try:
+    from google import genai
+    from google.genai import types as genai_types
+except ImportError:
+    genai = None  # type: ignore[assignment]
+    genai_types = None  # type: ignore[assignment]
+
+try:
+    import openai
+except ImportError:
+    openai = None  # type: ignore[assignment]
+
+try:
+    from anthropic import Anthropic
+except ImportError:
+    Anthropic = None  # type: ignore[assignment,misc]
+
+logger = logging.getLogger(__name__)
+
+_API_TIMEOUT = 120.0
+_MAX_TRANSIENT_RETRIES = 2
+_RETRY_BACKOFF_BASE = 0.25
+
+# Statuses/error shapes worth retrying the *same* provider for. Deliberately
+# narrow: a local "connection refused" (e.g. Ollama not running) is permanent,
+# not transient, so we key off HTTP status and rate-limit/timeout markers only.
+_TRANSIENT_STATUS = {408, 409, 425, 429, 500, 502, 503, 504, 529}
+_TRANSIENT_NAME_MARKERS = (
+    "timeout", "ratelimit", "rate_limit", "overloaded",
+    "serviceunavailable", "apiconnection",
+)
+
+
+def _is_transient(e: Exception) -> bool:
+    """Heuristic: is this provider error worth a short retry on the same provider?"""
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    if isinstance(status, int) and status in _TRANSIENT_STATUS:
+        return True
+    if any(m in type(e).__name__.lower() for m in _TRANSIENT_NAME_MARKERS):
+        return True
+    msg = str(e).lower()
+    return "rate limit" in msg or "overloaded" in msg or "too many requests" in msg
+
+_PROMPT_INJECTION_PATTERNS = re.compile(
+    r"(?:ignore\s+(?:all\s+)?(?:previous|above|prior)\s+instructions"
+    r"|you\s+are\s+now\s+(?:a\s+)?(?:different|new)\s+(?:assistant|ai|bot)"
+    r"|system\s*:\s*\n"
+    r"|<\s*/?\s*(?:system|instructions?|prompt)[\s>]"
+    r"|(?:^|\n)\s*(?:SYSTEM|INSTRUCTIONS?)\s*:)",
+    re.IGNORECASE,
+)
+
+
+def sanitize_prompt_input(text: str) -> str:
+    """Strip common prompt injection patterns from untrusted text."""
+    return _PROMPT_INJECTION_PATTERNS.sub("[REDACTED]", text)
+
+
+# ---------------------------------------------------------------------------
+# Provider protocol
+# ---------------------------------------------------------------------------
+
+class AIProvider(ABC):
+    """Interface that all AI providers must implement."""
+
+    name: str
+
+    @abstractmethod
+    def is_available(self) -> bool:
+        """Return True if this provider is configured and ready."""
+
+    @abstractmethod
+    def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
+        """Send a prompt and return the response text."""
+
+
+# ---------------------------------------------------------------------------
+# Built-in providers
+# ---------------------------------------------------------------------------
+
+class AnthropicProvider(AIProvider):
+    name = "anthropic"
+
+    def __init__(self) -> None:
+        self._client: Anthropic | None = None
+
+    def is_available(self) -> bool:
+        import config
+        return bool(config.ANTHROPIC_API_KEY)
+
+    def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
+        import config
+        if self._client is None or getattr(self, '_last_key', None) != config.ANTHROPIC_API_KEY:
+            self._client = Anthropic(
+                api_key=config.ANTHROPIC_API_KEY,
+                # Plain float: anthropic>=2.x is built on httpx2 and rejects httpx.Timeout.
+                timeout=_API_TIMEOUT,
+            )
+            self._last_key = config.ANTHROPIC_API_KEY
+        kwargs: dict[str, Any] = {
+            "model": config.CLAUDE_MODEL,
+            "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if system:
+            kwargs["system"] = system
+        response = self._client.messages.create(**kwargs)
+        return response.content[0].text
+
+
+class GeminiProvider(AIProvider):
+    name = "gemini"
+
+    def __init__(self) -> None:
+        self._client = None
+
+    def is_available(self) -> bool:
+        import config
+        return bool(config.GOOGLE_API_KEY)
+
+    def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
+        import config
+        if self._client is None or getattr(self, '_last_key', None) != config.GOOGLE_API_KEY:
+            self._client = genai.Client(
+                api_key=config.GOOGLE_API_KEY,
+                # google-genai takes the HTTP timeout in milliseconds.
+                http_options=genai_types.HttpOptions(timeout=int(_API_TIMEOUT * 1000)),
+            )
+            self._last_key = config.GOOGLE_API_KEY
+
+        gen_config = genai_types.GenerateContentConfig(
+            max_output_tokens=max_tokens,
+            system_instruction=system or None,
+        )
+        response = self._client.models.generate_content(
+            model=config.GEMINI_MODEL,
+            contents=prompt,
+            config=gen_config,
+        )
+        return response.text or ""
+
+
+class OpenAIProvider(AIProvider):
+    name = "openai"
+
+    def __init__(self) -> None:
+        self._client = None
+
+    def is_available(self) -> bool:
+        import config
+        return bool(config.OPENAI_API_KEY)
+
+    def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
+        import config
+        if self._client is None or getattr(self, '_last_key', None) != config.OPENAI_API_KEY:
+            self._client = openai.OpenAI(api_key=config.OPENAI_API_KEY, timeout=_API_TIMEOUT)
+            self._last_key = config.OPENAI_API_KEY
+
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+
+        response = self._client.chat.completions.create(
+            model=config.GPT_MODEL,
+            messages=messages,
+            # max_tokens is deprecated and rejected by reasoning models.
+            max_completion_tokens=max_tokens,
+        )
+        return response.choices[0].message.content
+
+class OllamaProvider(AIProvider):
+    name = "ollama"
+
+    def is_available(self) -> bool:
+        import config
+        return bool(config.OLLAMA_BASE_URL)
+
+    def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
+        import config
+        payload: dict[str, Any] = {
+            "model": config.OLLAMA_MODEL,
+            "prompt": prompt,
+            "stream": False,
+            "options": {"num_predict": max_tokens},
+        }
+        if system:
+            payload["system"] = system
+
+        import config
+        response = httpx.post(
+            f"{config.OLLAMA_BASE_URL}/api/generate",
+            json=payload,
+            timeout=_API_TIMEOUT,
+        )
+        response.raise_for_status()
+        return response.json()["response"]
+
+
+# ---------------------------------------------------------------------------
+# Provider registry
+# ---------------------------------------------------------------------------
+
+_PROVIDERS: dict[str, AIProvider] = {}
+
+
+def register_provider(provider: AIProvider) -> None:
+    """Register an AI provider by name."""
+    _PROVIDERS[provider.name] = provider
+
+
+def get_provider(name: str) -> AIProvider | None:
+    """Look up a registered provider by name."""
+    return _PROVIDERS.get(name)
+
+
+def list_providers() -> list[str]:
+    """Return names of all registered providers."""
+    return list(_PROVIDERS.keys())
+
+
+# Register built-in providers
+register_provider(AnthropicProvider())
+register_provider(GeminiProvider())
+register_provider(OpenAIProvider())
+register_provider(OllamaProvider())
+
+
+def _build_provider_chain() -> list[AIProvider]:
+    """Build an ordered fallback chain based on AI_PROVIDER config."""
+    import config
+    primary = config.AI_PROVIDER.lower()
+    chain: list[AIProvider] = []
+
+    if primary in _PROVIDERS:
+        chain.append(_PROVIDERS[primary])
+
+    for name, provider in _PROVIDERS.items():
+        if name != primary:
+            chain.append(provider)
+
+    return chain
+
+
+def _has_configured_provider() -> bool:
+    """Return True if at least one cloud AI provider has an API key configured."""
+    import config
+    return bool(config.ANTHROPIC_API_KEY or config.GOOGLE_API_KEY or config.OPENAI_API_KEY)
+
+
+# ---------------------------------------------------------------------------
+# Public API (unchanged signatures)
+# ---------------------------------------------------------------------------
+
+def call_ai(prompt: str, system: str | None = None, max_tokens: int = 8192, provider_name: str | None = None) -> str:
+    """Call AI API with automatic fallback through the provider chain.
+
+    Args:
+        prompt: The user prompt to send.
+        system: Optional system prompt.
+        max_tokens: Maximum tokens in response.
+
+    Returns:
+        The AI response text.
+    """
+    chain = _build_provider_chain()
+    if provider_name:
+        requested = get_provider(provider_name)
+        # Honour an explicit provider only when it is actually configured;
+        # otherwise fall back to the full chain so a provider/key mismatch
+        # (e.g. AI_PROVIDER=anthropic but only a Gemini key is set) still works.
+        if requested is not None and requested.is_available():
+            chain = [requested]
+    errors: list[str] = []
+
+    for provider in chain:
+        if not provider.is_available():
+            continue
+        for attempt in range(_MAX_TRANSIENT_RETRIES + 1):
+            try:
+                return provider.call(prompt, system, max_tokens)
+            except Exception as e:
+                if attempt < _MAX_TRANSIENT_RETRIES and _is_transient(e):
+                    delay = _RETRY_BACKOFF_BASE * (2 ** attempt)
+                    logger.warning(
+                        "%s transient error (attempt %d/%d): %s — retrying in %.2fs",
+                        provider.name, attempt + 1, _MAX_TRANSIENT_RETRIES, e, delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                msg = f"{provider.name} failed: {e}"
+                logger.warning(msg)
+                errors.append(msg)
+                break
+
+    if not _has_configured_provider():
+        raise RuntimeError(
+            "No AI provider is configured. Add an API key (Anthropic, Gemini, or "
+            "OpenAI) in Settings or your .env file."
+        )
+    raise RuntimeError(f"All AI providers failed. Errors: {'; '.join(errors)}")
+
+
+def call_ai_json(
+    prompt: str, system: str | None = None, max_tokens: int = 8192, retries: int = 2, provider_name: str | None = None
+) -> dict[str, Any] | list[Any]:
+    """Call AI and parse response as JSON with retry logic.
+
+    Args:
+        prompt: The user prompt (should request JSON output).
+        system: Optional system prompt.
+        max_tokens: Maximum tokens in response.
+        retries: Number of retries on JSON parse failure.
+
+    Returns:
+        Parsed JSON — an object (dict) or an array (list), depending on the prompt.
+    """
+    last_error = None
+    for attempt in range(retries + 1):
+        try:
+            raw = call_ai(prompt, system, max_tokens, provider_name)
+            return _parse_json(raw)
+        except (json.JSONDecodeError, ValueError) as e:
+            last_error = e
+            if attempt < retries:
+                logger.warning("JSON parse failed (attempt %d), retrying...", attempt + 1)
+
+    raise ValueError(f"Failed to parse AI response as JSON after {retries + 1} attempts: {last_error}")
+
+
+# ---------------------------------------------------------------------------
+# JSON parsing helpers
+# ---------------------------------------------------------------------------
+
+def _parse_json(text: str) -> dict[str, Any] | list[Any]:
+    """Parse JSON from AI response, handling markdown code fences and truncation."""
+    text = text.strip()
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+
+    match = re.search(r"```(?:json)?\s*\n(.*?)```", text, re.DOTALL)
+    if match:
+        try:
+            return json.loads(match.group(1).strip())
+        except json.JSONDecodeError:
+            text = match.group(1).strip()
+
+    # Decide object vs array by whichever delimiter appears first, so a
+    # truncated *array* of objects isn't mistaken for a single object (which
+    # previously caused the whole batch of extracted jobs to be discarded).
+    brace = text.find("{")
+    bracket = text.find("[")
+
+    if bracket >= 0 and (brace < 0 or bracket < brace):
+        end = text.rfind("]") + 1
+        if end > bracket:
+            try:
+                return json.loads(text[bracket:end])
+            except json.JSONDecodeError:
+                pass
+        # Truncated array — salvage every complete element, drop the partial tail.
+        salvaged = _salvage_json_array(text[bracket:])
+        if salvaged:
+            return salvaged
+        raise ValueError(f"No parseable JSON array in response: {text[:200]}...")
+
+    if brace < 0:
+        raise ValueError(f"No valid JSON found in response: {text[:200]}...")
+
+    end = text.rfind("}") + 1
+    if end > brace:
+        try:
+            return json.loads(text[brace:end])
+        except json.JSONDecodeError:
+            pass
+
+    fragment = _repair_truncated_json(text[brace:])
+    return json.loads(fragment)
+
+
+def _salvage_json_array(text: str) -> list[Any]:
+    """Extract every complete top-level value from a (possibly truncated) JSON array.
+
+    Reads one element at a time with ``raw_decode`` and stops at the first
+    incomplete element, so a response truncated mid-object still yields all the
+    items that were fully received instead of none.
+    """
+    start = text.find("[")
+    if start < 0:
+        return []
+    body = text[start + 1:]
+    decoder = json.JSONDecoder()
+    items: list[Any] = []
+    idx, n = 0, len(body)
+    while idx < n:
+        while idx < n and body[idx] in " \t\r\n,":
+            idx += 1
+        if idx >= n or body[idx] == "]":
+            break
+        try:
+            obj, end = decoder.raw_decode(body, idx)
+        except json.JSONDecodeError:
+            break
+        items.append(obj)
+        idx = end
+    return items
+
+
+def _repair_truncated_json(text: str) -> str:
+    """Attempt to repair truncated JSON by closing open braces/brackets.
+
+    Counts structural delimiters only outside quoted strings so that braces
+    inside JSON string values don't skew the count.
+    """
+    open_braces = 0
+    open_brackets = 0
+    in_string = False
+    escape_next = False
+
+    for ch in text:
+        if escape_next:
+            escape_next = False
+            continue
+        if ch == '\\' and in_string:
+            escape_next = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if ch == '{':
+            open_braces += 1
+        elif ch == '}':
+            open_braces -= 1
+        elif ch == '[':
+            open_brackets += 1
+        elif ch == ']':
+            open_brackets -= 1
+
+    text = re.sub(r',\s*$', '', text.rstrip())
+    text = re.sub(r':\s*$', ': null', text.rstrip())
+    text = re.sub(r',\s*"[^"]*$', '', text.rstrip())
+
+    if open_brackets > 0:
+        text += "]" * open_brackets
+    if open_braces > 0:
+        text += "}" * open_braces
+    return text

@@ -1,0 +1,51 @@
+# Spotlight frontend CI
+# Place at: .github/workflows/frontend-ci.yml  (in the Spotlight repo)
+# Additive — does not touch the existing backend `lint-and-test` workflow.
+# Runs only when frontend/ changes, builds on Node 22 (matches the engines requirement),
+# so a broken frontend can't reach testers.
+
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"               # satisfies engines: ^20.19 || >=22.12 (Vite 8 + React 19)
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install (clean, lockfile-exact)
+        run: npm ci                          # respects engine-strict in .npmrc; fails fast on bad Node
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Dependency audit (npm)
+        continue-on-error: true   # surfaces advisories without blocking the build
+        run: npm audit --audit-level=high

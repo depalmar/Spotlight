@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    env:
+      AI_PROVIDER: anthropic
+      ANTHROPIC_API_KEY: test-key-for-ci
+      BRAVE_API_KEY: test-key-for-ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint with Ruff
+        run: ruff check .
+
+      - name: Run tests
+        run: pytest tests/ -v --cov=modules --cov=db --cov=api --cov=config --cov-report=term-missing --cov-fail-under=55
+
+      - name: Dependency audit (pip-audit)
+        continue-on-error: true   # surfaces advisories without blocking the build
+        run: |
+          pip install pip-audit
+          pip-audit

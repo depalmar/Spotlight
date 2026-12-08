@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Dark background -->
+  <rect width="256" height="256" fill="#06090F" rx="60"/>
+  
+  <!-- Spotlight cone/beam -->
+  <path d="M 128 60 L 230 220 L 26 220 Z" fill="url(#beamGradient)" style="mix-blend-mode: screen;"/>
+  
+  <!-- Light source (the 'bulb' or 'lens') -->
+  <circle cx="128" cy="60" r="16" fill="#60A5FA" filter="url(#glow)"/>
+  
+  <!-- Outer glowing ring around the bulb -->
+  <circle cx="128" cy="60" r="22" fill="none" stroke="#3B82F6" stroke-width="4" opacity="0.6"/>
+
+  <defs>
+    <!-- Gradient for the beam -->
+    <linearGradient id="beamGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.9" />
+      <stop offset="60%" stop-color="#60A5FA" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Glow effect -->
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+</svg>

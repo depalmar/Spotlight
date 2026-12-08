@@ -1,0 +1,22 @@
+# Runtime dependencies — lower-bound floors, not exact pins.
+# The app must install cleanly on current public PyPI, so we require a known-good
+# minimum and let pip resolve the latest compatible release. (Exact pins were
+# reverted: they captured a build environment whose versions — e.g. pandas 3.0.3
+# — don't exist on public PyPI, which broke `pip install` on real machines.)
+streamlit>=1.30.0
+fastapi>=0.109.0
+pydantic>=2.0            # used directly in api.py (was only transitive via fastapi)
+uvicorn>=0.27.0
+httpx>=0.26.0
+beautifulsoup4>=4.12.0
+python-docx>=1.1.0
+anthropic>=0.40.0
+openai>=1.0.0
+markdown>=3.5.0
+apscheduler>=3.10.0
+python-dotenv>=1.0.0
+playwright>=1.40.0
+google-genai>=1.0.0
+pandas>=2.1.0
+numpy>=1.26.0
+altair>=5.2.0

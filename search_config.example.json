@@ -1,0 +1,83 @@
+{
+  "search_queries": [
+    "senior software engineer remote",
+    "staff engineer remote",
+    "principal engineer remote",
+    "engineering manager remote",
+    "backend engineer senior remote",
+    "security engineer remote",
+    "fullstack engineer remote site:lever.co",
+    "software engineer remote site:greenhouse.io"
+  ],
+  "direct_career_apis": [
+    {
+      "company": "Anthropic",
+      "url": "https://boards-api.greenhouse.io/v1/boards/anthropic/jobs",
+      "type": "greenhouse"
+    },
+    {
+      "company": "OpenAI",
+      "url": "https://boards-api.greenhouse.io/v1/boards/openai/jobs",
+      "type": "greenhouse"
+    },
+    {
+      "company": "Stripe",
+      "url": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs",
+      "type": "greenhouse"
+    },
+    {
+      "company": "Cloudflare",
+      "url": "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs",
+      "type": "greenhouse"
+    },
+    {
+      "company": "CrowdStrike",
+      "url": "https://boards-api.greenhouse.io/v1/boards/crowdstrike/jobs",
+      "type": "greenhouse"
+    },
+    {
+      "company": "Datadog",
+      "url": "https://boards-api.greenhouse.io/v1/boards/datadog/jobs",
+      "type": "greenhouse"
+    }
+  ],
+  "role_keywords": [
+    "software",
+    "backend",
+    "frontend",
+    "fullstack",
+    "platform",
+    "infrastructure",
+    "devops",
+    "sre",
+    "data",
+    "ml",
+    "security",
+    "detection",
+    "dfir",
+    "threat",
+    "incident",
+    "forensic"
+  ],
+  "level_keywords": [
+    "principal",
+    "staff",
+    "director",
+    "senior",
+    "lead",
+    "manager",
+    "architect",
+    "head",
+    "vp",
+    "fellow"
+  ],
+  "ai_keywords": [
+    "ai",
+    "ml",
+    "machine learning",
+    "llm",
+    "model",
+    "genai",
+    "generative"
+  ]
+}

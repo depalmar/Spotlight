@@ -1,0 +1,59 @@
+{
+  "core_skills": [
+    "Python",
+    "JavaScript",
+    "TypeScript",
+    "React",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "Docker",
+    "Kubernetes"
+  ],
+  "ai_ml_skills": [
+    "Machine Learning",
+    "LLM Integration",
+    "Prompt Engineering",
+    "RAG Pipelines"
+  ],
+  "platforms": [
+    "AWS",
+    "GCP",
+    "Azure",
+    "GitHub Actions",
+    "Terraform"
+  ],
+  "languages_and_tools": [
+    "Python",
+    "TypeScript",
+    "SQL",
+    "Go",
+    "Docker",
+    "Git",
+    "VS Code"
+  ],
+  "leadership": [
+    "Tech Lead",
+    "Team Management",
+    "Code Review",
+    "Mentoring"
+  ],
+  "certifications": [],
+  "target_titles": [
+    "Senior Software Engineer",
+    "Staff Engineer",
+    "Principal Engineer",
+    "Engineering Manager"
+  ],
+  "preferred_regions": [
+    "ca",
+    "california",
+    "san francisco",
+    "bay area",
+    "ny",
+    "new york",
+    "seattle",
+    "wa",
+    "washington"
+  ]
+}

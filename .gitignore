@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Environment
+.env
+venv/
+.venv/
+
+# SQLite and local data (do not share)
+*.db
+data/
+
+# Generated output
+output/*.docx
+output/screenshots/
+
+# Personal data (copy examples and customize)
+master_resume.json
+master_resume.backup*.json
+candidate_profile.json
+search_config.json
+
+# Personal resume files
+*_Full_Resume.docx
+*.backup.json
+
+# Scratch / one-time patch scripts
+_*.py
+patch*.py
+patch_*.py
+check_git.py
+test_cors.py
+enrich_snippet.txt
+_scoring_section.txt
+gemini.*
+
+# IDE / editor
+.idea/
+.cursor/
+.vscode/settings.json
+*.swp
+*.swo
+
+# Coverage
+.coverage
+
+# Testing
+.pytest_cache/
+htmlcov/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
