@@ -85,6 +85,11 @@ SEARCH_PROVIDER: str = os.getenv("SEARCH_PROVIDER", "brave")
 TAVILY_API_KEY: str = env_api_key("TAVILY_API_KEY")
 SERPER_API_KEY: str = env_api_key("SERPER_API_KEY")
 
+# Optional page fetcher for job-posting URLs that need JavaScript or block simple
+# requests. When set, extraction tries Firecrawl before the local Playwright
+# browser (job URLs are then sent to Firecrawl). Unset = local-only, as before.
+FIRECRAWL_API_KEY: str = env_api_key("FIRECRAWL_API_KEY")
+
 OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "llama3.1")
 

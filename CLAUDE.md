@@ -21,6 +21,7 @@ React frontend (frontend/, Vite, :5173) ─┘        Streamlit app.py (:8501) =
 | Legacy UI | Streamlit (`app.py`), port 8501 — kept working, no new features |
 | AI | Anthropic, Google Gemini (`google-genai` SDK), OpenAI, Ollama — pluggable registry with fallback chain in `modules/ai_client.py` |
 | Web search | Brave / Tavily / Serper via `modules/search.py` (`SEARCH_PROVIDER`), all optional |
+| Page fetch | `modules/extractor.py`: httpx, then Firecrawl v2 scrape if `FIRECRAWL_API_KEY` is set (optional), then Playwright Chromium |
 | ATS feeds | Greenhouse / Lever / Ashby / Workday adapters in `modules/ats_adapters.py` |
 | Database | SQLite (`db.py`, `data/spotlight.db`) |
 | Browser ext | Chrome extension (`extension/`) |

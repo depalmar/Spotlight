@@ -15,6 +15,7 @@ You only do **Install** and **Configure** once. After that it's just **Run** and
 | **Node.js 20.19+ or 22+** | Runs the polished React dashboard | Optional (a no-Node Streamlit UI is included) |
 | **Google Chrome** | One-click "save this job" extension | Optional |
 | **A web-search key** (Brave / Tavily / Serper) | Broader job discovery + company enrichment | Optional — free ATS feeds work with no key |
+| **A Firecrawl key** | Reads job pages that need JavaScript or block simple requests | Optional — without it, a local headless browser (Playwright) is used |
 
 Get an AI key from: [Anthropic](https://console.anthropic.com/) · [Google AI Studio](https://aistudio.google.com/) · [OpenAI](https://platform.openai.com/).
 
@@ -43,6 +44,7 @@ source .venv/bin/activate          # Windows PowerShell:  .venv\Scripts\Activate
 pip install -r requirements.txt     # or: uv pip install -r requirements.txt
 
 # (Optional) browser engine for scraping JavaScript-heavy job pages
+# (can be skipped if you set FIRECRAWL_API_KEY, see 2f)
 playwright install chromium
 
 # (Optional) React dashboard
@@ -117,6 +119,7 @@ This drives **scoring** and the **Pipeline Chat**:
 
 - **Compensation** (`.env`): set `TARGET_COMP_FLOOR` / `TARGET_COMP_CEILING` (annual USD) to your real targets.
 - **Search** (`.env`): leave it off and Spotlight still pulls jobs from **free ATS feeds**. To broaden discovery, set `SEARCH_PROVIDER` (`brave` | `tavily` | `serper`) and the matching key.
+- **Page fetching** (`.env` or Settings): set `FIRECRAWL_API_KEY` ([get a key](https://www.firecrawl.dev/app/api-keys)) to read job pages that need JavaScript or block simple requests. Spotlight tries a plain HTTP fetch first, then Firecrawl, then the local Playwright browser, so with a Firecrawl key `playwright install chromium` becomes optional. **Privacy:** with the key set, job URLs that the plain fetch can't read are sent to Firecrawl's servers; private/internal addresses are never sent. Leave it unset to keep all fetching local.
 
 ### 2g. Verify your setup (recommended)
 

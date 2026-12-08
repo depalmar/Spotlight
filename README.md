@@ -56,6 +56,7 @@ Full walkthrough: **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**. The repo conta
 - Python 3.10+ and Node 22 (Node is only needed for the React UI)
 - One AI provider key: Anthropic, Google Gemini, or OpenAI (or a local Ollama)
 - Optional: a Brave / Tavily / Serper key for web-search job discovery and company enrichment
+- Optional: a [Firecrawl](https://www.firecrawl.dev/app/api-keys) key for reading job pages that need JavaScript or block simple requests
 
 ### 1. Install
 
@@ -69,7 +70,7 @@ playwright install chromium            # browser engine for JavaScript-heavy job
 cd frontend && npm ci && cd ..         # React UI
 ```
 
-`playwright install chromium` is a one-time download; without it, extracting jobs from pages that render with JavaScript fails (plain-HTML pages still work).
+`playwright install chromium` is a one-time download; without it, extracting jobs from pages that render with JavaScript fails (plain-HTML pages still work). If you set `FIRECRAWL_API_KEY`, Firecrawl handles those pages and the Playwright/Chromium install becomes optional (it is still used as a last-resort fallback when present).
 
 ### 2. Configure
 
@@ -113,6 +114,7 @@ The dashboard will be available at `http://localhost:8501` and the webhook at `h
 | `GOOGLE_API_KEY`  | One of these | Google Gemini API key |
 | `OPENAI_API_KEY`  | One of these | OpenAI GPT API key |
 | `SEARCH_PROVIDER` / `BRAVE_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY` | Optional | Web search backend (`brave`, `tavily`, `serper`) for job discovery and company enrichment |
+| `FIRECRAWL_API_KEY` | Optional | Reads job pages that need JavaScript or block simple requests. Fetch order: plain HTTP, then Firecrawl, then local Playwright. **Privacy:** when set, job-posting URLs that plain HTTP can't read are sent to Firecrawl. Private/internal URLs are never sent. |
 | `AI_PROVIDER`     | No | `anthropic`, `gemini`, `openai`, or `ollama` (default: gemini) |
 | `CHAT_AI_PROVIDER` | No | Provider for pipeline chat (default: same as AI_PROVIDER) |
 | `GEMINI_MODEL`    | No | Gemini model (default: gemini-4-hydrogen) |
