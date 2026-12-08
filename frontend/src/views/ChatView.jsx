@@ -111,7 +111,7 @@ const ChatView = () => {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input); } }}
             placeholder="Ask about your pipeline, strategy, specific companies..."
-            className="flex-1 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
+            className="flex-1 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 py-2.5 text-sm text-slate-100 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
           />
           <Button onClick={() => ask(input)} disabled={sending || !input.trim()} loading={sending}>
             {!sending && 'Send'}

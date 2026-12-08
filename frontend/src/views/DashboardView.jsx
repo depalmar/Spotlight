@@ -134,7 +134,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
 
     {/* Poll Result */}
     {pollResult && (
-      <div className={`p-3 rounded-lg text-sm flex items-center gap-2 animate-in fade-in duration-300 ${pollResult.includes('Found') ? 'bg-emerald-500/[0.08] border border-emerald-500/20 text-emerald-200' : pollResult.includes('failed') || pollResult.includes('error') ? 'bg-rose-500/[0.08] border border-rose-500/20 text-rose-200' : 'bg-blue-500/[0.08] border border-blue-500/20 text-blue-200'}`}>
+      <div className={`p-3 rounded-lg text-sm flex items-center gap-2 animate-in fade-in duration-300 ${pollResult.includes('Found') ? 'bg-emerald-500/8 border border-emerald-500/20 text-emerald-200' : pollResult.includes('failed') || pollResult.includes('error') ? 'bg-rose-500/8 border border-rose-500/20 text-rose-200' : 'bg-blue-500/8 border border-blue-500/20 text-blue-200'}`}>
         {polling && <Loader2 size={14} className="animate-spin" />}
         {pollResult}
       </div>
@@ -151,7 +151,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
             value={addJobUrl}
             onChange={e => setAddJobUrl(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleAddJobByUrl(); }}
-            className="flex-1 h-9 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 text-sm text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
+            className="flex-1 h-9 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 text-sm text-slate-100 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
           />
           <Button onClick={handleAddJobByUrl} disabled={addingJob || !addJobUrl.trim()} loading={addingJob}>
             {!addingJob && <Zap size={14} />}
@@ -171,7 +171,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
           placeholder="Search title or company..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          className="w-full bg-transparent text-slate-200 rounded-lg pl-11 pr-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/40 transition placeholder:text-ink-muted"
+          className="w-full bg-transparent text-slate-200 rounded-lg pl-11 pr-4 py-2.5 text-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500/40 transition placeholder:text-ink-muted"
         />
       </div>
       <div className="w-px h-6 bg-hairline hidden sm:block"></div>
@@ -205,7 +205,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
       </button>
       <div className="w-px h-6 bg-hairline hidden sm:block"></div>
       <label className="flex items-center gap-2 px-4 py-2 text-sm text-slate-300 cursor-pointer hover:text-white transition-colors hover:bg-slate-800/50 rounded-lg">
-        <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-sm border-slate-600 bg-slate-800/50 text-blue-500 focus:ring-blue-500/50 w-4 h-4 transition-all" />
+        <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-slate-600 bg-slate-800/50 text-blue-500 focus:ring-blue-500/50 w-4 h-4 transition-all" />
         Remote Only
       </label>
       <div className="flex-1 flex justify-end pr-4">
@@ -264,7 +264,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
                   <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                   <div className="flex items-center gap-2">
                     {selectMode && (
-                      <span className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-all ${selectedJobs.has(job.id) ? 'bg-blue-500 border-blue-500' : 'border-slate-600 bg-slate-800/50'}`}>
+                      <span className={`w-5 h-5 rounded-sm border flex items-center justify-center shrink-0 transition-all ${selectedJobs.has(job.id) ? 'bg-blue-500 border-blue-500' : 'border-slate-600 bg-slate-800/50'}`}>
                         {selectedJobs.has(job.id) && <Check size={12} className="text-white" />}
                       </span>
                     )}

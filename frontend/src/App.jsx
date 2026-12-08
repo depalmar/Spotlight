@@ -99,7 +99,7 @@ export default function App() {
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={item.label}
-                className={`h-11 min-w-11 px-3 flex items-center justify-center gap-2 rounded-lg text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${isActive ? 'bg-blue-500/10 text-white' : 'text-ink-2'}`}
+                className={`h-11 min-w-11 px-3 flex items-center justify-center gap-2 rounded-lg text-sm font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${isActive ? 'bg-blue-500/10 text-white' : 'text-ink-2'}`}
               >
                 <Icon size={18} aria-hidden="true" className={isActive ? 'text-blue-400' : ''} />
                 <span className="hidden sm:inline">{item.label}</span>
@@ -131,7 +131,7 @@ export default function App() {
                 key={item.id}
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+                className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
                   isActive
                     ? 'bg-blue-500/10 text-white border border-blue-500/20'
                     : 'text-ink-2 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
@@ -172,19 +172,19 @@ export default function App() {
         <ErrorBoundary>
         <div className="max-w-6xl mx-auto">
           {connectionDown && (
-            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.08] text-amber-200 text-sm">
+            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/8 text-amber-200 text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
-              <span>Can&apos;t reach the Spotlight backend at {API_BASE}. Start it with <code className="px-1 bg-black/30 rounded">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
+              <span>Can&apos;t reach the Spotlight backend at {API_BASE}. Start it with <code className="px-1 bg-black/30 rounded-sm">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
             </div>
           )}
           {noKey && !connectionDown && (
-            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.08] text-amber-200 text-sm">
+            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/8 text-amber-200 text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
               <span>No AI provider key configured — add one in <button onClick={() => setCurrentView('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
             </div>
           )}
           {error && !connectionDown && (
-            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.08] text-rose-200 text-sm">
+            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-rose-500/20 bg-rose-500/8 text-rose-200 text-sm">
               <AlertCircle size={16} className="mt-px shrink-0" />
               <span>API error: {error}</span>
             </div>

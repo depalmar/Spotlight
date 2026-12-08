@@ -73,7 +73,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
           onClick={onBack}
           className="flex items-center gap-1.5 text-sm text-ink-2 hover:text-white transition-colors mb-6 group w-fit"
         >
-          <div className="p-1 rounded bg-slate-800/50 group-hover:bg-slate-700 transition-colors border border-slate-700/50">
+          <div className="p-1 rounded-sm bg-slate-800/50 group-hover:bg-slate-700 transition-colors border border-slate-700/50">
             <ChevronLeft size={16} className="group-hover:-translate-x-0.5 transition-transform" />
           </div>
           Back to Jobs
@@ -119,7 +119,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
         {/* Action Buttons Row */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-8 border-b border-hairline pb-6">
            <div className="relative">
-             <select value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-9 px-3 pr-9 bg-slate-800/60 hover:bg-slate-800 text-slate-200 rounded-lg text-sm font-medium transition-colors border border-slate-700/60 focus:outline-none focus:border-blue-500 w-full sm:w-auto">
+             <select value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-9 px-3 pr-9 bg-slate-800/60 hover:bg-slate-800 text-slate-200 rounded-lg text-sm font-medium transition-colors border border-slate-700/60 focus:outline-hidden focus:border-blue-500 w-full sm:w-auto">
               <option value="saved">Saved</option>
               <option value="applied">Applied</option>
               <option value="screen">Screen</option>
@@ -256,7 +256,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
       </div>
       )}
 
-      <div className="h-px bg-hairline my-10"></div>
+      <div className="h-px bg-hairline"></div>
 
       {/* Content Tabs */}
       <div>
@@ -398,7 +398,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                           <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] ml-1">Risk Flags</h3>
                           <div className="space-y-3">
                             {risk_flags.map((risk, i) => (
-                              <div key={i} className="flex gap-4 p-5 bg-amber-500/[0.06] border border-amber-500/20 rounded-xl text-amber-200/90 text-sm items-start">
+                              <div key={i} className="flex gap-4 p-5 bg-amber-500/6 border border-amber-500/20 rounded-xl text-amber-200/90 text-sm items-start">
                                 <div className="bg-amber-500/20 p-1.5 rounded-lg border border-amber-500/30 shrink-0 mt-0.5">
                                    <AlertTriangle size={16} className="text-amber-400" />
                                 </div>
@@ -485,10 +485,10 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
             <div className="bg-slate-900/40 p-6 rounded-xl border border-hairline mb-6">
               <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] mb-4">Add Contact</h3>
               <div className="grid gap-3 md:grid-cols-2 mb-4">
-                <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="LinkedIn URL" value={newContact.linkedin} onChange={e => setNewContact({...newContact, linkedin: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="Notes (optional)" value={newContact.notes} onChange={e => setNewContact({...newContact, notes: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="LinkedIn URL" value={newContact.linkedin} onChange={e => setNewContact({...newContact, linkedin: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Notes (optional)" value={newContact.notes} onChange={e => setNewContact({...newContact, notes: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
               </div>
               <button onClick={handleAddContact} disabled={!newContact.name} className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors">Add Contact</button>
             </div>
@@ -524,7 +524,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
               </div>
               <textarea 
                 key={job.interview_notes}
-                className="w-full h-64 bg-slate-900/60 border border-slate-700/60rounded-xl p-4 text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                className="w-full h-64 bg-slate-900/60 border border-slate-700/60rounded-xl p-4 text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
                 defaultValue={job.interview_notes || ''}
                 onBlur={(e) => api(`/api/jobs/${job.id}`, { method: 'PATCH', body: JSON.stringify({ interview_notes: e.target.value }) }).then(() => refreshJob())}
                 placeholder="Type your notes here... (auto-saves when you click outside)"
