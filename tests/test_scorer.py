@@ -298,3 +298,23 @@ class TestRoleFitCriteria:
             result = scorer.score_job({"description_raw": JD, "remote_policy": "remote"})
         assert "(50%)" in mock_ai.call_args.args[0]
         assert result["score_role_fit"] == 70
+
+
+class TestIsAiScored:
+    def test_flag_true_and_false(self):
+        from modules.scorer import is_ai_scored
+        assert is_ai_scored({"score_total": 80, "score_breakdown": {"role_fit": {"ai_scored": True}}})
+        assert not is_ai_scored({"score_total": 50, "score_breakdown": {"role_fit": {"ai_scored": False}}})
+
+    def test_legacy_rows_judged_by_rationale(self):
+        from modules.scorer import is_ai_scored
+        assert not is_ai_scored({"score_total": 50, "score_breakdown": {"role_fit": {"rationale": "Scoring failed: x"}}})
+        assert not is_ai_scored({"score_total": 50, "score_breakdown": {"role_fit": {"rationale": "Insufficient job description for analysis."}}})
+        assert is_ai_scored({"score_total": 70, "score_breakdown": {"role_fit": {"rationale": "Strong match"}}})
+
+    def test_missing_or_string_breakdown(self):
+        from modules.scorer import is_ai_scored
+        assert not is_ai_scored({"score_total": None})
+        assert is_ai_scored({"score_total": 70})
+        assert not is_ai_scored({"score_total": 50, "score_breakdown": '{"role_fit": {"ai_scored": false}}'})
+        assert is_ai_scored({"score_total": 70, "score_breakdown": "not json"})
