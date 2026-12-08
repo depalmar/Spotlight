@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ScatterChart, Scatter, ZAxis} from 'recharts';
 import { Zap, Loader2} from 'lucide-react';
 import { Markdown} from '../components/ui';
-import { API_BASE, authHeaders, FUNNEL_STAGES, EXIT_STAGES } from '../lib';
+import { API_BASE, authHeaders, FUNNEL_STAGES, EXIT_STAGES, isScored } from '../lib';
 
 const AnalyticsView = ({ stats = {}, activity = [], analytics = {}, jobs = [] }) => {
   const [insights, setInsights] = useState(null);
@@ -33,7 +33,7 @@ const AnalyticsView = ({ stats = {}, activity = [], analytics = {}, jobs = [] })
   }, [jobs]);
 
   const scatterData = useMemo(() => {
-    return jobs.filter(j => j.salary_estimated_tc || j.salary_posted_max || j.salary_posted_min).map(j => {
+    return jobs.filter(j => isScored(j) && (j.salary_estimated_tc || j.salary_posted_max || j.salary_posted_min)).map(j => {
       const tc = j.salary_estimated_tc;
       const lo = j.salary_posted_min;
       const hi = j.salary_posted_max;
@@ -54,7 +54,7 @@ const AnalyticsView = ({ stats = {}, activity = [], analytics = {}, jobs = [] })
           { label: 'Total Jobs', value: String(stats.total ?? 0) },
           { label: 'In Progress', value: String(stats.in_progress ?? 0), highlight: true },
           { label: 'Ghosted/Rejected', value: String(stats.rejected_or_withdrawn ?? 0) },
-          { label: 'Avg Score', value: String(Math.round(stats.avg_score ?? 0)) },
+          { label: stats.unscored ? `Avg Score (${stats.scored ?? 0} scored)` : 'Avg Score', value: stats.scored === 0 ? '—' : String(Math.round(stats.avg_score ?? 0)) },
           { label: 'Avg Comp', value: stats.avg_comp ? `$${Math.round((stats.avg_comp || 0) / 1000)}K` : '—' },
         ].map((stat, i) => (
           <div key={i} className={`p-6 bg-surface border border-hairline rounded-xl flex flex-col items-center justify-center relative overflow-hidden ${stat.highlight ? 'ring-1 ring-blue-500/30' : ''}`}>
@@ -122,7 +122,10 @@ const AnalyticsView = ({ stats = {}, activity = [], analytics = {}, jobs = [] })
         </div>
 
         <div className="p-6 bg-surface border border-hairline rounded-xl flex flex-col">
-          <h3 className="text-sm font-semibold text-slate-200 mb-6 uppercase tracking-wider">Score Distribution</h3>
+          <h3 className="text-sm font-semibold text-slate-200 mb-1 uppercase tracking-wider">Score Distribution</h3>
+          <p className="text-xs text-ink-muted mb-5">
+            {analytics.unscored ? `${analytics.unscored} job${analytics.unscored === 1 ? '' : 's'} not yet scored and not shown. Add an AI key in Settings, then Re-score all jobs.` : (analytics.total ? 'All jobs scored.' : '')}
+          </p>
           <div className="min-h-[200px] h-[200px] flex items-end justify-between gap-3 pb-2 border-b border-hairline">
             {Object.entries(analytics.score_buckets || {}).map(([bucket, value]) => {
               const maxV = Math.max(1, ...Object.values(analytics.score_buckets || {}));
@@ -189,7 +192,7 @@ const AnalyticsView = ({ stats = {}, activity = [], analytics = {}, jobs = [] })
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
-                {[...jobs].sort((a, b) => (b.score_total || 0) - (a.score_total || 0)).slice(0, 5).map(job => (
+                {jobs.filter(isScored).sort((a, b) => (b.score_total || 0) - (a.score_total || 0)).slice(0, 5).map(job => (
                   <tr key={job.id} className="text-sm">
                     <td className="py-3">
                       <div className="font-semibold text-slate-200">{job.title}</div>

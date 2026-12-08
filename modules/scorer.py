@@ -131,6 +131,33 @@ def build_role_fit_prompt(profile: dict[str, Any], description: str) -> str:
     )
 
 
+_UNSCORED_RATIONALE_RE = re.compile(r"^(Scoring failed|Insufficient job description)")
+
+
+def is_ai_scored(job: dict[str, Any]) -> bool:
+    """True when a job's total reflects a real AI role-fit score.
+
+    When the AI call fails (or the description is too short) every factor can
+    fall back to a neutral 50, so those totals must not be averaged or charted
+    as real matches. Rows scored before ``ai_scored`` existed are judged by
+    their stored rationale. Mirrors ``isScored`` in frontend/src/lib.js.
+    """
+    if job.get("score_total") is None:
+        return False
+    breakdown = job.get("score_breakdown")
+    if isinstance(breakdown, str):
+        try:
+            breakdown = json.loads(breakdown)
+        except ValueError:
+            breakdown = None
+    role_fit = (breakdown or {}).get("role_fit") if isinstance(breakdown, dict) else None
+    if not isinstance(role_fit, dict):
+        return True
+    if "ai_scored" in role_fit:
+        return bool(role_fit["ai_scored"])
+    return not _UNSCORED_RATIONALE_RE.match(str(role_fit.get("rationale") or ""))
+
+
 def score_job(job: dict[str, Any]) -> dict[str, Any]:
     """Calculate weighted composite score for a job.
 

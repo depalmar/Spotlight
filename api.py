@@ -23,7 +23,7 @@ import db
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
 from modules.ai_client import call_ai, call_ai_json
 from modules.extractor import extract_job, extract_job_from_html
-from modules.scorer import score_job
+from modules.scorer import is_ai_scored, score_job
 
 logger = logging.getLogger(__name__)
 
@@ -816,8 +816,10 @@ async def api_stats() -> dict[str, Any]:
     in_progress = 0
     rejected = 0
 
+    scored = [j for j in jobs if is_ai_scored(j)]
+    if scored:
+        avg_score = sum(float(j.get("score_total") or 0) for j in scored) / len(scored)
     if jobs:
-        avg_score = sum((j.get("score_total") or 0) for j in jobs) / len(jobs)
         mids = []
         for j in jobs:
             lo = j.get("salary_posted_min") or j.get("salary_estimated_min")
@@ -846,6 +848,8 @@ async def api_stats() -> dict[str, Any]:
         "in_progress": in_progress,
         "rejected_or_withdrawn": rejected,
         "avg_score": round(avg_score, 1),
+        "scored": len(scored),
+        "unscored": len(jobs) - len(scored),
         "avg_comp": avg_comp,
     }
 
@@ -892,23 +896,25 @@ def _build_pipeline_context() -> str:
         "",
         "TOP 30 JOBS BY SCORE (title | company | score | status | remote | comp):",
     ]
-    sorted_jobs = sorted(jobs, key=lambda x: x.get("score_total") or 0, reverse=True)
+    sorted_jobs = sorted(
+        jobs, key=lambda x: (is_ai_scored(x), x.get("score_total") or 0), reverse=True
+    )
     for j in sorted_jobs[:30]:
         title = (j.get("title") or "?")[:60]
         company = (j.get("company") or "?")[:35]
-        score = float(j.get("score_total") or 0)
+        score_str = f"{float(j.get('score_total') or 0):.0f}" if is_ai_scored(j) else "not scored"
         status = j.get("status") or "saved"
         remote = j.get("remote_policy") or "unknown"
         tc = j.get("salary_estimated_tc") or j.get("salary_posted_max") or 0
         comp_str = f"${float(tc):,.0f}" if tc else "N/A"
-        lines.append(f"- {title} | {company} | {score:.0f} | {status} | {remote} | {comp_str}")
+        lines.append(f"- {title} | {company} | {score_str} | {status} | {remote} | {comp_str}")
 
     applied = [j for j in jobs if (j.get("status") or "").lower() in ("applied", "screen", "interview", "offer")]
     if applied:
         lines.append("\nACTIVE APPLICATIONS:")
         for j in applied:
-            score = float(j.get("score_total") or 0)
-            lines.append(f"- {j.get('title')} at {j.get('company')} — status: {j.get('status')}, score: {score:.0f}")
+            score_str = f"{float(j.get('score_total') or 0):.0f}" if is_ai_scored(j) else "not scored"
+            lines.append(f"- {j.get('title')} at {j.get('company')} — status: {j.get('status')}, score: {score_str}")
 
     return "\n".join(lines)
 
@@ -960,11 +966,17 @@ async def api_analytics() -> dict[str, Any]:
     jobs = db.get_all_jobs()
     status_counts: dict[str, int] = {}
     buckets = {"0-39": 0, "40-59": 0, "60-79": 0, "80-100": 0}
+    unscored = 0
 
     for j in jobs:
         st = (j.get("status") or "saved").lower()
         status_counts[st] = status_counts.get(st, 0) + 1
 
+        # Fallback totals (AI scoring failed) are not real matches: count them
+        # separately instead of piling them into the 40-59 bucket.
+        if not is_ai_scored(j):
+            unscored += 1
+            continue
         score = float(j.get("score_total") or 0)
         if score < 40:
             buckets["0-39"] += 1
@@ -978,6 +990,7 @@ async def api_analytics() -> dict[str, Any]:
     return {
         "status_counts": status_counts,
         "score_buckets": buckets,
+        "unscored": unscored,
         "total": len(jobs),
     }
 
