@@ -81,7 +81,7 @@ cp master_resume.example.json master_resume.json
 cp search_config.example.json search_config.json
 ```
 
-On PowerShell use `Copy-Item` instead of `cp`. Then edit `.env`: set one key (`ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`) and point `AI_PROVIDER` at it. Keys, models and scoring can also be changed later under **Settings** in the app. Run `python doctor.py` to check your setup.
+On PowerShell use `Copy-Item` instead of `cp`. Then edit `.env`: set one key (`ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`), or use [Claude Console sign-in](#anthropic-without-an-api-key) instead of an Anthropic key, and point `AI_PROVIDER` at it. Keys, models and scoring can also be changed later under **Settings** in the app. Run `python doctor.py` to check your setup.
 
 ### 3. Run
 
@@ -106,11 +106,24 @@ The dashboard will be available at `http://localhost:8501` and the webhook at `h
 
 ## Configuration
 
+### Anthropic without an API key
+
+Spotlight can use a **Claude Console** sign-in instead of a pasted key. It's the same pay-as-you-go API billing, just with no key to copy or rotate.
+
+1. Install Anthropic's `ant` CLI: on Windows download a zip from the [releases page](https://github.com/anthropics/anthropic-cli/releases); on macOS `brew install anthropics/tap/ant`; or, with Go, `go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`.
+2. Run `ant auth login` and sign in in the browser.
+3. In **Settings → AI Providers & API Keys**, choose **Claude Console sign-in**, save, and click **Test sign-in**. (Or set `ANTHROPIC_AUTH=console` in `.env`.)
+
+The Anthropic SDK reads and refreshes the stored token itself; Spotlight only checks that the profile exists and never reads the token. If a working sign-in starts failing, run `ant auth login` again.
+
+**Claude Pro/Max subscriptions:** Anthropic doesn't allow third-party apps to use claude.ai sign-in or subscription limits, so Spotlight can't run on a Pro or Max plan.
+
 ### API Keys (`.env`)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `ANTHROPIC_API_KEY` | One of these | Anthropic Claude API key |
+| `ANTHROPIC_AUTH=console` | One of these | Use Anthropic without a key: sign in once with `ant auth login` ([Claude Console sign-in](#anthropic-without-an-api-key)). Optional `ANTHROPIC_CONSOLE_PROFILE` picks a profile. |
 | `GOOGLE_API_KEY`  | One of these | Google Gemini API key |
 | `OPENAI_API_KEY`  | One of these | OpenAI GPT API key |
 | `SEARCH_PROVIDER` / `BRAVE_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY` | Optional | Web search backend (`brave`, `tavily`, `serper`) for job discovery and company enrichment |

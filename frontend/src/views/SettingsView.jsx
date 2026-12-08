@@ -62,15 +62,15 @@ const SettingsView = () => {
       </div>
     </div>
   );
-  const renderKeyTest = (provider) => (
+  const renderKeyTest = (provider, label = 'Test saved key') => (
     <div className="mt-1.5 flex items-center gap-2 flex-wrap">
       <button
         type="button"
         onClick={() => testKey(provider)}
         disabled={testingKey === provider}
-        title="Tests the key saved in .env — Save Settings first if you just changed it."
-        className="px-2.5 py-1 bg-slate-800/80 hover:bg-slate-700 disabled:opacity-50 text-slate-300 rounded-md text-[11px] font-medium border border-slate-700/60 transition-colors">
-        {testingKey === provider ? 'Testing…' : 'Test saved key'}
+        title="Tests the saved settings — Save Settings first if you just changed them."
+        className="px-2.5 py-1 bg-slate-800/80 hover:bg-slate-700 disabled:opacity-50 text-slate-300 rounded-md text-xs font-medium border border-slate-700/60 transition-colors">
+        {testingKey === provider ? 'Testing…' : label}
       </button>
       {keyTestResults[provider] && (
         <span className={`text-xs ${keyTestResults[provider].status === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -156,6 +156,9 @@ const SettingsView = () => {
         throw new Error("Invalid Resume JSON format. " + err.message);
       }
       await api('/api/settings/env', { method: 'PUT', body: JSON.stringify(env) });
+      // Re-read so masked keys and the Console sign-in status reflect what was saved.
+      const fresh = await api('/api/settings/env').catch(() => null);
+      if (fresh) setEnv(prev => ({ ...prev, ...fresh }));
       setSuccess('Settings saved successfully.');
     } catch (e) {
       setError(friendlyErr(e));
@@ -584,17 +587,87 @@ const SettingsView = () => {
             ))}
           </div>
           <div className="md:col-span-2 mt-2 space-y-4">
-            <div>
-              {renderKeyLabel('Anthropic API Key', 'ANTHROPIC_API_KEY')}
-              <input
-                type="password"
-                placeholder="sk-ant-..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
-                value={env.ANTHROPIC_API_KEY}
-                onChange={(e) => setEnv({ ...env, ANTHROPIC_API_KEY: e.target.value })}
-              />
-              {renderKeyTest('anthropic')}
-            </div>
+            <fieldset className="space-y-3">
+              <legend className="block text-sm font-medium text-slate-300 mb-2">Anthropic (Claude): how to connect</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Anthropic connection method">
+                {[
+                  ['api_key', 'API key'],
+                  ['console', 'Claude Console sign-in (no key)'],
+                ].map(([mode, label]) => {
+                  const selected = (env.ANTHROPIC_AUTH || 'api_key') === mode;
+                  return (
+                    <label
+                      key={mode}
+                      className={`flex items-center gap-2 h-10 px-3 rounded-lg border text-sm cursor-pointer transition-colors ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-slate-700/60 text-slate-300 hover:bg-slate-800/50'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="anthropic-auth"
+                        value={mode}
+                        checked={selected}
+                        onChange={() => setEnv({ ...env, ANTHROPIC_AUTH: mode })}
+                        className="accent-blue-500"
+                      />
+                      {label}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-ink-muted">
+                Both options are pay-as-you-go Claude API billing. A Claude Pro or Max (claude.ai) subscription can&apos;t be used by third-party apps like Spotlight.
+              </p>
+
+              {(env.ANTHROPIC_AUTH || 'api_key') === 'console' ? (
+                <div className="rounded-lg border border-slate-700/60 bg-slate-900/40 p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-sm">
+                    {env.ANTHROPIC_CONSOLE_SIGNED_IN === 'true' ? (
+                      <>
+                        <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+                        <span className="text-slate-200">Sign-in found (profile <code className="font-mono text-xs">{env.ANTHROPIC_CONSOLE_ACTIVE_PROFILE || 'default'}</code>)</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle size={16} className="text-amber-400" aria-hidden="true" />
+                        <span className="text-slate-200">No sign-in found (profile <code className="font-mono text-xs">{env.ANTHROPIC_CONSOLE_ACTIVE_PROFILE || 'default'}</code>)</span>
+                      </>
+                    )}
+                  </div>
+                  <ol className="list-decimal ml-5 text-sm text-slate-300 space-y-1">
+                    <li>
+                      Install Anthropic&apos;s <code className="font-mono text-xs">ant</code> CLI (Windows: a zip from{' '}
+                      <a className="text-blue-400 hover:text-blue-300 underline" href="https://github.com/anthropics/anthropic-cli/releases" target="_blank" rel="noreferrer">its releases page</a>; macOS: <code className="font-mono text-xs">brew install anthropics/tap/ant</code>).
+                    </li>
+                    <li>In a terminal, run <code className="font-mono text-xs">ant auth login</code> and sign in with your Claude Console account in the browser.</li>
+                    <li>Save Settings here, then use <strong>Test sign-in</strong>.</li>
+                  </ol>
+                  <div>
+                    <label htmlFor="anthropic-console-profile" className="block text-xs font-medium text-ink-2 mb-1">Profile (optional)</label>
+                    <input
+                      id="anthropic-console-profile"
+                      type="text"
+                      placeholder="Leave blank to use your active profile"
+                      className="w-full max-w-sm bg-slate-900/60 border border-slate-700/60 rounded-lg p-2 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition font-mono"
+                      value={env.ANTHROPIC_CONSOLE_PROFILE || ''}
+                      onChange={(e) => setEnv({ ...env, ANTHROPIC_CONSOLE_PROFILE: e.target.value.trim() })}
+                    />
+                  </div>
+                  {renderKeyTest('anthropic', 'Test sign-in')}
+                </div>
+              ) : (
+                <div>
+                  {renderKeyLabel('Anthropic API Key', 'ANTHROPIC_API_KEY')}
+                  <input
+                    type="password"
+                    aria-label="Anthropic API Key"
+                    placeholder="sk-ant-..."
+                    className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                    value={env.ANTHROPIC_API_KEY}
+                    onChange={(e) => setEnv({ ...env, ANTHROPIC_API_KEY: e.target.value })}
+                  />
+                  {renderKeyTest('anthropic')}
+                </div>
+              )}
+            </fieldset>
             <div>
               {renderKeyLabel('OpenAI API Key', 'OPENAI_API_KEY')}
               <input

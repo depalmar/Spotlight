@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -68,6 +69,64 @@ def env_api_key(name: str) -> str:
 
 
 ANTHROPIC_API_KEY: str = env_api_key("ANTHROPIC_API_KEY")
+
+# How Spotlight authenticates to Anthropic:
+#   "api_key" - ANTHROPIC_API_KEY from .env (default)
+#   "console" - a Claude Console sign-in made with `ant auth login`; the
+#               Anthropic SDK reads and refreshes the stored token itself.
+# Both are pay-as-you-go API billing. A Claude Pro/Max (claude.ai) subscription
+# cannot be used by third-party apps such as Spotlight.
+ANTHROPIC_AUTH: str = (os.getenv("ANTHROPIC_AUTH", "api_key").strip().lower() or "api_key")
+if ANTHROPIC_AUTH not in {"api_key", "console"}:
+    ANTHROPIC_AUTH = "api_key"
+# Profile created by `ant auth login --profile <name>`; blank = the active profile.
+ANTHROPIC_CONSOLE_PROFILE: str = os.getenv("ANTHROPIC_CONSOLE_PROFILE", "").strip()
+
+_PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+
+
+def valid_profile_name(name: str) -> bool:
+    """Profile names become file names; reject anything that could escape the config dir."""
+    return bool(_PROFILE_NAME_RE.match(name or "")) and ".." not in name
+
+
+def anthropic_config_dir() -> Path:
+    """Where `ant auth login` stores profiles (same rules as the Anthropic SDK)."""
+    env = os.environ.get("ANTHROPIC_CONFIG_DIR")
+    if env:
+        return Path(env)
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        return (Path(appdata) if appdata else Path.home() / "AppData" / "Roaming") / "Anthropic"
+    return Path.home() / ".config" / "anthropic"
+
+
+def console_profile_name() -> str:
+    """The Console profile to use: the configured one, else the active one, else 'default'."""
+    name = ANTHROPIC_CONSOLE_PROFILE
+    if not name:
+        try:
+            name = (anthropic_config_dir() / "active_config").read_text(encoding="utf-8").strip()
+        except OSError:
+            name = ""
+    name = name or "default"
+    return name if valid_profile_name(name) else "default"
+
+
+def console_signed_in() -> bool:
+    """True if a Console profile exists. Checks only the non-secret profile config
+    file; the credentials file is never opened here."""
+    try:
+        return (anthropic_config_dir() / "configs" / f"{console_profile_name()}.json").is_file()
+    except OSError:
+        return False
+
+
+def anthropic_available() -> bool:
+    """Whether the Anthropic provider has usable credentials in the selected mode."""
+    if ANTHROPIC_AUTH == "console":
+        return console_signed_in()
+    return bool(ANTHROPIC_API_KEY)
 CLAUDE_MODEL: str = resolve_model("CLAUDE_MODEL", os.getenv("CLAUDE_MODEL"))
 
 GOOGLE_API_KEY: str = env_api_key("GOOGLE_API_KEY")

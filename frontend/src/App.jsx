@@ -60,7 +60,10 @@ export default function App() {
   useEffect(() => {
     fetchDashboardData();
     api('/api/settings/env')
-      .then(env => setNoKey(!(env?.ANTHROPIC_API_KEY || env?.GOOGLE_API_KEY || env?.OPENAI_API_KEY)))
+      .then(env => setNoKey(!(
+        env?.ANTHROPIC_API_KEY || env?.GOOGLE_API_KEY || env?.OPENAI_API_KEY ||
+        (env?.ANTHROPIC_AUTH === 'console' && env?.ANTHROPIC_CONSOLE_SIGNED_IN === 'true')
+      )))
       .catch(() => {});  // a down backend is covered by the connection banner
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
@@ -180,7 +183,7 @@ export default function App() {
           {noKey && !connectionDown && (
             <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/8 text-amber-200 text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
-              <span>No AI provider key configured — add one in <button onClick={() => setCurrentView('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
+              <span>No AI provider configured — add a key or Claude Console sign-in in <button onClick={() => setCurrentView('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
             </div>
           )}
           {error && !connectionDown && (

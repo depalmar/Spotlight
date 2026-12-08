@@ -715,3 +715,50 @@ class TestUnscoredJobsExcludedFromAnalytics:
             data = client.get("/api/stats").json()
         assert data["avg_score"] == 0.0
         assert data["scored"] == 0
+
+
+class TestConsoleSignInSettings:
+    BASE = {
+        "AI_PROVIDER": "anthropic", "CHAT_AI_PROVIDER": "anthropic",
+        "ANTHROPIC_API_KEY": "", "GOOGLE_API_KEY": "", "OPENAI_API_KEY": "",
+    }
+
+    def test_get_env_reports_console_status(self, client):
+        import config
+        with patch.object(config, "console_signed_in", return_value=True), \
+             patch.object(config, "console_profile_name", return_value="work"):
+            data = client.get("/api/settings/env").json()
+        assert data["ANTHROPIC_CONSOLE_SIGNED_IN"] == "true"
+        assert data["ANTHROPIC_CONSOLE_ACTIVE_PROFILE"] == "work"
+        assert data["ANTHROPIC_AUTH"] in {"api_key", "console"}
+
+    def test_put_env_saves_console_mode(self, client):
+        import config
+        with patch("api.set_key") as mock_set, patch("importlib.reload"), patch("dotenv.load_dotenv"), \
+             patch.object(config, "ANTHROPIC_AUTH", "api_key"), \
+             patch.object(config, "ANTHROPIC_CONSOLE_PROFILE", ""):
+            resp = client.put("/api/settings/env", json={
+                **self.BASE, "ANTHROPIC_AUTH": "console", "ANTHROPIC_CONSOLE_PROFILE": "work",
+            })
+            assert resp.status_code == 200
+            saved = {c.args[1]: c.args[2] for c in mock_set.call_args_list}
+            assert saved["ANTHROPIC_AUTH"] == "console"
+            assert saved["ANTHROPIC_CONSOLE_PROFILE"] == "work"
+            assert config.ANTHROPIC_AUTH == "console"
+
+    def test_put_env_rejects_bad_auth_mode_and_profile(self, client):
+        with patch("api.set_key") as mock_set, patch("importlib.reload"), patch("dotenv.load_dotenv"):
+            assert client.put("/api/settings/env", json={**self.BASE, "ANTHROPIC_AUTH": "subscription"}).status_code == 422
+            assert client.put("/api/settings/env", json={
+                **self.BASE, "ANTHROPIC_AUTH": "console", "ANTHROPIC_CONSOLE_PROFILE": "../evil",
+            }).status_code == 422
+            mock_set.assert_not_called()
+
+    def test_test_key_explains_missing_sign_in(self, client):
+        import config
+        with patch.object(config, "ANTHROPIC_AUTH", "console"), \
+             patch.object(config, "console_signed_in", return_value=False), \
+             patch.object(config, "console_profile_name", return_value="default"):
+            data = client.post("/api/settings/test-key", json={"provider": "anthropic"}).json()
+        assert data["status"] == "error"
+        assert "ant auth login" in data["message"]

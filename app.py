@@ -17,7 +17,6 @@ from bs4 import BeautifulSoup
 import db
 from config import (
     AI_PROVIDER,
-    ANTHROPIC_API_KEY,
     BASE_DIR,
     BRAVE_API_KEY,
     CANDIDATE_PROFILE_PATH,
@@ -2170,7 +2169,10 @@ Resume text:
 
     k1, k2, k3 = st.columns(3)
     with k1:
-        anthropic_status = "✅" if ANTHROPIC_API_KEY else "❌"
+        import config as _cfg
+        anthropic_status = "✅" if _cfg.anthropic_available() else "❌"
+        if _cfg.ANTHROPIC_AUTH == "console":
+            anthropic_status += " (Console sign-in)"
         st.caption(f"Anthropic {anthropic_status}")
         new_anthropic_key = st.text_input(
             "Anthropic API Key", value="", type="password",

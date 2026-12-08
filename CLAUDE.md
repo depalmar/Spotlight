@@ -19,7 +19,7 @@ React frontend (frontend/, Vite, :5173) ─┘        Streamlit app.py (:8501) =
 | Main UI | React 19 + Vite + Tailwind (`frontend/`), dev server on port 5173 |
 | API | FastAPI + Uvicorn (`api.py`), port 8001 (`WEBHOOK_PORT`) |
 | Legacy UI | Streamlit (`app.py`), port 8501 — kept working, no new features |
-| AI | Anthropic, Google Gemini (`google-genai` SDK), OpenAI, Ollama — pluggable registry with fallback chain in `modules/ai_client.py` |
+| AI | Anthropic, Google Gemini (`google-genai` SDK), OpenAI, Ollama — pluggable registry with fallback chain in `modules/ai_client.py`. Anthropic auth: API key or Claude Console sign-in (`ANTHROPIC_AUTH=console`, `ant auth login` profile passed as `Anthropic(profile=...)`); Opus/Sonnet 5.5 calls use server-side refusal fallbacks |
 | Web search | Brave / Tavily / Serper via `modules/search.py` (`SEARCH_PROVIDER`), all optional |
 | Page fetch | `modules/extractor.py`: httpx, then Firecrawl v2 scrape if `FIRECRAWL_API_KEY` is set (optional), then Playwright Chromium |
 | ATS feeds | Greenhouse / Lever / Ashby / Workday adapters in `modules/ats_adapters.py` |
