@@ -27,15 +27,21 @@ def check_python() -> tuple[str, str]:
 def check_ai_provider() -> tuple[str, str]:
     configured = [
         name for name, key in (
-            ("anthropic", config.ANTHROPIC_API_KEY),
+            ("anthropic", config.anthropic_available()),
             ("gemini", config.GOOGLE_API_KEY),
             ("openai", config.OPENAI_API_KEY),
         ) if key
     ]
     if not configured:
+        if config.ANTHROPIC_AUTH == "console":
+            return "fail", (
+                "ANTHROPIC_AUTH=console but no Claude Console sign-in found for profile "
+                f"'{config.console_profile_name()}' — run `ant auth login`"
+            )
         return "fail", (
             "No AI key set — add ANTHROPIC_API_KEY, GOOGLE_API_KEY, or "
-            "OPENAI_API_KEY to .env (any one)"
+            "OPENAI_API_KEY to .env (any one), or sign in with `ant auth login` "
+            "and set ANTHROPIC_AUTH=console"
         )
     return "ok", f"AI key configured: {', '.join(configured)}"
 
@@ -43,7 +49,7 @@ def check_ai_provider() -> tuple[str, str]:
 def check_provider_match() -> tuple[str, str]:
     provider = config.AI_PROVIDER.lower()
     key_for = {
-        "anthropic": config.ANTHROPIC_API_KEY,
+        "anthropic": config.anthropic_available(),
         "gemini": config.GOOGLE_API_KEY,
         "openai": config.OPENAI_API_KEY,
     }

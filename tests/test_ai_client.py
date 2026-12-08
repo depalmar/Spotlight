@@ -122,21 +122,67 @@ class TestCallAiDegradation:
 class TestAnthropicProvider:
     """The Claude/Anthropic path routes through the SDK with a current model id."""
 
-    def test_call_routes_to_anthropic_with_current_model(self):
-        fake_message = MagicMock()
-        fake_message.content = [MagicMock(text="Claude says hi")]
-        fake_client = MagicMock()
-        fake_client.messages.create.return_value = fake_message
+    @staticmethod
+    def _message(*blocks, stop_reason="end_turn"):
+        msg = MagicMock()
+        msg.content = list(blocks)
+        msg.stop_reason = stop_reason
+        return msg
 
-        with patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-test"), \
-             patch.object(config, "CLAUDE_MODEL", "claude-sonnet-5-5"), \
-             patch.object(ai_client, "Anthropic", return_value=fake_client):
+    @staticmethod
+    def _block(kind, text=""):
+        blk = MagicMock()
+        blk.type = kind
+        blk.text = text
+        return blk
+
+    def test_call_routes_to_anthropic_with_fallback_for_sonnet(self):
+        fake_client = MagicMock()
+        fake_client.beta.messages.create.return_value = self._message(
+            self._block("thinking"), self._block("text", "Claude says hi")
+        )
+        with patch.object(config, "ANTHROPIC_AUTH", "api_key"),              patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-test"),              patch.object(config, "CLAUDE_MODEL", "claude-sonnet-5-5"),              patch.object(ai_client, "Anthropic", return_value=fake_client) as ctor:
             reply = ai_client.call_ai("hello", provider_name="anthropic")
 
+        # Thinking blocks come first on current models; only text is returned.
         assert reply == "Claude says hi"
-        kwargs = fake_client.messages.create.call_args.kwargs
+        assert ctor.call_args.kwargs["api_key"] == "sk-ant-test"
+        kwargs = fake_client.beta.messages.create.call_args.kwargs
         assert kwargs["model"] == "claude-sonnet-5-5"
         assert kwargs["messages"] == [{"role": "user", "content": "hello"}]
+        assert kwargs["fallbacks"] == "default"
+        assert kwargs["betas"] == ["server-side-fallback-2026-07-01"]
+        fake_client.messages.create.assert_not_called()
+
+    def test_haiku_uses_plain_endpoint(self):
+        fake_client = MagicMock()
+        fake_client.messages.create.return_value = self._message(self._block("text", "ok"))
+        with patch.object(config, "ANTHROPIC_AUTH", "api_key"),              patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-haiku-test"),              patch.object(config, "CLAUDE_MODEL", "claude-haiku-5-5"),              patch.object(ai_client, "Anthropic", return_value=fake_client):
+            assert ai_client.call_ai("hello", provider_name="anthropic") == "ok"
+        assert "fallbacks" not in fake_client.messages.create.call_args.kwargs
+
+    def test_refusal_raises(self):
+        fake_client = MagicMock()
+        fake_client.beta.messages.create.return_value = self._message(stop_reason="refusal")
+        provider = ai_client.AnthropicProvider()
+        with patch.object(config, "ANTHROPIC_AUTH", "api_key"),              patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-refusal-test"),              patch.object(config, "CLAUDE_MODEL", "claude-opus-5-5"),              patch.object(ai_client, "Anthropic", return_value=fake_client),              pytest.raises(RuntimeError, match="refusal"):
+            provider.call("hello", None, 100)
+
+    def test_console_mode_uses_profile_not_key(self):
+        fake_client = MagicMock()
+        fake_client.beta.messages.create.return_value = self._message(self._block("text", "hi"))
+        provider = ai_client.AnthropicProvider()
+        with patch.object(config, "ANTHROPIC_AUTH", "console"),              patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-should-not-be-used"),              patch.object(config, "CLAUDE_MODEL", "claude-sonnet-5-5"),              patch.object(config, "console_profile_name", return_value="work"),              patch.object(ai_client, "Anthropic", return_value=fake_client) as ctor:
+            assert provider.call("hello", None, 100) == "hi"
+        assert ctor.call_args.kwargs["profile"] == "work"
+        assert "api_key" not in ctor.call_args.kwargs
+
+    def test_console_mode_availability_follows_sign_in(self):
+        provider = ai_client.AnthropicProvider()
+        with patch.object(config, "ANTHROPIC_AUTH", "console"),              patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-real"),              patch.object(config, "console_signed_in", return_value=False):
+            assert not provider.is_available()
+        with patch.object(config, "ANTHROPIC_AUTH", "console"),              patch.object(config, "console_signed_in", return_value=True):
+            assert provider.is_available()
 
 
 class TestGeminiProvider:

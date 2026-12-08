@@ -1057,12 +1057,18 @@ async def api_get_env() -> dict[str, str]:
 
     from dotenv import load_dotenv
 
+    import config
     from config import BASE_DIR, env_api_key, resolve_model
     load_dotenv(BASE_DIR / ".env", override=True)
     return {
         "AI_PROVIDER": os.getenv("AI_PROVIDER", "gemini"),
         "CHAT_AI_PROVIDER": os.getenv("CHAT_AI_PROVIDER", "gemini"),
         "ANTHROPIC_API_KEY": _mask_key(env_api_key("ANTHROPIC_API_KEY")),
+        "ANTHROPIC_AUTH": config.ANTHROPIC_AUTH,
+        "ANTHROPIC_CONSOLE_PROFILE": config.ANTHROPIC_CONSOLE_PROFILE,
+        # Read-only status for the UI: is there a `ant auth login` profile to use?
+        "ANTHROPIC_CONSOLE_SIGNED_IN": "true" if config.console_signed_in() else "false",
+        "ANTHROPIC_CONSOLE_ACTIVE_PROFILE": config.console_profile_name(),
         "GOOGLE_API_KEY": _mask_key(env_api_key("GOOGLE_API_KEY")),
         "OPENAI_API_KEY": _mask_key(env_api_key("OPENAI_API_KEY")),
         "BRAVE_API_KEY": _mask_key(env_api_key("BRAVE_API_KEY")),
@@ -1085,6 +1091,8 @@ class EnvRequest(BaseModel):
     AI_PROVIDER: str
     CHAT_AI_PROVIDER: str
     ANTHROPIC_API_KEY: str
+    ANTHROPIC_AUTH: str = "api_key"
+    ANTHROPIC_CONSOLE_PROFILE: str = ""
     GOOGLE_API_KEY: str
     OPENAI_API_KEY: str
     BRAVE_API_KEY: str = ""
@@ -1110,7 +1118,7 @@ async def api_get_models() -> dict[str, Any]:
 
 @app.put("/api/settings/env")
 async def api_put_env(payload: EnvRequest):
-    from config import is_placeholder_key, resolve_model
+    from config import is_placeholder_key, resolve_model, valid_profile_name
     env_path = BASE_DIR / ".env"
 
     def _should_save_key(new_val: str) -> bool:
@@ -1122,7 +1130,16 @@ async def api_put_env(payload: EnvRequest):
     payload.CLAUDE_MODEL = resolve_model("CLAUDE_MODEL", payload.CLAUDE_MODEL)
     payload.GPT_MODEL = resolve_model("GPT_MODEL", payload.GPT_MODEL)
 
+    auth_mode = (payload.ANTHROPIC_AUTH or "api_key").strip().lower()
+    if auth_mode not in {"api_key", "console"}:
+        raise HTTPException(status_code=422, detail="ANTHROPIC_AUTH must be 'api_key' or 'console'.")
+    console_profile = (payload.ANTHROPIC_CONSOLE_PROFILE or "").strip()
+    if console_profile and not valid_profile_name(console_profile):
+        raise HTTPException(status_code=422, detail="Invalid Console profile name.")
+
     set_key(str(env_path), "AI_PROVIDER", payload.AI_PROVIDER)
+    set_key(str(env_path), "ANTHROPIC_AUTH", auth_mode)
+    set_key(str(env_path), "ANTHROPIC_CONSOLE_PROFILE", console_profile)
     set_key(str(env_path), "CHAT_AI_PROVIDER", payload.CHAT_AI_PROVIDER)
     if _should_save_key(payload.ANTHROPIC_API_KEY):
         set_key(str(env_path), "ANTHROPIC_API_KEY", payload.ANTHROPIC_API_KEY)
@@ -1162,6 +1179,8 @@ async def api_put_env(payload: EnvRequest):
     importlib.reload(modules.ai_client)
 
     config.AI_PROVIDER = payload.AI_PROVIDER
+    config.ANTHROPIC_AUTH = auth_mode
+    config.ANTHROPIC_CONSOLE_PROFILE = console_profile
     config.CHAT_AI_PROVIDER = payload.CHAT_AI_PROVIDER
     if _should_save_key(payload.ANTHROPIC_API_KEY):
         config.ANTHROPIC_API_KEY = payload.ANTHROPIC_API_KEY
@@ -1209,8 +1228,14 @@ def api_test_key(payload: TestKeyRequest) -> dict[str, Any]:
             from modules.ai_client import get_provider
             p = get_provider(provider)
             if p is None or not p.is_available():
+                if provider == "anthropic" and cfg.ANTHROPIC_AUTH == "console":
+                    return _err(
+                        f"No Claude Console sign-in found for profile '{cfg.console_profile_name()}'. "
+                        "Run `ant auth login` in a terminal, then test again."
+                    )
                 return _err("No key saved for this provider — enter it and Save Settings first.")
-            reply = p.call("Reply with the single word OK.", None, 8)
+            # Room for a short thinking block on models where thinking is always on.
+            reply = p.call("Reply with the single word OK.", None, 64)
             model = {"anthropic": cfg.CLAUDE_MODEL, "gemini": cfg.GEMINI_MODEL, "openai": cfg.GPT_MODEL}[provider]
             text = (str(reply) or "").strip()[:40] or "(empty reply)"
             return {"status": "ok", "message": f"{model} responded: {text}"}
@@ -1257,6 +1282,11 @@ def api_test_key(payload: TestKeyRequest) -> dict[str, Any]:
     except HTTPException:
         raise
     except Exception as e:
+        if provider == "anthropic" and cfg.ANTHROPIC_AUTH == "console" and "Credentials" in type(e).__name__:
+            return _err(
+                "The Claude Console sign-in is incomplete or has expired. Run `ant auth login` again, "
+                f"then test again. ({type(e).__name__}: {e})"
+            )
         return _err(f"{type(e).__name__}: {e}")
 
 

@@ -89,25 +89,45 @@ class AIProvider(ABC):
 # Built-in providers
 # ---------------------------------------------------------------------------
 
+# Models that accept Anthropic's server-side refusal fallback ("default" form).
+# On a safety decline the API re-runs the request on a suitable fallback model
+# inside the same call. Claude Haiku 5.5 has no server-side fallback.
+_SERVER_FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"}
+_SERVER_FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+
 class AnthropicProvider(AIProvider):
     name = "anthropic"
 
     def __init__(self) -> None:
         self._client: Anthropic | None = None
+        self._client_key: tuple[str, str] | None = None
 
     def is_available(self) -> bool:
         import config
-        return bool(config.ANTHROPIC_API_KEY)
+        return config.anthropic_available()
+
+    def _get_client(self) -> Anthropic:
+        import config
+        if config.ANTHROPIC_AUTH == "console":
+            # Explicit profile= makes the SDK ignore ANTHROPIC_API_KEY/AUTH_TOKEN in
+            # the environment (an empty ANTHROPIC_API_KEY= would otherwise win) and
+            # read + refresh the `ant auth login` token itself.
+            ident = ("console", config.console_profile_name())
+            if self._client is None or self._client_key != ident:
+                # Plain float: anthropic>=2.x is built on httpx2 and rejects httpx.Timeout.
+                self._client = Anthropic(profile=ident[1], timeout=_API_TIMEOUT)
+                self._client_key = ident
+        else:
+            ident = ("api_key", config.ANTHROPIC_API_KEY)
+            if self._client is None or self._client_key != ident:
+                self._client = Anthropic(api_key=config.ANTHROPIC_API_KEY, timeout=_API_TIMEOUT)
+                self._client_key = ident
+        return self._client
 
     def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
         import config
-        if self._client is None or getattr(self, '_last_key', None) != config.ANTHROPIC_API_KEY:
-            self._client = Anthropic(
-                api_key=config.ANTHROPIC_API_KEY,
-                # Plain float: anthropic>=2.x is built on httpx2 and rejects httpx.Timeout.
-                timeout=_API_TIMEOUT,
-            )
-            self._last_key = config.ANTHROPIC_API_KEY
+        client = self._get_client()
         kwargs: dict[str, Any] = {
             "model": config.CLAUDE_MODEL,
             "max_tokens": max_tokens,
@@ -115,8 +135,17 @@ class AnthropicProvider(AIProvider):
         }
         if system:
             kwargs["system"] = system
-        response = self._client.messages.create(**kwargs)
-        return response.content[0].text
+        if config.CLAUDE_MODEL in _SERVER_FALLBACK_MODELS:
+            response = client.beta.messages.create(
+                betas=[_SERVER_FALLBACK_BETA], fallbacks="default", **kwargs
+            )
+        else:
+            response = client.messages.create(**kwargs)
+        if response.stop_reason == "refusal":
+            raise RuntimeError("Claude declined this request (refusal).")
+        # Current models return thinking blocks before the text, so never assume
+        # content[0] is text.
+        return "".join(block.text for block in response.content if block.type == "text")
 
 
 class GeminiProvider(AIProvider):
@@ -254,9 +283,9 @@ def _build_provider_chain() -> list[AIProvider]:
 
 
 def _has_configured_provider() -> bool:
-    """Return True if at least one cloud AI provider has an API key configured."""
+    """Return True if at least one cloud AI provider has credentials configured."""
     import config
-    return bool(config.ANTHROPIC_API_KEY or config.GOOGLE_API_KEY or config.OPENAI_API_KEY)
+    return bool(config.anthropic_available() or config.GOOGLE_API_KEY or config.OPENAI_API_KEY)
 
 
 # ---------------------------------------------------------------------------
