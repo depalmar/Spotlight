@@ -55,7 +55,7 @@ const SettingsView = () => {
     <div className="flex items-center justify-between mb-1.5">
       <label className="text-sm font-medium text-slate-300">{text}</label>
       <div className="flex items-center gap-2">
-        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${keyIsSet(env[envKey]) ? 'bg-emerald-500/10 text-emerald-300' : 'bg-slate-800/60 text-slate-400'}`}>
+        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${keyIsSet(env[envKey]) ? 'bg-emerald-500/10 text-emerald-300' : 'bg-slate-800/60 text-ink-2'}`}>
           {keyIsSet(env[envKey]) ? 'Set' : 'Not set'}
         </span>
         {KEY_LINKS[envKey] && <a href={KEY_LINKS[envKey]} target="_blank" rel="noreferrer" className="text-[10px] text-blue-400 hover:underline">Get a key ↗</a>}
@@ -201,7 +201,7 @@ const SettingsView = () => {
     <div className={`space-y-8 max-w-4xl animate-in fade-in duration-300 pb-12 ${!loaded ? 'opacity-50 pointer-events-none' : ''}`}>
       <div>
         <h1 className="text-3xl font-semibold text-white tracking-tight mb-1">Settings</h1>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-ink-2">
           {loaded ? 'Manage your profile, resume, and search preferences.' : 'Loading settings...'}
         </p>
       </div>
@@ -218,7 +218,7 @@ const SettingsView = () => {
       )}
 
       <section className="space-y-5">
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-[var(--border)] pb-2">Profile & Role Preferences</h2>
+        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Profile & Role Preferences</h2>
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Core Skills (comma separated)</label>
@@ -274,11 +274,11 @@ const SettingsView = () => {
               {(profile.preferred_companies || []).map((co, i) => (
                 <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-800/60 border border-slate-700/60 rounded-lg text-xs text-slate-300">
                   {co}
-                  <button onClick={() => setProfile(prev => ({ ...prev, preferred_companies: prev.preferred_companies.filter((_, j) => j !== i) }))} className="text-slate-500 hover:text-rose-400 transition-colors ml-0.5">×</button>
+                  <button onClick={() => setProfile(prev => ({ ...prev, preferred_companies: prev.preferred_companies.filter((_, j) => j !== i) }))} className="text-ink-muted hover:text-rose-400 transition-colors ml-0.5">×</button>
                 </span>
               ))}
               {!(profile.preferred_companies || []).length && (
-                <span className="text-xs text-slate-500 italic py-1">No preferred companies — pipeline searches all companies equally</span>
+                <span className="text-xs text-ink-muted italic py-1">No preferred companies — pipeline searches all companies equally</span>
               )}
             </div>
             <input
@@ -317,7 +317,7 @@ const SettingsView = () => {
                       }}
                       className="px-2.5 py-1 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 rounded-md text-xs font-medium transition-colors"
                     >Add All</button>
-                    <button onClick={() => setCompanySuggestions(null)} className="px-2.5 py-1 text-slate-500 hover:text-slate-300 text-xs transition-colors">Dismiss</button>
+                    <button onClick={() => setCompanySuggestions(null)} className="px-2.5 py-1 text-ink-muted hover:text-slate-300 text-xs transition-colors">Dismiss</button>
                   </div>
                 </div>
                 <div className="grid gap-2">
@@ -332,7 +332,7 @@ const SettingsView = () => {
                       >+ Add</button>
                       <div>
                         <span className="text-sm font-medium text-slate-200">{s.name}</span>
-                        <span className="text-xs text-slate-500 ml-2">{s.reason}</span>
+                        <span className="text-xs text-ink-muted ml-2">{s.reason}</span>
                       </div>
                     </div>
                   ))}
@@ -344,11 +344,11 @@ const SettingsView = () => {
                 All recommended companies are already in your list.
               </div>
             )}
-            <p className="text-xs text-slate-500 mt-1.5">Leave empty to search all companies equally. Add companies to boost their priority in scoring and analysis.</p>
+            <p className="text-xs text-ink-muted mt-1.5">Leave empty to search all companies equally. Add companies to boost their priority in scoring and analysis.</p>
           </div>
           <fieldset>
             <legend className="block text-sm font-medium text-slate-300 mb-1.5">Role Fit Criteria</legend>
-            <p className="text-xs text-slate-500 mb-2">
+            <p className="text-xs text-ink-muted mb-2">
               What the AI weighs when scoring role fit. Weights are relative; they&apos;re scaled to 100 when scoring.
               {!criteria.length && ' None set — using the default: core skills 50, title/seniority 25, leadership/scope 25.'}
             </p>
@@ -379,7 +379,7 @@ const SettingsView = () => {
                     type="button"
                     onClick={() => setCriteria(rows => rows.filter(r => r._id !== c._id))}
                     aria-label={`Remove criterion ${i + 1}`}
-                    className="px-2 py-1 text-slate-500 hover:text-rose-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                    className="px-2 py-1 text-ink-muted hover:text-rose-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
                   >×</button>
                 </div>
               ))}
@@ -393,7 +393,7 @@ const SettingsView = () => {
                 onClick={() => setCriteria(rows => [...rows, toCriterionRow({ criterion: '', weight: rows.length ? 0 : 100 })])}
               >+ Add criterion</Button>
               {criteria.length > 0 && (
-                <span className={`text-xs ${criteriaTotal === 100 ? 'text-slate-500' : 'text-amber-400'}`} aria-live="polite">
+                <span className={`text-xs ${criteriaTotal === 100 ? 'text-ink-muted' : 'text-amber-400'}`} aria-live="polite">
                   Total: {criteriaTotal}{criteriaTotal !== 100 && ' — not 100; weights will be scaled proportionally'}
                 </span>
               )}
@@ -403,7 +403,7 @@ const SettingsView = () => {
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-[var(--border)] pb-2">Automated Search Config</h2>
+        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Automated Search Config</h2>
         <div className="space-y-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -438,13 +438,13 @@ const SettingsView = () => {
               value={searchConfig.search_queries.join('\n')}
               onChange={(e) => setSearchConfig({ ...searchConfig, search_queries: e.target.value.split('\n') })}
             />
-            <p className="text-xs text-slate-500 mt-1">These queries are used by Poll Now to search for new jobs via Brave Search.</p>
+            <p className="text-xs text-ink-muted mt-1">These queries are used by Poll Now to search for new jobs via Brave Search.</p>
           </div>
         </div>
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-[var(--border)] pb-2">Scoring & Compensation</h2>
+        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Scoring & Compensation</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Target Comp Floor ($)</label>
@@ -454,7 +454,7 @@ const SettingsView = () => {
               value={env.TARGET_COMP_FLOOR || '300000'}
               onChange={(e) => setEnv({ ...env, TARGET_COMP_FLOOR: e.target.value })}
             />
-            <p className="text-xs text-slate-500 mt-1">Minimum total compensation target.</p>
+            <p className="text-xs text-ink-muted mt-1">Minimum total compensation target.</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Target Comp Ceiling ($)</label>
@@ -464,7 +464,7 @@ const SettingsView = () => {
               value={env.TARGET_COMP_CEILING || '450000'}
               onChange={(e) => setEnv({ ...env, TARGET_COMP_CEILING: e.target.value })}
             />
-            <p className="text-xs text-slate-500 mt-1">Maximum / stretch total compensation target.</p>
+            <p className="text-xs text-ink-muted mt-1">Maximum / stretch total compensation target.</p>
             {!compValid && <p className="text-xs text-rose-400 mt-1">Floor must be less than ceiling.</p>}
           </div>
           <div className="md:col-span-2">
@@ -476,11 +476,11 @@ const SettingsView = () => {
               value={env.SCORING_WEIGHTS || '40,30,20,10'}
               onChange={(e) => setEnv({ ...env, SCORING_WEIGHTS: e.target.value })}
             />
-            <p className="text-xs text-slate-500 mt-1">Comma-separated weights summing to 100. Order: Remote, Role Fit, Company Stability, Compensation.</p>
+            <p className="text-xs text-ink-muted mt-1">Comma-separated weights summing to 100. Order: Remote, Role Fit, Company Stability, Compensation.</p>
             {!weightsValid && <p className="text-xs text-rose-400 mt-1">Enter four numbers (Remote, Role Fit, Company, Comp) that sum to 100.</p>}
-            <details className="mt-3 text-xs text-slate-400">
+            <details className="mt-3 text-xs text-ink-2">
               <summary className="cursor-pointer hover:text-slate-200">How scoring works</summary>
-              <ul className="mt-2 space-y-1 list-disc ml-4 text-slate-500">
+              <ul className="mt-2 space-y-1 list-disc ml-4 text-ink-muted">
                 <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10.</li>
                 <li><b>Role Fit</b>: AI compares the job to your candidate profile, weighing your <b>Role Fit Criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
                 <li><b>Company</b>: headcount trend, layoffs and funding signals (needs a search key to enrich).</li>
@@ -496,7 +496,7 @@ const SettingsView = () => {
                 className="px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 disabled:opacity-50 text-blue-300 rounded-lg text-xs font-medium border border-blue-500/30 transition-colors">
                 {rescoring ? 'Re-scoring…' : 'Re-score all jobs'}
               </button>
-              <span className="text-xs text-slate-500">Apply weight / comp / profile changes to existing jobs (re-runs AI analysis).</span>
+              <span className="text-xs text-ink-muted">Apply weight / comp / profile changes to existing jobs (re-runs AI analysis).</span>
             </div>
             {rescoreMsg && <p className="text-xs text-emerald-400 mt-2">{rescoreMsg}</p>}
           </div>
@@ -504,7 +504,7 @@ const SettingsView = () => {
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-[var(--border)] pb-2">Automated Polling</h2>
+        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Automated Polling</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-3 cursor-pointer">
@@ -516,7 +516,7 @@ const SettingsView = () => {
               />
               <div>
                 <div className="text-sm font-medium text-slate-300">Enable Automated Polling</div>
-                <div className="text-xs text-slate-500">Automatically search for new jobs on a schedule</div>
+                <div className="text-xs text-ink-muted">Automatically search for new jobs on a schedule</div>
               </div>
             </label>
           </div>
@@ -530,13 +530,13 @@ const SettingsView = () => {
               value={env.POLLING_INTERVAL_HOURS || '6'}
               onChange={(e) => setEnv({ ...env, POLLING_INTERVAL_HOURS: e.target.value })}
             />
-            <p className="text-xs text-slate-500 mt-1">How often to search for new jobs (1-168 hours).</p>
+            <p className="text-xs text-ink-muted mt-1">How often to search for new jobs (1-168 hours).</p>
           </div>
         </div>
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-[var(--border)] pb-2">AI Providers & API Keys</h2>
+        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">AI Providers & API Keys</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Primary Extraction Provider</label>
@@ -549,7 +549,7 @@ const SettingsView = () => {
               <option value="anthropic">Anthropic (Claude)</option>
               <option value="openai">OpenAI (GPT)</option>
             </select>
-            <p className="text-xs text-slate-500 mt-1">Used for parsing jobs and scoring.</p>
+            <p className="text-xs text-ink-muted mt-1">Used for parsing jobs and scoring.</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Chat Provider</label>
@@ -562,7 +562,7 @@ const SettingsView = () => {
               <option value="anthropic">Anthropic (Claude)</option>
               <option value="openai">OpenAI (GPT)</option>
             </select>
-            <p className="text-xs text-slate-500 mt-1">Used for the pipeline chat interface.</p>
+            <p className="text-xs text-ink-muted mt-1">Used for the pipeline chat interface.</p>
           </div>
           <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 pb-2">
             {[
@@ -571,7 +571,7 @@ const SettingsView = () => {
               ['GPT_MODEL', 'GPT Model'],
             ].map(([key, label]) => (
               <div key={key}>
-                <label htmlFor={`model-${key}`} className="block text-xs font-medium text-slate-400 mb-1">{label}</label>
+                <label htmlFor={`model-${key}`} className="block text-xs font-medium text-ink-2 mb-1">{label}</label>
                 <select
                   id={`model-${key}`}
                   className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
@@ -628,7 +628,7 @@ const SettingsView = () => {
                 <option value="tavily">Tavily</option>
                 <option value="serper">Serper</option>
               </select>
-              <p className="text-xs text-slate-500 mt-1.5">Optional — broadens job discovery and company enrichment. Polling also works with no key via the free ATS feeds in your search config.</p>
+              <p className="text-xs text-ink-muted mt-1.5">Optional — broadens job discovery and company enrichment. Polling also works with no key via the free ATS feeds in your search config.</p>
             </div>
             <div>
               {renderKeyLabel('Brave Search API Key', 'BRAVE_API_KEY')}
@@ -672,7 +672,7 @@ const SettingsView = () => {
                 value={env.FIRECRAWL_API_KEY || ''}
                 onChange={(e) => setEnv({ ...env, FIRECRAWL_API_KEY: e.target.value })}
               />
-              <p className="text-xs text-slate-500 mt-1.5">Used to read job pages that need JavaScript or block simple requests. Without it, Spotlight uses a local headless browser.</p>
+              <p className="text-xs text-ink-muted mt-1.5">Used to read job pages that need JavaScript or block simple requests. Without it, Spotlight uses a local headless browser.</p>
               {renderKeyTest('firecrawl')}
             </div>
           </div>
@@ -680,9 +680,9 @@ const SettingsView = () => {
       </section>
 
       <section className="space-y-5">
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-[var(--border)] pb-2">Master Resume (JSON source of truth)</h2>
+        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Master Resume (JSON source of truth)</h2>
         
-        <div className="bg-[var(--surface)]/60 border border-[var(--border)] rounded-xl p-5 mb-4">
+        <div className="bg-surface/60 border border-hairline rounded-xl p-5 mb-4">
           <div className="block text-sm font-medium text-slate-300 mb-2">Upload standard resume (AI will convert DOCX to JSON)</div>
           <label className="relative border-2 border-dashed border-slate-700/60 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:bg-slate-800/30 transition-colors group cursor-pointer block w-full">
             {uploadingDocx ? (
@@ -692,7 +692,7 @@ const SettingsView = () => {
               </div>
             ) : (
               <>
-                <Upload className="text-slate-500 group-hover:text-blue-400 mb-2 transition-colors pointer-events-none" size={24} />
+                <Upload className="text-ink-muted group-hover:text-blue-400 mb-2 transition-colors pointer-events-none" size={24} />
                 <p className="text-sm text-slate-300 font-medium pointer-events-none">Click to upload .docx</p>
                 <input type="file" accept=".docx" className="hidden" onChange={(e) => {
                   console.log("File selected:", e.target.files);
