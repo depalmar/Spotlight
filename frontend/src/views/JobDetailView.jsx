@@ -71,7 +71,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
       <div>
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors mb-6 group w-fit"
+          className="flex items-center gap-1.5 text-sm text-ink-2 hover:text-white transition-colors mb-6 group w-fit"
         >
           <div className="p-1 rounded bg-slate-800/50 group-hover:bg-slate-700 transition-colors border border-slate-700/50">
             <ChevronLeft size={16} className="group-hover:-translate-x-0.5 transition-transform" />
@@ -82,42 +82,42 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
           <div>
             <div className="text-xs text-blue-400/80 font-medium tracking-wide mb-3 flex items-center gap-2">
-              <span className="text-slate-500">Dashboard</span>
-              <span className="text-slate-600">/</span>
+              <span className="text-ink-muted">Dashboard</span>
+              <span className="text-ink-muted">/</span>
               <span>{job.company}</span>
             </div>
             <h1 className="text-4xl font-semibold text-white tracking-tight mb-4 leading-tight">{job.title}</h1>
 
-            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-ink-2">
               <span className="font-semibold text-white bg-slate-800/80 px-3 py-1 rounded-md border border-slate-700/50 flex items-center gap-2">
-                <Briefcase size={14} className="text-slate-400" /> {job.company}
+                <Briefcase size={14} className="text-ink-2" /> {job.company}
               </span>
-              <span className="flex items-center gap-2 px-3 py-1 rounded-md bg-slate-900/50 border border-[var(--border)]">
-                <MapPin size={14} className="text-slate-500"/> {(job.remote_policy || 'unknown')} • {(job.location || 'N/A')}
+              <span className="flex items-center gap-2 px-3 py-1 rounded-md bg-slate-900/50 border border-hairline">
+                <MapPin size={14} className="text-ink-muted"/> {(job.remote_policy || 'unknown')} • {(job.location || 'N/A')}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 bg-[var(--surface)] p-4 rounded-xl border border-[var(--border)]">
+          <div className="flex items-center gap-3 bg-surface p-4 rounded-xl border border-hairline">
             <div className="text-center px-4">
               {isScored(job) ? (() => {
                 const total = Math.round(job.score_total || job.score || 0);
                 const tone = total >= 75 ? 'text-emerald-400' : total >= 60 ? 'text-amber-400' : 'text-rose-400';
                 return (
                   <div className={`text-5xl font-semibold tabular-nums tracking-tight ${tone}`}>
-                    {total}<span className="text-lg text-[var(--text-muted)] font-normal">/100</span>
+                    {total}<span className="text-lg text-ink-muted font-normal">/100</span>
                   </div>
                 );
               })() : (
                 <div className="text-2xl font-semibold text-slate-300 tracking-tight py-2">Not scored</div>
               )}
-              <div className="text-xs text-[var(--text-muted)] uppercase tracking-widest font-semibold mt-2">Match Score</div>
+              <div className="text-xs text-ink-muted uppercase tracking-widest font-semibold mt-2">Match Score</div>
             </div>
           </div>
         </div>
 
         {/* Action Buttons Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-8 border-b border-[var(--border)] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-8 border-b border-hairline pb-6">
            <div className="relative">
              <select value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-9 px-3 pr-9 bg-slate-800/60 hover:bg-slate-800 text-slate-200 rounded-lg text-sm font-medium transition-colors border border-slate-700/60 focus:outline-none focus:border-blue-500 w-full sm:w-auto">
               <option value="saved">Saved</option>
@@ -128,7 +128,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
               <option value="rejected">Rejected</option>
               <option value="withdrawn">Withdrawn</option>
             </select>
-            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-2 pointer-events-none" />
            </div>
           <Button
             disabled={tailoring}
@@ -160,7 +160,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
               finally { setGeneratingCover(false); }
             }}
           >
-            {!generatingCover && <FileText size={16} className="text-slate-400" />}
+            {!generatingCover && <FileText size={16} className="text-ink-2" />}
             {generatingCover ? 'Generating…' : 'Cover Letter'}
           </Button>
           {job.tailored_resume_path && (
@@ -179,14 +179,14 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
             <Trash2 size={16} /> Delete
           </Button>
           <Button variant="secondary" onClick={() => job.url && window.open(job.url, '_blank')}>
-            <ExternalLink size={16} className="text-slate-400" /> Open
+            <ExternalLink size={16} className="text-ink-2" /> Open
           </Button>
         </div>
       </div>
 
       {/* Score Breakdown */}
       <div className="space-y-4 pt-2">
-        <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em]">Score Breakdown</h3>
+        <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em]">Score Breakdown</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {(() => {
             const scoreRemote = Math.round(job.score_remote ?? 0);
@@ -206,13 +206,13 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
               { label: 'Comp', weight: '10%', score: String(scoreComp), total: '100', tip: noSalary ? 'No salary data on this posting — scored a neutral 50.' : 'Total comp vs your target band: 100 at/above ceiling, 60 at the floor.', ...getColor(scoreComp) }
             ];
           })().map((stat, i) => (
-            <div key={i} title={stat.tip} className="flex flex-col group bg-slate-900/40 p-4 rounded-xl border border-[var(--border)] hover:border-[var(--border-strong)] transition-colors">
-              <span className="text-xs text-slate-400 mb-2 flex items-center justify-between cursor-help transition-colors">
-                <span className="font-medium text-slate-300 group-hover:text-white transition-colors">{stat.label} <span className="text-slate-500 font-normal">({stat.weight})</span></span>
-                <div className="w-4 h-4 rounded-full bg-slate-800/80 border border-slate-600 flex items-center justify-center text-[9px] text-slate-400 group-hover:bg-slate-700 group-hover:text-white transition-all">?</div>
+            <div key={i} title={stat.tip} className="flex flex-col group bg-slate-900/40 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
+              <span className="text-xs text-ink-2 mb-2 flex items-center justify-between cursor-help transition-colors">
+                <span className="font-medium text-slate-300 group-hover:text-white transition-colors">{stat.label} <span className="text-ink-muted font-normal">({stat.weight})</span></span>
+                <div className="w-4 h-4 rounded-full bg-slate-800/80 border border-slate-600 flex items-center justify-center text-[9px] text-ink-2 group-hover:bg-slate-700 group-hover:text-white transition-all">?</div>
               </span>
-              <span className="text-3xl font-semibold text-white mb-3 tabular-nums">{stat.score}<span className="text-sm text-slate-500 font-medium ml-1">/{stat.total}</span></span>
-              <div className="h-1.5 w-full bg-[var(--surface-2)] rounded-full overflow-hidden">
+              <span className="text-3xl font-semibold text-white mb-3 tabular-nums">{stat.score}<span className="text-sm text-ink-muted font-medium ml-1">/{stat.total}</span></span>
+              <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden">
                 <div className={`h-full ${stat.color} rounded-full`} style={{ width: `${(parseInt(stat.score) / parseInt(stat.total)) * 100}%` }} />
               </div>
             </div>
@@ -224,7 +224,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
       {(job.score_breakdown?.role_fit?.rationale || job.score_breakdown?.role_fit?.matching_skills?.length || job.score_breakdown?.role_fit?.missing_skills?.length) && (
       <div className="space-y-4 pt-4">
         {job.score_breakdown?.role_fit?.rationale && (
-        <div className="p-6 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-sm text-slate-300 leading-relaxed">
+        <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-slate-300 leading-relaxed">
           <div className="flex items-center gap-2 mb-2.5">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
             <span className="font-semibold text-blue-300 uppercase tracking-[0.12em] text-[11px]">AI Role Fit Analysis</span>
@@ -235,7 +235,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
         <div className="grid md:grid-cols-2 gap-4">
           {job.score_breakdown?.role_fit?.matching_skills?.length > 0 && (
-          <div className="p-6 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-sm leading-relaxed">
+          <div className="p-6 bg-surface border border-hairline rounded-xl text-sm leading-relaxed">
             <div className="flex items-center gap-2 mb-2.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               <span className="font-semibold text-emerald-300 uppercase tracking-[0.12em] text-[11px]">Matching Strengths</span>
@@ -244,7 +244,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
           </div>
           )}
           {job.score_breakdown?.role_fit?.missing_skills?.length > 0 && (
-          <div className="p-6 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-sm leading-relaxed">
+          <div className="p-6 bg-surface border border-hairline rounded-xl text-sm leading-relaxed">
             <div className="flex items-center gap-2 mb-2.5">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
               <span className="font-semibold text-amber-300 uppercase tracking-[0.12em] text-[11px]">Identified Gaps</span>
@@ -256,11 +256,11 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
       </div>
       )}
 
-      <div className="h-px bg-[var(--border)] my-10"></div>
+      <div className="h-px bg-hairline my-10"></div>
 
       {/* Content Tabs */}
       <div>
-        <div className="flex items-center gap-7 overflow-x-auto mb-8 border-b border-[var(--border)]">
+        <div className="flex items-center gap-7 overflow-x-auto mb-8 border-b border-hairline">
           {['Description', 'Company Intel', 'Contacts', 'Notes', 'Interview Prep', 'Activity'].map((tab) => (
             <button
               key={tab}
@@ -268,7 +268,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
               className={`relative pb-3 text-sm font-medium whitespace-nowrap transition-colors ${
                 activeTab === tab
                   ? 'text-white'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-2)]'
+                  : 'text-ink-muted hover:text-ink-2'
               }`}
             >
               {tab}
@@ -313,7 +313,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
               return (
                 <>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/30 p-6 rounded-xl border border-[var(--border)]">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/30 p-6 rounded-xl border border-hairline">
                     <p className="text-slate-300 text-base max-w-3xl">
                       {isEnriched ? company_summary : (job.company_notes || 'No company intel yet. Run enrichment and refresh.')}
                     </p>
@@ -346,8 +346,8 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                           { label: 'Layoffs', value: recent_layoffs === true ? 'Yes' : recent_layoffs === false ? 'No' : '—' },
                           { label: 'Employees', value: employee_count || '—' }
                         ].map((metric, i) => (
-                          <div key={i} className="bg-slate-900/40 p-5 rounded-xl border border-[var(--border)]">
-                            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.14em] mb-2">{metric.label}</div>
+                          <div key={i} className="bg-slate-900/40 p-5 rounded-xl border border-hairline">
+                            <div className="text-[10px] font-semibold text-ink-muted uppercase tracking-[0.14em] mb-2">{metric.label}</div>
                             <div className="text-2xl sm:text-3xl font-semibold text-white tracking-tight flex items-center gap-3">
                               {metric.icon && (
                                 <div className={`p-1.5 rounded-lg border border-white/5 ${metric.bg}`}>
@@ -360,18 +360,18 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                         ))}
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 text-sm p-6 bg-slate-900/20 rounded-xl border border-[var(--border)]">
-                        <div className="flex items-center gap-3"><span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] w-20">HQ</span> <span className="text-slate-200 font-medium">{headquarters || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] w-20">Founded</span> <span className="text-slate-200 font-medium">{founded_year || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] w-20">Industry</span> <span className="text-slate-200 font-medium">{industry || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] w-20">CEO</span> <span className="text-slate-200 font-medium">{ceo || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] w-20">Stage</span> <span className="text-slate-200 font-medium bg-slate-800 px-2.5 py-1 rounded-md border border-slate-700/50">{funding_stage || 'N/A'}</span></div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 text-sm p-6 bg-slate-900/20 rounded-xl border border-hairline">
+                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 uppercase tracking-wider text-[11px] w-20">HQ</span> <span className="text-slate-200 font-medium">{headquarters || 'N/A'}</span></div>
+                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 uppercase tracking-wider text-[11px] w-20">Founded</span> <span className="text-slate-200 font-medium">{founded_year || 'N/A'}</span></div>
+                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 uppercase tracking-wider text-[11px] w-20">Industry</span> <span className="text-slate-200 font-medium">{industry || 'N/A'}</span></div>
+                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 uppercase tracking-wider text-[11px] w-20">CEO</span> <span className="text-slate-200 font-medium">{ceo || 'N/A'}</span></div>
+                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 uppercase tracking-wider text-[11px] w-20">Stage</span> <span className="text-slate-200 font-medium bg-slate-800 px-2.5 py-1 rounded-md border border-slate-700/50">{funding_stage || 'N/A'}</span></div>
                       </div>
 
                       {culture_notes && (
                         <div className="space-y-4">
-                          <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em] ml-1">Culture Notes</h3>
-                          <div className="p-5 bg-slate-900/40 border border-[var(--border)] rounded-xl text-slate-300 text-sm leading-relaxed">
+                          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] ml-1">Culture Notes</h3>
+                          <div className="p-5 bg-slate-900/40 border border-hairline rounded-xl text-slate-300 text-sm leading-relaxed">
                             {culture_notes}
                           </div>
                         </div>
@@ -379,10 +379,10 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
                       {recent_news && recent_news.length > 0 && (
                         <div className="space-y-4">
-                          <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em] ml-1">Recent News</h3>
+                          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] ml-1">Recent News</h3>
                           <div className="space-y-3">
                             {recent_news.map((news, i) => (
-                              <div key={i} className="flex gap-4 p-5 bg-slate-900/40 border border-[var(--border)] rounded-xl text-slate-300 text-sm items-start">
+                              <div key={i} className="flex gap-4 p-5 bg-slate-900/40 border border-hairline rounded-xl text-slate-300 text-sm items-start">
                                 <div className="bg-blue-500/10 p-1.5 rounded-lg border border-blue-500/20 shrink-0 mt-0.5">
                                    <Zap size={16} className="text-blue-400" />
                                 </div>
@@ -395,7 +395,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
                       {risk_flags && risk_flags.length > 0 && (
                         <div className="space-y-4">
-                          <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em] ml-1">Risk Flags</h3>
+                          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] ml-1">Risk Flags</h3>
                           <div className="space-y-3">
                             {risk_flags.map((risk, i) => (
                               <div key={i} className="flex gap-4 p-5 bg-amber-500/[0.06] border border-amber-500/20 rounded-xl text-amber-200/90 text-sm items-start">
@@ -425,9 +425,9 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                   <div className="w-3 h-3 rounded-full bg-slate-400 mt-1.5 shrink-0 z-10 ring-4 ring-[#0B0F19]"></div>
                   <div>
                     <p className="font-semibold text-slate-200 mb-1 text-base">
-                      {activity.action} <span className="text-slate-400 font-normal text-sm ml-1">— {activity.details}</span>
+                      {activity.action} <span className="text-ink-2 font-normal text-sm ml-1">— {activity.details}</span>
                     </p>
-                    <p className="text-slate-500 text-xs">{(activity.created_at || '').toString().replace('T', ' ').slice(0, 16)}</p>
+                    <p className="text-ink-muted text-xs">{(activity.created_at || '').toString().replace('T', ' ').slice(0, 16)}</p>
                   </div>
                 </div>
               ))}
@@ -437,9 +437,9 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
         {activeTab === 'Description' && (
           <div className="text-slate-300 text-sm leading-relaxed space-y-6 animate-in fade-in duration-300">
-            <div className="bg-slate-900/40 p-6 rounded-xl border border-[var(--border)]">
+            <div className="bg-slate-900/40 p-6 rounded-xl border border-hairline">
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em]">Job Description</h3>
+                <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em]">Job Description</h3>
                 <button 
                   disabled={generatingPrep}
                   onClick={async () => {
@@ -482,8 +482,8 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
         {activeTab === 'Contacts' && (
           <div className="text-slate-300 text-sm space-y-6 animate-in fade-in duration-300">
-            <div className="bg-slate-900/40 p-6 rounded-xl border border-[var(--border)] mb-6">
-              <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em] mb-4">Add Contact</h3>
+            <div className="bg-slate-900/40 p-6 rounded-xl border border-hairline mb-6">
+              <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] mb-4">Add Contact</h3>
               <div className="grid gap-3 md:grid-cols-2 mb-4">
                 <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
                 <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
@@ -495,15 +495,15 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
             <div className="grid gap-4 md:grid-cols-2">
               {(job.contacts || []).map((c, i) => (
-                <div key={i} className="bg-slate-900/40 p-5 rounded-xl border border-[var(--border)] relative group">
-                  <button onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 text-slate-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-all"><Trash2 size={14} /></button>
+                <div key={i} className="bg-slate-900/40 p-5 rounded-xl border border-hairline relative group">
+                  <button onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 text-ink-muted hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-all"><Trash2 size={14} /></button>
                   <div className="font-semibold text-white">{c.name}</div>
-                  <div className="text-slate-400 text-xs mb-2">{c.title}</div>
+                  <div className="text-ink-2 text-xs mb-2">{c.title}</div>
                   {c.linkedin && <a href={c.linkedin} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline text-xs block mb-2">LinkedIn Profile</a>}
                   {c.notes && <p className="text-slate-300 text-sm mt-2 pt-2 border-t border-slate-800/60">{c.notes}</p>}
                 </div>
               ))}
-              {!(job.contacts?.length) && <div className="col-span-2 p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">No contacts added yet.</div>}
+              {!(job.contacts?.length) && <div className="col-span-2 p-8 text-center text-ink-muted border border-dashed border-slate-800 rounded-xl">No contacts added yet.</div>}
             </div>
           </div>
         )}
@@ -511,16 +511,16 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
         {activeTab === 'Notes' && (
           <div className="text-slate-300 text-sm space-y-6 animate-in fade-in duration-300">
             {job.tailoring_notes && (
-              <div className="bg-[var(--surface)] p-6 rounded-xl border border-[var(--border)]">
+              <div className="bg-surface p-6 rounded-xl border border-hairline">
                 <h3 className="text-[11px] font-semibold text-blue-300 uppercase tracking-[0.16em] mb-4 flex items-center gap-2">
                   <FileText size={14} /> Tailored Resume Strategy
                 </h3>
-                <Markdown className="text-slate-300 bg-slate-950/40 p-5 rounded-xl border border-[var(--border)]">{job.tailoring_notes}</Markdown>
+                <Markdown className="text-slate-300 bg-slate-950/40 p-5 rounded-xl border border-hairline">{job.tailoring_notes}</Markdown>
               </div>
             )}
-            <div className="bg-slate-900/40 p-6 rounded-xl border border-[var(--border)]">
+            <div className="bg-slate-900/40 p-6 rounded-xl border border-hairline">
               <div className="flex justify-between items-center mb-4">
-                 <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em]">Interview Notes & Cover Letters</h3>
+                 <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em]">Interview Notes & Cover Letters</h3>
               </div>
               <textarea 
                 key={job.interview_notes}
@@ -535,9 +535,9 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
 
         {activeTab === 'Interview Prep' && (
           <div className="text-slate-300 text-sm space-y-6 animate-in fade-in duration-300">
-             <div className="bg-slate-900/40 p-6 rounded-xl border border-[var(--border)]">
+             <div className="bg-slate-900/40 p-6 rounded-xl border border-hairline">
                <div className="flex justify-between items-center mb-6">
-                 <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.16em]">AI Prep Material</h3>
+                 <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em]">AI Prep Material</h3>
                  <button 
                    disabled={generatingPrep}
                    onClick={async () => {
@@ -558,9 +558,9 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                </div>
                
                {job.interview_notes ? (
-                 <Markdown className="text-slate-300 bg-slate-950/40 p-5 rounded-xl border border-[var(--border)]">{job.interview_notes}</Markdown>
+                 <Markdown className="text-slate-300 bg-slate-950/40 p-5 rounded-xl border border-hairline">{job.interview_notes}</Markdown>
                ) : (
-                 <div className="p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl leading-relaxed">
+                 <div className="p-8 text-center text-ink-muted border border-dashed border-slate-800 rounded-xl leading-relaxed">
                    Click <strong className="text-slate-300">Generate Questions</strong> to create 10-12 targeted interview questions based on this job and your resume.
                  </div>
                )}

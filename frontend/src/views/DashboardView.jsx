@@ -113,7 +113,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
         <h1 className="text-3xl font-semibold text-white tracking-tight">Job Dashboard</h1>
-        <p className="text-sm text-slate-400 mt-1">Manage and track your highest-matching opportunities.</p>
+        <p className="text-sm text-ink-2 mt-1">Manage and track your highest-matching opportunities.</p>
       </div>
       <div className="flex items-center gap-3">
         <Button variant="secondary" onClick={handlePollNow} disabled={polling} loading={polling}>
@@ -142,7 +142,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
 
     {/* Add Job Panel */}
     {showAddJob && (
-      <div className="p-5 bg-[var(--surface)] border border-[var(--border)] rounded-xl space-y-4 animate-in slide-in-from-top-4 duration-300">
+      <div className="p-5 bg-surface border border-hairline rounded-xl space-y-4 animate-in slide-in-from-top-4 duration-300">
         <h3 className="text-sm font-semibold text-white flex items-center gap-2"><Plus size={16} className="text-blue-400" /> Add Job by URL</h3>
         <div className="flex gap-3">
           <input
@@ -151,30 +151,30 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
             value={addJobUrl}
             onChange={e => setAddJobUrl(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleAddJobByUrl(); }}
-            className="flex-1 h-9 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 text-sm text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-slate-500 transition"
+            className="flex-1 h-9 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 text-sm text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
           />
           <Button onClick={handleAddJobByUrl} disabled={addingJob || !addJobUrl.trim()} loading={addingJob}>
             {!addingJob && <Zap size={14} />}
             {addingJob ? 'Ingesting…' : 'Extract & Score'}
           </Button>
         </div>
-        <p className="text-xs text-slate-500">Paste a job URL and Spotlight will extract, score, and save it to your pipeline.</p>
+        <p className="text-xs text-ink-muted">Paste a job URL and Spotlight will extract, score, and save it to your pipeline.</p>
       </div>
     )}
 
     {/* Filters */}
-    <div className="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl flex flex-wrap gap-3 items-center">
+    <div className="p-2 bg-surface border border-hairline rounded-xl flex flex-wrap gap-3 items-center">
       <div className="relative flex-1 min-w-[200px]">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" size={16} />
         <input
           type="text"
           placeholder="Search title or company..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          className="w-full bg-transparent text-slate-200 rounded-lg pl-11 pr-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/40 transition placeholder:text-slate-500"
+          className="w-full bg-transparent text-slate-200 rounded-lg pl-11 pr-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/40 transition placeholder:text-ink-muted"
         />
       </div>
-      <div className="w-px h-6 bg-[var(--border)] hidden sm:block"></div>
+      <div className="w-px h-6 bg-hairline hidden sm:block"></div>
       <Dropdown
         value={statusFilter}
         options={['All Statuses', 'Saved', 'Applied', 'Screen', 'Interview', 'Offer', 'Rejected']}
@@ -199,29 +199,29 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
       />
       <button
         onClick={() => setSortSalary(s => !s)}
-        className={`px-3 py-2 text-sm rounded-lg transition-colors border flex items-center gap-1.5 ${sortSalary ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' : 'text-slate-400 border-transparent hover:text-slate-200 hover:bg-slate-800/50'}`}
+        className={`px-3 py-2 text-sm rounded-lg transition-colors border flex items-center gap-1.5 ${sortSalary ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' : 'text-ink-2 border-transparent hover:text-slate-200 hover:bg-slate-800/50'}`}
       >
         $&thinsp;Salary {sortSalary ? '↓' : ''}
       </button>
-      <div className="w-px h-6 bg-[var(--border)] hidden sm:block"></div>
+      <div className="w-px h-6 bg-hairline hidden sm:block"></div>
       <label className="flex items-center gap-2 px-4 py-2 text-sm text-slate-300 cursor-pointer hover:text-white transition-colors hover:bg-slate-800/50 rounded-lg">
         <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-sm border-slate-600 bg-slate-800/50 text-blue-500 focus:ring-blue-500/50 w-4 h-4 transition-all" />
         Remote Only
       </label>
       <div className="flex-1 flex justify-end pr-4">
-        <span className="text-xs text-slate-500 font-medium tracking-wide">{filteredJobs.length} JOBS</span>
+        <span className="text-xs text-ink-muted font-medium tracking-wide">{filteredJobs.length} JOBS</span>
       </div>
     </div>
 
     {/* Job List */}
-    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
+    <div className="bg-surface border border-hairline rounded-xl overflow-hidden">
       {loading && (
-        <div className="px-6 py-4 text-sm text-slate-400">Loading jobs...</div>
+        <div className="px-6 py-4 text-sm text-ink-2">Loading jobs...</div>
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[var(--border)] text-xs uppercase tracking-widest text-slate-400 bg-slate-900/40">
+            <tr className="border-b border-hairline text-xs uppercase tracking-widest text-ink-2 bg-slate-900/40">
               <th className="px-6 py-4 font-semibold">Title & Company</th>
               <th className="px-6 py-4 font-semibold">Match Score</th>
               <th className="px-6 py-4 font-semibold hidden md:table-cell">Salary</th>
@@ -231,12 +231,12 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
               <th className="px-6 py-4 font-semibold text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
+          <tbody className="divide-y divide-hairline">
             {!loading && paginatedJobs.length === 0 ? (
               <tr><td colSpan={7} className="px-6 py-16 text-center">
                 {jobs.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 text-slate-400">
-                    <Briefcase size={32} className="text-slate-600" />
+                  <div className="flex flex-col items-center gap-3 text-ink-2">
+                    <Briefcase size={32} className="text-ink-muted" />
                     <p className="text-sm">No jobs yet — add your first one to see it scored.</p>
                     <div className="flex gap-2">
                       <button onClick={() => setShowAddJob(true)} className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-xs font-medium transition-colors">Add Job by URL</button>
@@ -244,8 +244,8 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center gap-3 text-slate-400">
-                    <Filter size={28} className="text-slate-600" />
+                  <div className="flex flex-col items-center gap-3 text-ink-2">
+                    <Filter size={28} className="text-ink-muted" />
                     <p className="text-sm">No jobs match the current filters.</p>
                     <button onClick={() => { setSearch(''); setCompanyFilter([]); setRemoteOnly(false); }} className="px-3 py-1.5 bg-slate-700/60 hover:bg-slate-700/60 text-slate-200 rounded-lg text-xs font-medium transition-colors">Clear filters</button>
                   </div>
@@ -272,7 +272,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
                     {job.url && (
                       <button 
                         onClick={(e) => { e.stopPropagation(); window.open(job.url, '_blank'); }}
-                        className="text-slate-400 hover:text-blue-400 p-1 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
+                        className="text-ink-2 hover:text-blue-400 p-1 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
                         title="Open original job posting"
                         aria-label="Open original job posting"
                       >
@@ -280,7 +280,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
                       </button>
                     )}
                   </div>
-                  <div className="text-sm text-slate-400 mt-1 flex items-center gap-2">
+                  <div className="text-sm text-ink-2 mt-1 flex items-center gap-2">
                     <Briefcase size={12} aria-hidden="true" /> {job.company}
                   </div>
                 </td>
@@ -296,7 +296,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
                     if (lo && hi) return <span className="text-sm text-slate-300">${Math.round(lo/1000)}k–${Math.round(hi/1000)}k</span>;
                     if (hi) return <span className="text-sm text-slate-300">${Math.round(hi/1000)}k</span>;
                     if (lo) return <span className="text-sm text-slate-300">${Math.round(lo/1000)}k+</span>;
-                    return <span className="text-sm text-slate-400">—</span>;
+                    return <span className="text-sm text-ink-2">—</span>;
                   })()}
                 </td>
                 <td className="px-6 py-5">
@@ -306,29 +306,29 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
                 </td>
                 <td className="px-6 py-5 hidden lg:table-cell">
                   {job.remote_policy && job.remote_policy !== 'unknown' ? (
-                    <div className="text-sm text-slate-300 flex items-center gap-1.5 bg-slate-800/40 px-2.5 py-1 rounded-md w-fit border border-[var(--border)] capitalize">
-                      <MapPin size={14} aria-hidden="true" className={(job.remote_policy === 'remote' || job.remote_policy === 'hybrid') ? 'text-blue-400' : 'text-slate-400'} />
+                    <div className="text-sm text-slate-300 flex items-center gap-1.5 bg-slate-800/40 px-2.5 py-1 rounded-md w-fit border border-hairline capitalize">
+                      <MapPin size={14} aria-hidden="true" className={(job.remote_policy === 'remote' || job.remote_policy === 'hybrid') ? 'text-blue-400' : 'text-ink-2'} />
                       {job.remote_policy}
                     </div>
                   ) : (
-                    <span className="text-sm text-slate-400" aria-label="Location unknown">—</span>
+                    <span className="text-sm text-ink-2" aria-label="Location unknown">—</span>
                   )}
                 </td>
-                <td className="px-6 py-5 text-sm text-slate-400 whitespace-nowrap hidden lg:table-cell">
+                <td className="px-6 py-5 text-sm text-ink-2 whitespace-nowrap hidden lg:table-cell">
                   <time dateTime={job.created_at || undefined} title={formatLocal(job.created_at)}>{formatRelative(job.created_at)}</time>
                 </td>
                 <td className="px-6 py-5 text-right">
                   <div className="relative" onClick={e => e.stopPropagation()}>
                     <button
                       onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === job.id ? null : job.id); }}
-                      className="text-slate-400 hover:text-white hover:bg-slate-700/50 p-2 rounded-lg transition-all opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
+                      className="text-ink-2 hover:text-white hover:bg-slate-700/50 p-2 rounded-lg transition-all opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
                       aria-label="More actions"
                       aria-haspopup="menu"
                       aria-expanded={openMenuId === job.id}
                     >
                       <MoreVertical size={18} />
                     </button>
-                    <div role="menu" className={`${openMenuId === job.id ? '' : 'hidden'} absolute right-0 top-full mt-1 w-44 bg-[var(--surface-2)] border border-[var(--border-strong)] rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] z-50 py-1.5 text-sm`}>
+                    <div role="menu" className={`${openMenuId === job.id ? '' : 'hidden'} absolute right-0 top-full mt-1 w-44 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] z-50 py-1.5 text-sm`}>
                       {job.url && (
                         <button onClick={() => { setOpenMenuId(null); window.open(job.url, '_blank'); }} className="w-full text-left px-4 py-2 text-slate-300 hover:bg-slate-700/60 hover:text-white flex items-center gap-2">
                           <ExternalLink size={14} /> Open Posting
@@ -356,22 +356,22 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
       </div>
 
       {/* Pagination */}
-      <div className="px-6 py-4 border-t border-[var(--border)] flex items-center justify-between bg-slate-900/40">
-        <span className="text-sm text-slate-500 font-medium">Page {page} of {totalPages}</span>
+      <div className="px-6 py-4 border-t border-hairline flex items-center justify-between bg-slate-900/40">
+        <span className="text-sm text-ink-muted font-medium">Page {page} of {totalPages}</span>
         <div className="flex gap-2">
-          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="h-9 px-4 border border-slate-700/60 rounded-lg bg-slate-800/60 text-slate-300 text-sm disabled:opacity-50 disabled:text-slate-500 font-medium hover:bg-slate-800 transition-colors">Prev</button>
-          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="h-9 px-4 border border-slate-700/60 rounded-lg bg-slate-800/60 text-slate-200 hover:bg-slate-800 hover:text-white text-sm transition-colors font-medium disabled:opacity-50 disabled:text-slate-500">Next</button>
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="h-9 px-4 border border-slate-700/60 rounded-lg bg-slate-800/60 text-slate-300 text-sm disabled:opacity-50 disabled:text-ink-muted font-medium hover:bg-slate-800 transition-colors">Prev</button>
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="h-9 px-4 border border-slate-700/60 rounded-lg bg-slate-800/60 text-slate-200 hover:bg-slate-800 hover:text-white text-sm transition-colors font-medium disabled:opacity-50 disabled:text-ink-muted">Next</button>
         </div>
       </div>
     </div>
 
     {/* Bulk Delete Action Bar */}
     {selectMode && selectedJobs.size > 0 && (
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface-2)] border border-[var(--border-strong)] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.5)] px-6 py-3 flex items-center gap-4">
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-surface-2 border border-hairline-strong rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.5)] px-6 py-3 flex items-center gap-4">
         <span className="text-sm text-slate-300 font-medium">{selectedJobs.size} job{selectedJobs.size > 1 ? 's' : ''} selected</span>
         <button
           onClick={() => { const all = new Set(paginatedJobs.map(j => j.id)); setSelectedJobs(all); }}
-          className="px-3 py-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+          className="px-3 py-1.5 text-xs text-ink-2 hover:text-white transition-colors"
         >Select Page</button>
         <button
           onClick={async () => {
@@ -387,7 +387,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh }) => 
         >
           <Trash2 size={14} /> Delete Selected
         </button>
-        <button onClick={() => { setSelectedJobs(new Set()); setSelectMode(false); }} className="text-slate-500 hover:text-white transition-colors">
+        <button onClick={() => { setSelectedJobs(new Set()); setSelectMode(false); }} className="text-ink-muted hover:text-white transition-colors">
           <X size={18} />
         </button>
       </div>

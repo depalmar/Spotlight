@@ -13,7 +13,7 @@ const BTN_SIZES = { md: 'h-9 text-sm', sm: 'h-8 text-[12px]' };
 const BTN_VARIANTS = {
   primary: 'px-4 bg-blue-500 hover:bg-blue-600 text-white',
   secondary: 'px-4 bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-slate-700/60',
-  ghost: 'px-3 text-slate-400 hover:text-white hover:bg-slate-800/60',
+  ghost: 'px-3 text-ink-2 hover:text-white hover:bg-slate-800/60',
   danger: 'px-4 text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30',
 };
 
@@ -28,7 +28,7 @@ export const Button = ({
 }) => (
   <button
     disabled={disabled || loading}
-    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:opacity-50 disabled:cursor-not-allowed ${BTN_SIZES[size] || BTN_SIZES.md} ${BTN_VARIANTS[variant] || BTN_VARIANTS.primary} ${className}`}
+    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed ${BTN_SIZES[size] || BTN_SIZES.md} ${BTN_VARIANTS[variant] || BTN_VARIANTS.primary} ${className}`}
     {...props}
   >
     {loading && <Loader2 size={15} className="animate-spin" />}
@@ -37,7 +37,7 @@ export const Button = ({
 );
 
 const FIELD_CONTROL =
-  'w-full h-9 px-3 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
+  'w-full h-9 px-3 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 placeholder:text-ink-muted focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
 
 // Labelled control: input (default), textarea, or native select with custom chevron.
 export const Field = ({
@@ -67,13 +67,13 @@ export const Field = ({
               })
             : children}
         </select>
-        <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
+        <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-2 pointer-events-none" aria-hidden="true" />
       </div>
     );
   } else {
     control = (
       <div className="relative">
-        {Icon && <Icon size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />}
+        {Icon && <Icon size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />}
         <input className={`${FIELD_CONTROL} ${Icon ? 'pl-9' : ''} ${className}`} {...props} />
       </div>
     );
@@ -85,7 +85,7 @@ export const Field = ({
       {error ? (
         <p className="text-xs text-rose-400 mt-1.5">{error}</p>
       ) : hint ? (
-        <p className="text-xs text-slate-400 mt-1.5">{hint}</p>
+        <p className="text-xs text-ink-2 mt-1.5">{hint}</p>
       ) : null}
     </div>
   );
@@ -121,7 +121,7 @@ export const Markdown = ({ children, className = '' }) => {
     if (bullet) { if (!inList) { out.push('<ul class="my-1.5 space-y-0.5">'); inList = true; } out.push(`<li class="ml-4 pl-1">${inline(esc(bullet[1]))}</li>`); continue; }
 
     const numbered = trimmed.match(/^(\d+)\.\s+(.+)/);
-    if (numbered) { if (!inList) { out.push('<ol class="my-1.5 space-y-0.5">'); inList = true; } out.push(`<li class="ml-4 pl-1"><span class="text-slate-400 mr-1">${numbered[1]}.</span>${inline(esc(numbered[2]))}</li>`); continue; }
+    if (numbered) { if (!inList) { out.push('<ol class="my-1.5 space-y-0.5">'); inList = true; } out.push(`<li class="ml-4 pl-1"><span class="text-ink-2 mr-1">${numbered[1]}.</span>${inline(esc(numbered[2]))}</li>`); continue; }
 
     if (inList) { out.push('</ul>'); inList = false; }
     out.push(`<p class="my-1.5">${inline(esc(trimmed))}</p>`);
@@ -230,7 +230,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
         }`}
       >
         <span className="truncate">{label}</span>
-        <ChevronDown size={14} aria-hidden="true" className={`text-slate-400 transition-transform shrink-0 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} aria-hidden="true" className={`text-ink-2 transition-transform shrink-0 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && createPortal(
         <div
@@ -240,7 +240,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
           aria-multiselectable={multiple || undefined}
           aria-label={ariaLabel || placeholder}
           onKeyDown={onMenuKey}
-          className="fixed w-60 max-h-80 overflow-y-auto bg-[var(--surface-2)] border border-[var(--border-strong)] rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] py-1.5"
+          className="fixed w-60 max-h-80 overflow-y-auto bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] py-1.5"
           style={{ top: pos.top, left: pos.left, zIndex: 9999 }}
         >
           {options.map((opt, i) => {
@@ -270,7 +270,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
             );
           })}
           {multiple && selected.length > 0 && (
-            <button type="button" onClick={() => { onChange([]); }} className="w-full text-left px-4 py-2 text-xs text-slate-400 hover:text-slate-200 border-t border-[var(--border)] mt-1 transition-colors">
+            <button type="button" onClick={() => { onChange([]); }} className="w-full text-left px-4 py-2 text-xs text-ink-2 hover:text-slate-200 border-t border-hairline mt-1 transition-colors">
               Clear all
             </button>
           )}
@@ -354,7 +354,7 @@ export const ScoreBar = ({ score, scored = true }) => {
       <span className={`font-semibold tabular-nums text-sm ${text}`}>
         {score}
       </span>
-      <div className="w-24 h-1.5 bg-[var(--surface-2)] rounded-full overflow-hidden" aria-hidden="true">
+      <div className="w-24 h-1.5 bg-surface-2 rounded-full overflow-hidden" aria-hidden="true">
         <div className={`h-full rounded-full ${fill}`} style={{ width: `${score}%` }} />
       </div>
     </div>
