@@ -983,11 +983,19 @@ async def api_analytics() -> dict[str, Any]:
 
 # --- Settings Endpoints ---
 
+class RoleFitCriterion(BaseModel):
+    criterion: str = Field(default="", max_length=200)
+    weight: float = Field(default=0, ge=0, le=1000)
+
+
 class ProfileRequest(BaseModel):
     core_skills: list[str] = []
     target_titles: list[str] = []
     preferred_regions: list[str] = []
     preferred_companies: list[str] = []
+    # Optional: AI role-fit criteria + weights. Omitted => keep the saved value;
+    # [] => remove it (scorer falls back to its generic default criteria).
+    role_fit_criteria: list[RoleFitCriterion] | None = Field(default=None, max_length=12)
 
 
 @app.get("/api/analytics/insights")
@@ -1231,8 +1239,28 @@ async def api_get_profile() -> dict[str, Any]:
 @app.put("/api/settings/profile")
 async def api_put_profile(profile: ProfileRequest):
     import json
+    # Merge into the existing file so fields the UI doesn't edit (ai_ml_skills,
+    # leadership, certifications, ...) are preserved.
+    existing: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        with open(CANDIDATE_PROFILE_PATH, encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            existing = loaded
+    updates = profile.model_dump(exclude={"role_fit_criteria"})
+    merged = {**existing, **updates}
+    if profile.role_fit_criteria is not None:
+        criteria = [
+            {"criterion": c.criterion.strip(), "weight": int(c.weight) if c.weight.is_integer() else c.weight}
+            for c in profile.role_fit_criteria
+            if c.criterion.strip()
+        ]
+        if criteria:
+            merged["role_fit_criteria"] = criteria
+        else:
+            merged.pop("role_fit_criteria", None)
     with open(CANDIDATE_PROFILE_PATH, "w", encoding="utf-8") as f:
-        json.dump(profile.model_dump(), f, indent=2)
+        json.dump(merged, f, indent=2)
     # Invalidate the scorer's cached profile so subsequent scores use the edits.
     with contextlib.suppress(Exception):
         from modules.scorer import _load_candidate_profile

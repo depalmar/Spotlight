@@ -186,3 +186,115 @@ class TestAiScoredFlag:
         from modules import scorer
         result = scorer.score_job({"description_raw": "", "remote_policy": "remote"})
         assert result["score_breakdown"]["role_fit"]["ai_scored"] is False
+
+
+JD = "We need a senior engineer to own our payments platform, mentor engineers, and ship Python services. " * 2
+
+
+class TestRoleFitCriteria:
+    def test_custom_criteria_in_prompt(self):
+        from modules.scorer import build_role_fit_prompt
+        profile = {
+            "core_skills": ["Python"],
+            "role_fit_criteria": [
+                {"criterion": "Core skills match", "weight": 60},
+                {"criterion": "Domain focus: fintech", "weight": 40},
+            ],
+        }
+        prompt = build_role_fit_prompt(profile, JD)
+        assert "- Core skills match (60%)" in prompt
+        assert "- Domain focus: fintech (40%)" in prompt
+        assert "security" not in prompt.lower()
+        # Criteria are rendered once, not duplicated in the profile JSON.
+        assert "role_fit_criteria" not in prompt
+        assert '"Python"' in prompt
+        assert "payments platform" in prompt
+
+    def test_weights_normalised_to_100(self):
+        from modules.scorer import normalize_role_fit_criteria
+        out = normalize_role_fit_criteria([
+            {"criterion": "A", "weight": 1},
+            {"criterion": "B", "weight": 1},
+            {"criterion": "C", "weight": 1},
+        ])
+        assert [c["weight"] for c in out] == [34, 33, 33]
+        out = normalize_role_fit_criteria([
+            {"criterion": "A", "weight": 20},
+            {"criterion": "B", "weight": 30},
+        ])
+        assert [c["weight"] for c in out] == [40, 60]
+
+    def test_all_zero_weights_split_equally(self):
+        from modules.scorer import normalize_role_fit_criteria
+        out = normalize_role_fit_criteria([
+            {"criterion": "A", "weight": 0},
+            {"criterion": "B", "weight": 0},
+        ])
+        assert [c["weight"] for c in out] == [50, 50]
+
+    def test_invalid_entries_dropped(self):
+        from modules.scorer import normalize_role_fit_criteria
+        out = normalize_role_fit_criteria([
+            {"criterion": "", "weight": 10},
+            {"criterion": "   ", "weight": 10},
+            {"criterion": "Neg", "weight": -5},
+            {"criterion": "Str weight", "weight": "30"},
+            {"criterion": "Bool", "weight": True},
+            {"criterion": "NaN", "weight": float("nan")},
+            {"criterion": 42, "weight": 10},
+            "not a dict",
+            {"criterion": "Domain focus: <describe your target domain>", "weight": 30},
+            {"criterion": "  Keep   me ", "weight": 7},
+        ])
+        assert out == [{"criterion": "Keep me", "weight": 100}]
+
+    def test_nothing_valid_returns_none(self):
+        from modules.scorer import normalize_role_fit_criteria
+        assert normalize_role_fit_criteria(None) is None
+        assert normalize_role_fit_criteria("x") is None
+        assert normalize_role_fit_criteria([]) is None
+        assert normalize_role_fit_criteria([{"criterion": "", "weight": 5}]) is None
+
+    def test_fallback_when_absent_is_generic(self):
+        from modules.scorer import build_role_fit_prompt
+        prompt = build_role_fit_prompt({"core_skills": ["Go"]}, JD)
+        assert "core skills are required or preferred (50%)" in prompt
+        assert "Title/seniority alignment with target titles (25%)" in prompt
+        assert "Leadership/ownership scope alignment (25%)" in prompt
+        assert "security" not in prompt.lower()
+        assert "AI/ML" not in prompt
+
+    def test_fallback_when_all_invalid(self):
+        from modules.scorer import DEFAULT_ROLE_FIT_CRITERIA, get_role_fit_criteria
+        crit = get_role_fit_criteria({"role_fit_criteria": [{"criterion": "", "weight": -1}]})
+        assert crit == DEFAULT_ROLE_FIT_CRITERIA
+
+    def test_example_profile_criteria_parse(self):
+        import json
+        from pathlib import Path
+
+        from modules.scorer import normalize_role_fit_criteria
+        example = json.loads((Path(__file__).parent.parent / "candidate_profile.example.json").read_text(encoding="utf-8"))
+        out = normalize_role_fit_criteria(example["role_fit_criteria"])
+        # The unfilled "<describe your target domain>" placeholder is skipped.
+        assert all("<" not in c["criterion"] for c in out)
+        assert sum(c["weight"] for c in out) == 100
+
+    def test_score_job_uses_profile_criteria_with_mocked_ai(self):
+        from modules import scorer
+        profile = {"role_fit_criteria": [{"criterion": "Domain focus: healthcare", "weight": 1}]}
+        with patch("modules.scorer._load_candidate_profile", return_value=profile), \
+             patch("modules.scorer.call_ai_json", return_value={"score": 81}) as mock_ai:
+            result = scorer.score_job({"description_raw": JD, "remote_policy": "remote"})
+        prompt = mock_ai.call_args.args[0]
+        assert "- Domain focus: healthcare (100%)" in prompt
+        assert result["score_role_fit"] == 81
+        assert result["score_breakdown"]["role_fit"]["ai_scored"] is True
+
+    def test_existing_profile_without_field_still_scores(self):
+        from modules import scorer
+        with patch("modules.scorer._load_candidate_profile", return_value={"core_skills": ["Python"]}), \
+             patch("modules.scorer.call_ai_json", return_value={"score": 70}) as mock_ai:
+            result = scorer.score_job({"description_raw": JD, "remote_policy": "remote"})
+        assert "(50%)" in mock_ai.call_args.args[0]
+        assert result["score_role_fit"] == 70

@@ -572,3 +572,46 @@ class TestDocDownloads:
             resp = client.get("/api/jobs/2/cover-letter.docx")
         assert resp.status_code == 200
         assert resp.content == b"PK cover"
+
+
+class TestProfileRoleFitCriteria:
+    def test_round_trip_and_preserves_other_fields(self, client, tmp_path):
+        import json
+        path = tmp_path / "p.json"
+        path.write_text(json.dumps({"core_skills": ["Old"], "ai_ml_skills": ["LLM"], "leadership": ["Lead"]}))
+        body = {
+            "core_skills": ["Python"],
+            "target_titles": ["Staff Engineer"],
+            "role_fit_criteria": [
+                {"criterion": "  Core skills match ", "weight": 60},
+                {"criterion": "Domain focus: fintech", "weight": 25.5},
+                {"criterion": "", "weight": 10},
+            ],
+        }
+        with patch("api.CANDIDATE_PROFILE_PATH", path):
+            assert client.put("/api/settings/profile", json=body).status_code == 200
+            got = client.get("/api/settings/profile").json()
+        assert got["core_skills"] == ["Python"]
+        assert got["ai_ml_skills"] == ["LLM"]
+        assert got["leadership"] == ["Lead"]
+        assert got["role_fit_criteria"] == [
+            {"criterion": "Core skills match", "weight": 60},
+            {"criterion": "Domain focus: fintech", "weight": 25.5},
+        ]
+
+    def test_omitted_keeps_saved_criteria_and_empty_clears(self, client, tmp_path):
+        import json
+        path = tmp_path / "p.json"
+        saved = [{"criterion": "Core skills match", "weight": 100}]
+        path.write_text(json.dumps({"role_fit_criteria": saved}))
+        with patch("api.CANDIDATE_PROFILE_PATH", path):
+            client.put("/api/settings/profile", json={"core_skills": ["Go"]})
+            assert client.get("/api/settings/profile").json()["role_fit_criteria"] == saved
+            client.put("/api/settings/profile", json={"role_fit_criteria": []})
+            assert "role_fit_criteria" not in client.get("/api/settings/profile").json()
+
+    def test_negative_weight_rejected(self, client, tmp_path):
+        with patch("api.CANDIDATE_PROFILE_PATH", tmp_path / "p.json"):
+            resp = client.put("/api/settings/profile",
+                              json={"role_fit_criteria": [{"criterion": "X", "weight": -1}]})
+        assert resp.status_code == 422

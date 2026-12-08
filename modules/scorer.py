@@ -2,6 +2,8 @@
 
 import json
 import logging
+import math
+import re
 from functools import lru_cache
 from typing import Any
 
@@ -26,6 +28,18 @@ def _load_candidate_profile() -> dict[str, Any]:
         )
         return {}
 
+
+# Generic fallback used when the profile has no (valid) ``role_fit_criteria``.
+DEFAULT_ROLE_FIT_CRITERIA: list[dict[str, Any]] = [
+    {"criterion": "How many of the candidate's core skills are required or preferred", "weight": 50},
+    {"criterion": "Title/seniority alignment with target titles", "weight": 25},
+    {"criterion": "Leadership/ownership scope alignment", "weight": 25},
+]
+
+_MAX_CRITERIA = 12
+_MAX_CRITERION_LEN = 200
+_PLACEHOLDER_RE = re.compile(r"<[^<>]*>")
+
 ROLE_FIT_PROMPT = """You are evaluating how well a job description matches a candidate's profile.
 
 CANDIDATE PROFILE:
@@ -34,11 +48,8 @@ CANDIDATE PROFILE:
 JOB DESCRIPTION:
 {jd_text}
 
-Score the role fit from 0-100 based on:
-- How many of the candidate's core skills are required or preferred (40%)
-- How much the role involves AI/ML work in a security context (30%)
-- Title/seniority alignment with target titles (15%)
-- Leadership/ownership scope alignment (15%)
+Score the role fit from 0-100 based on these weighted criteria:
+{criteria}
 
 Respond ONLY with valid JSON:
 {{
@@ -49,6 +60,75 @@ Respond ONLY with valid JSON:
   "title_alignment": "exact|close|adjacent|weak",
   "rationale": "2-3 sentence explanation"
 }}"""
+
+
+def normalize_role_fit_criteria(raw: Any) -> list[dict[str, Any]] | None:
+    """Validate user-supplied role-fit criteria and scale weights to sum to 100.
+
+    Keeps entries whose ``criterion`` is a non-empty string and whose ``weight``
+    is a finite number >= 0 (bools rejected); entries still containing an
+    ``<unfilled placeholder>`` from the example profile are skipped. Weights are rescaled to integers
+    summing to exactly 100 (largest remainder); if every weight is 0 they are
+    split equally. Returns None when nothing valid remains.
+    """
+    if not isinstance(raw, list):
+        return None
+    valid: list[tuple[str, float]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("criterion")
+        weight = item.get("weight")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        if _PLACEHOLDER_RE.search(text):
+            # Unedited template text from candidate_profile.example.json.
+            continue
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)):
+            continue
+        weight = float(weight)
+        if not math.isfinite(weight) or weight < 0:
+            continue
+        valid.append((" ".join(text.split())[:_MAX_CRITERION_LEN], weight))
+        if len(valid) >= _MAX_CRITERIA:
+            break
+    if not valid:
+        return None
+
+    total = sum(w for _, w in valid)
+    # All-zero weights => equal split.
+    shares = [100 / len(valid)] * len(valid) if total <= 0 else [w * 100 / total for _, w in valid]
+    ints = [math.floor(x) for x in shares]
+    leftover = 100 - sum(ints)
+    by_remainder = sorted(range(len(valid)), key=lambda i: shares[i] - ints[i], reverse=True)
+    for i in by_remainder[:leftover]:
+        ints[i] += 1
+    return [{"criterion": text, "weight": ints[i]} for i, (text, _) in enumerate(valid)]
+
+
+def get_role_fit_criteria(profile: dict[str, Any]) -> list[dict[str, Any]]:
+    """Criteria from the profile when present and valid, else the generic default."""
+    raw = profile.get("role_fit_criteria")
+    criteria = normalize_role_fit_criteria(raw)
+    if criteria is None:
+        if raw:
+            logger.warning("role_fit_criteria in candidate profile has no valid entries; using defaults.")
+        return [dict(c) for c in DEFAULT_ROLE_FIT_CRITERIA]
+    return criteria
+
+
+def build_role_fit_prompt(profile: dict[str, Any], description: str) -> str:
+    """Build the role-fit prompt from the candidate profile and a job description."""
+    criteria_text = "\n".join(
+        f"- {sanitize_prompt_input(c['criterion'])} ({c['weight']}%)"
+        for c in get_role_fit_criteria(profile)
+    )
+    profile_for_prompt = {k: v for k, v in profile.items() if k != "role_fit_criteria"}
+    return (
+        ROLE_FIT_PROMPT.replace("{profile_json}", json.dumps(profile_for_prompt, indent=2))
+        .replace("{criteria}", criteria_text)
+        .replace("{jd_text}", sanitize_prompt_input(description[:6000]))
+    )
 
 
 def score_job(job: dict[str, Any]) -> dict[str, Any]:
@@ -132,10 +212,7 @@ def _score_role_fit(description: str) -> dict[str, Any]:
     if not description or len(description.strip()) < 50:
         return {"score": 50, "ai_scored": False, "rationale": "Insufficient job description for analysis."}
 
-    profile = _load_candidate_profile()
-    prompt = ROLE_FIT_PROMPT.replace(
-        "{profile_json}", json.dumps(profile, indent=2)
-    ).replace("{jd_text}", sanitize_prompt_input(description[:6000]))
+    prompt = build_role_fit_prompt(_load_candidate_profile(), description)
 
     try:
         result = call_ai_json(prompt)
