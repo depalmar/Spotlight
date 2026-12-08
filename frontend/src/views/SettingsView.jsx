@@ -207,12 +207,12 @@ const SettingsView = () => {
       </div>
       
       {error && (
-        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-rose-500/[0.08] border border-rose-500/20 text-rose-200 text-sm">
+        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-rose-500/8 border border-rose-500/20 text-rose-200 text-sm">
           <AlertCircle size={16} className="mt-px shrink-0" /><span>{error}</span>
         </div>
       )}
       {success && (
-        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-emerald-500/[0.08] border border-emerald-500/20 text-emerald-200 text-sm">
+        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-emerald-500/8 border border-emerald-500/20 text-emerald-200 text-sm">
           <CheckCircle2 size={16} className="mt-px shrink-0" /><span>{success}</span>
         </div>
       )}
@@ -223,7 +223,7 @@ const SettingsView = () => {
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Core Skills (comma separated)</label>
             <textarea
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[80px]"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[80px]"
               value={profile.core_skills.join(', ')}
               onChange={(e) => setProfile({ ...profile, core_skills: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
             />
@@ -231,7 +231,7 @@ const SettingsView = () => {
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Target Job Titles (one per line)</label>
             <textarea
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[80px]"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[80px]"
               value={profile.target_titles.join('\n')}
               onChange={(e) => setProfile({ ...profile, target_titles: e.target.value.split('\n') })}
             />
@@ -239,7 +239,7 @@ const SettingsView = () => {
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Preferred Regions (comma separated)</label>
             <textarea
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[80px]"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[80px]"
               value={profile.preferred_regions.join(', ')}
               onChange={(e) => setProfile({ ...profile, preferred_regions: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
             />
@@ -283,7 +283,7 @@ const SettingsView = () => {
             </div>
             <input
               type="text"
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               placeholder="Type a company name and press Enter..."
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && e.target.value.trim()) {
@@ -328,7 +328,7 @@ const SettingsView = () => {
                           setProfile(prev => ({ ...prev, preferred_companies: [...new Set([...(prev.preferred_companies || []), s.name])] }));
                           setCompanySuggestions(prev => prev.filter((_, j) => j !== i));
                         }}
-                        className="px-2 py-0.5 bg-blue-500/20 hover:bg-blue-500 hover:text-white text-blue-400 rounded text-xs font-medium transition-all shrink-0 mt-0.5"
+                        className="px-2 py-0.5 bg-blue-500/20 hover:bg-blue-500 hover:text-white text-blue-400 rounded-sm text-xs font-medium transition-all shrink-0 mt-0.5"
                       >+ Add</button>
                       <div>
                         <span className="text-sm font-medium text-slate-200">{s.name}</span>
@@ -361,7 +361,7 @@ const SettingsView = () => {
                     type="text"
                     maxLength={200}
                     placeholder="e.g. Domain focus: developer tools"
-                    className="flex-1 min-w-0 bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                    className="flex-1 min-w-0 bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
                     value={c.criterion}
                     onChange={(e) => updateCriterion(c._id, { criterion: e.target.value })}
                   />
@@ -371,7 +371,7 @@ const SettingsView = () => {
                     type="number"
                     min={0}
                     step={5}
-                    className="w-20 bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                    className="w-20 bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
                     value={c.weight}
                     onChange={(e) => updateCriterion(c._id, { weight: e.target.value })}
                   />
@@ -379,7 +379,7 @@ const SettingsView = () => {
                     type="button"
                     onClick={() => setCriteria(rows => rows.filter(r => r._id !== c._id))}
                     aria-label={`Remove criterion ${i + 1}`}
-                    className="px-2 py-1 text-ink-muted hover:text-rose-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                    className="px-2 py-1 text-ink-muted hover:text-rose-400 rounded-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
                   >×</button>
                 </div>
               ))}
@@ -434,7 +434,7 @@ const SettingsView = () => {
               </button>
             </div>
             <textarea
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[100px]"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[100px]"
               value={searchConfig.search_queries.join('\n')}
               onChange={(e) => setSearchConfig({ ...searchConfig, search_queries: e.target.value.split('\n') })}
             />
@@ -450,7 +450,7 @@ const SettingsView = () => {
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Target Comp Floor ($)</label>
             <input
               type="number"
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               value={env.TARGET_COMP_FLOOR || '300000'}
               onChange={(e) => setEnv({ ...env, TARGET_COMP_FLOOR: e.target.value })}
             />
@@ -460,7 +460,7 @@ const SettingsView = () => {
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Target Comp Ceiling ($)</label>
             <input
               type="number"
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               value={env.TARGET_COMP_CEILING || '450000'}
               onChange={(e) => setEnv({ ...env, TARGET_COMP_CEILING: e.target.value })}
             />
@@ -472,7 +472,7 @@ const SettingsView = () => {
             <input
               type="text"
               placeholder="40,30,20,10"
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               value={env.SCORING_WEIGHTS || '40,30,20,10'}
               onChange={(e) => setEnv({ ...env, SCORING_WEIGHTS: e.target.value })}
             />
@@ -512,7 +512,7 @@ const SettingsView = () => {
                 type="checkbox"
                 checked={env.POLLING_ENABLED === 'true'}
                 onChange={(e) => setEnv({ ...env, POLLING_ENABLED: e.target.checked ? 'true' : 'false' })}
-                className="rounded border-slate-600 bg-slate-800/50 text-blue-500 focus:ring-blue-500/50 w-5 h-5"
+                className="rounded-sm border-slate-600 bg-slate-800/50 text-blue-500 focus:ring-blue-500/50 w-5 h-5"
               />
               <div>
                 <div className="text-sm font-medium text-slate-300">Enable Automated Polling</div>
@@ -526,7 +526,7 @@ const SettingsView = () => {
               type="number"
               min="1"
               max="168"
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               value={env.POLLING_INTERVAL_HOURS || '6'}
               onChange={(e) => setEnv({ ...env, POLLING_INTERVAL_HOURS: e.target.value })}
             />
@@ -541,7 +541,7 @@ const SettingsView = () => {
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Primary Extraction Provider</label>
             <select
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               value={env.AI_PROVIDER}
               onChange={(e) => setEnv({ ...env, AI_PROVIDER: e.target.value })}
             >
@@ -554,7 +554,7 @@ const SettingsView = () => {
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">Chat Provider</label>
             <select
-              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+              className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
               value={env.CHAT_AI_PROVIDER || env.AI_PROVIDER}
               onChange={(e) => setEnv({ ...env, CHAT_AI_PROVIDER: e.target.value })}
             >
@@ -574,7 +574,7 @@ const SettingsView = () => {
                 <label htmlFor={`model-${key}`} className="block text-xs font-medium text-ink-2 mb-1">{label}</label>
                 <select
                   id={`model-${key}`}
-                  className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
+                  className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-2 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
                   value={resolveModel(key, env[key])}
                   onChange={(e) => setEnv({ ...env, [key]: e.target.value })}
                 >
@@ -589,7 +589,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="sk-ant-..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.ANTHROPIC_API_KEY}
                 onChange={(e) => setEnv({ ...env, ANTHROPIC_API_KEY: e.target.value })}
               />
@@ -600,7 +600,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="sk-proj-..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.OPENAI_API_KEY}
                 onChange={(e) => setEnv({ ...env, OPENAI_API_KEY: e.target.value })}
               />
@@ -611,7 +611,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="AIzaSy..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.GOOGLE_API_KEY}
                 onChange={(e) => setEnv({ ...env, GOOGLE_API_KEY: e.target.value })}
               />
@@ -620,7 +620,7 @@ const SettingsView = () => {
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1.5">Web search provider</label>
               <select
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
                 value={env.SEARCH_PROVIDER || 'brave'}
                 onChange={(e) => setEnv({ ...env, SEARCH_PROVIDER: e.target.value })}
               >
@@ -635,7 +635,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="BSA..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.BRAVE_API_KEY || ''}
                 onChange={(e) => setEnv({ ...env, BRAVE_API_KEY: e.target.value })}
               />
@@ -646,7 +646,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="tvly-..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.TAVILY_API_KEY || ''}
                 onChange={(e) => setEnv({ ...env, TAVILY_API_KEY: e.target.value })}
               />
@@ -657,7 +657,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="serper key"
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.SERPER_API_KEY || ''}
                 onChange={(e) => setEnv({ ...env, SERPER_API_KEY: e.target.value })}
               />
@@ -668,7 +668,7 @@ const SettingsView = () => {
               <input
                 type="password"
                 placeholder="fc-..."
-                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
+                className="w-full bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition font-mono"
                 value={env.FIRECRAWL_API_KEY || ''}
                 onChange={(e) => setEnv({ ...env, FIRECRAWL_API_KEY: e.target.value })}
               />
@@ -682,7 +682,7 @@ const SettingsView = () => {
       <section className="space-y-5">
         <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Master Resume (JSON source of truth)</h2>
         
-        <div className="bg-surface/60 border border-hairline rounded-xl p-5 mb-4">
+        <div className="bg-surface/60 border border-hairline rounded-xl p-5">
           <div className="block text-sm font-medium text-slate-300 mb-2">Upload standard resume (AI will convert DOCX to JSON)</div>
           <label className="relative border-2 border-dashed border-slate-700/60 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:bg-slate-800/30 transition-colors group cursor-pointer block w-full">
             {uploadingDocx ? (
@@ -706,7 +706,7 @@ const SettingsView = () => {
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">Raw JSON Editor</label>
           <textarea
-            className="w-full bg-[#0a0f18] border border-slate-700/60 rounded-lg p-4 text-xs text-emerald-400 font-mono focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[300px]"
+            className="w-full bg-[#0a0f18] border border-slate-700/60 rounded-lg p-4 text-xs text-emerald-400 font-mono focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition min-h-[300px]"
             value={resumeJson}
             onChange={(e) => setResumeJson(e.target.value)}
           />

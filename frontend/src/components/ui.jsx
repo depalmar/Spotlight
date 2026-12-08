@@ -28,7 +28,7 @@ export const Button = ({
 }) => (
   <button
     disabled={disabled || loading}
-    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed ${BTN_SIZES[size] || BTN_SIZES.md} ${BTN_VARIANTS[variant] || BTN_VARIANTS.primary} ${className}`}
+    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed ${BTN_SIZES[size] || BTN_SIZES.md} ${BTN_VARIANTS[variant] || BTN_VARIANTS.primary} ${className}`}
     {...props}
   >
     {loading && <Loader2 size={15} className="animate-spin" />}
@@ -37,7 +37,7 @@ export const Button = ({
 );
 
 const FIELD_CONTROL =
-  'w-full h-9 px-3 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 placeholder:text-ink-muted focus:outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
+  'w-full h-9 px-3 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
 
 // Labelled control: input (default), textarea, or native select with custom chevron.
 export const Field = ({
@@ -223,7 +223,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={ariaLabel ? `${ariaLabel}: ${label}` : undefined}
-        className={`flex items-center gap-2 h-9 px-3 text-sm rounded-lg transition-colors cursor-pointer min-w-[130px] justify-between border focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+        className={`flex items-center gap-2 h-9 px-3 text-sm rounded-lg transition-colors cursor-pointer min-w-[130px] justify-between border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
           open || (multiple && selected.length > 0)
             ? 'text-blue-300 border-blue-500/30 bg-blue-500/10'
             : 'text-slate-300 hover:text-white border-transparent hover:bg-slate-800/50'
@@ -256,12 +256,12 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
                 tabIndex={i === active ? 0 : -1}
                 onClick={() => choose(val)}
                 onFocus={() => setActive(i)}
-                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors focus:outline-none focus-visible:bg-slate-700/80 ${
+                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors focus:outline-hidden focus-visible:bg-slate-700/80 ${
                   isSelected ? 'text-blue-300 bg-blue-500/10' : 'text-slate-300 hover:bg-slate-700/60 hover:text-white'
                 }`}
               >
                 {multiple && (
-                  <span aria-hidden="true" className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-500 border-blue-500' : 'border-slate-500'}`}>
+                  <span aria-hidden="true" className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-500 border-blue-500' : 'border-slate-500'}`}>
                     {isSelected && <Check size={10} className="text-white" />}
                   </span>
                 )}
