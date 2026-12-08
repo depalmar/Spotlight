@@ -156,7 +156,7 @@ Jobs are scored 0-100 with configurable weights:
 | Company Health | 20% | Glassdoor rating, headcount trend, funding |
 | Compensation | 10% | Salary relative to your target range |
 
-Weights are configurable via `SCORING_WEIGHTS` in `.env` or Settings. Role fit is an AI score; its prompt (`ROLE_FIT_PROMPT` in `modules/scorer.py`) weighs core-skill overlap 40%, AI/ML-in-security work 30%, title/seniority 15% and leadership scope 15% — edit it if your target roles differ. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
+Weights are configurable via `SCORING_WEIGHTS` in `.env` or Settings. Role fit is an AI score weighed by the `role_fit_criteria` list in `candidate_profile.json` (editable under **Settings → Profile & Role Preferences → Role Fit Criteria**): each entry is a criterion plus a weight, and weights are scaled to sum to 100. Without that field the generic default is core skills 50%, title/seniority 25%, leadership/scope 25%. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
 
 ## Project Structure
 

@@ -75,7 +75,7 @@ bash scripts/start.sh           # Windows: powershell -ExecutionPolicy Bypass -F
 
 `modules/scorer.py` — total 0-100 = weighted sum (`SCORING_WEIGHTS`, default remote 40 / role fit 30 / company 20 / comp 10):
 - Remote: remote 100, hybrid 60, onsite 40 (preferred region) / 10 / 25 (no location), unknown 50
-- Role fit: AI score; prompt weighs core skills 40%, AI/ML-in-security work 30%, title/seniority 15%, leadership 15%
+- Role fit: AI score; prompt criteria come from `role_fit_criteria` in `candidate_profile.json` (`[{criterion, weight}]`, invalid entries and `<placeholder>` text dropped, weights normalised to 100 by `normalize_role_fit_criteria`). Absent/invalid => generic default: core skills 50, title/seniority 25, leadership/scope 25. Editable via GET/PUT `/api/settings/profile` and the Settings view.
 - Company: Glassdoor rating, headcount trend, funding, risk flags (neutral 50 without data)
 - Comp: salary vs `TARGET_COMP_FLOOR`/`TARGET_COMP_CEILING` (neutral 50 without data)
 - `score_breakdown.role_fit.ai_scored == false` means role fit is a placeholder (no JD or AI call failed); a 50.0 total usually means every factor fell back to neutral.

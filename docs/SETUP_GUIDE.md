@@ -111,6 +111,7 @@ This drives **scoring** and the **Pipeline Chat**:
 | `target_titles` | Titles you're aiming for (Senior/Staff/Principal Engineer…) |
 | `preferred_regions` | Locations that count as a good fit — include `"remote"` and any cities/states (e.g. `"sf"`, `"ny"`, `"seattle"`) |
 | `ai_ml_skills`, `platforms`, `languages_and_tools`, `leadership`, `certifications` | Sharpen role-fit and cover-letter differentiators |
+| `role_fit_criteria` (optional) | What the AI weighs for role fit: a list of `{"criterion": "...", "weight": N}`. Replace the `<describe your target domain>` placeholder (left as is, that entry is ignored). Weights are scaled to 100. Omit it to use the default: core skills 50, title/seniority 25, leadership/scope 25. Also editable in **Settings**. |
 
 ### 2f. (Optional) Search & compensation
 
@@ -196,7 +197,7 @@ Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCO
 | Factor | Weight | Tune via |
 |--------|--------|----------|
 | Remote policy | **40%** | `preferred_regions` in `candidate_profile.json`; the weight itself in `SCORING_WEIGHTS` |
-| Role fit | **30%** | `core_skills`, `target_titles`, `ai_ml_skills`, … in `candidate_profile.json` |
+| Role fit | **30%** | `role_fit_criteria` (what the AI weighs), `core_skills`, `target_titles`, … in `candidate_profile.json` |
 | Company stability | **20%** | Improves automatically with enrichment (needs a search key) |
 | Compensation | **10%** | `TARGET_COMP_FLOOR` / `TARGET_COMP_CEILING` in `.env` |
 

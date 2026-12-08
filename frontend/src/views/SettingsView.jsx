@@ -3,8 +3,15 @@ import { Upload, Zap, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { api, MODEL_OPTIONS, DEFAULT_MODELS, resolveModel } from '../lib';
 import { Button } from '../components/ui';
 
+// Client-side row ids for the role-fit criteria editor (stripped before save).
+let _criterionRowId = 0;
+const toCriterionRow = (c) => ({ _id: ++_criterionRowId, criterion: c?.criterion ?? '', weight: c?.weight ?? '' });
+
 const SettingsView = () => {
   const [profile, setProfile] = useState({ core_skills: [], target_titles: [], preferred_regions: [], preferred_companies: [] });
+  const [criteria, setCriteria] = useState([]);
+  const criteriaTotal = Math.round(criteria.reduce((sum, c) => sum + Math.max(0, Number(c.weight) || 0), 0) * 100) / 100;
+  const updateCriterion = (id, patch) => setCriteria(rows => rows.map(r => (r._id === id ? { ...r, ...patch } : r)));
   const [searchConfig, setSearchConfig] = useState({ search_queries: [] });
   const [resumeJson, setResumeJson] = useState('{}');
   const [env, setEnv] = useState({ AI_PROVIDER: 'gemini', CHAT_AI_PROVIDER: 'gemini', ANTHROPIC_API_KEY: '', GOOGLE_API_KEY: '', OPENAI_API_KEY: '', BRAVE_API_KEY: '', SEARCH_PROVIDER: 'brave', TAVILY_API_KEY: '', SERPER_API_KEY: '', ...DEFAULT_MODELS, TARGET_COMP_FLOOR: '100000', TARGET_COMP_CEILING: '200000', SCORING_WEIGHTS: '40,30,20,10', POLLING_ENABLED: 'false', POLLING_INTERVAL_HOURS: '6' });
@@ -104,6 +111,7 @@ const SettingsView = () => {
     ]).then(([p, s, r, e]) => {
       if (cancelled) return;
       setProfile({ core_skills: p?.core_skills || [], target_titles: p?.target_titles || [], preferred_regions: p?.preferred_regions || [], preferred_companies: p?.preferred_companies || [] });
+      setCriteria(Array.isArray(p?.role_fit_criteria) ? p.role_fit_criteria.map(toCriterionRow) : []);
       setSearchConfig({ search_queries: s?.search_queries || [] });
       setResumeJson(JSON.stringify(r || {}, null, 2));
       // Normalise retired model IDs to current defaults so the selects (and the
@@ -135,7 +143,10 @@ const SettingsView = () => {
     setError('');
     setSuccess('');
     try {
-      await api('/api/settings/profile', { method: 'PUT', body: JSON.stringify(profile) });
+      const role_fit_criteria = criteria
+        .map(c => ({ criterion: c.criterion.trim(), weight: Math.max(0, Number(c.weight) || 0) }))
+        .filter(c => c.criterion);
+      await api('/api/settings/profile', { method: 'PUT', body: JSON.stringify({ ...profile, role_fit_criteria }) });
       await api('/api/settings/search', { method: 'PUT', body: JSON.stringify(searchConfig) });
       try {
         const parsedResume = JSON.parse(resumeJson);
@@ -334,6 +345,59 @@ const SettingsView = () => {
             )}
             <p className="text-xs text-slate-500 mt-1.5">Leave empty to search all companies equally. Add companies to boost their priority in scoring and analysis.</p>
           </div>
+          <fieldset>
+            <legend className="block text-sm font-medium text-slate-300 mb-1.5">Role Fit Criteria</legend>
+            <p className="text-xs text-slate-500 mb-2">
+              What the AI weighs when scoring role fit. Weights are relative; they&apos;re scaled to 100 when scoring.
+              {!criteria.length && ' None set — using the default: core skills 50, title/seniority 25, leadership/scope 25.'}
+            </p>
+            <div className="space-y-2">
+              {criteria.map((c, i) => (
+                <div key={c._id} className="flex items-center gap-2">
+                  <label htmlFor={`rfc-text-${c._id}`} className="sr-only">Criterion {i + 1}</label>
+                  <input
+                    id={`rfc-text-${c._id}`}
+                    type="text"
+                    maxLength={200}
+                    placeholder="e.g. Domain focus: developer tools"
+                    className="flex-1 min-w-0 bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                    value={c.criterion}
+                    onChange={(e) => updateCriterion(c._id, { criterion: e.target.value })}
+                  />
+                  <label htmlFor={`rfc-weight-${c._id}`} className="sr-only">Weight for criterion {i + 1}</label>
+                  <input
+                    id={`rfc-weight-${c._id}`}
+                    type="number"
+                    min={0}
+                    step={5}
+                    className="w-20 bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                    value={c.weight}
+                    onChange={(e) => updateCriterion(c._id, { weight: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCriteria(rows => rows.filter(r => r._id !== c._id))}
+                    aria-label={`Remove criterion ${i + 1}`}
+                    className="px-2 py-1 text-slate-500 hover:text-rose-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
+                  >×</button>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={criteria.length >= 12}
+                onClick={() => setCriteria(rows => [...rows, toCriterionRow({ criterion: '', weight: rows.length ? 0 : 100 })])}
+              >+ Add criterion</Button>
+              {criteria.length > 0 && (
+                <span className={`text-xs ${criteriaTotal === 100 ? 'text-slate-500' : 'text-amber-400'}`} aria-live="polite">
+                  Total: {criteriaTotal}{criteriaTotal !== 100 && ' — not 100; weights will be scaled proportionally'}
+                </span>
+              )}
+            </div>
+          </fieldset>
         </div>
       </section>
 
@@ -417,7 +481,7 @@ const SettingsView = () => {
               <summary className="cursor-pointer hover:text-slate-200">How scoring works</summary>
               <ul className="mt-2 space-y-1 list-disc ml-4 text-slate-500">
                 <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10.</li>
-                <li><b>Role Fit</b>: AI compares the job to your candidate profile (skills, target titles).</li>
+                <li><b>Role Fit</b>: AI compares the job to your candidate profile, weighing your <b>Role Fit Criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
                 <li><b>Company</b>: headcount trend, layoffs and funding signals (needs a search key to enrich).</li>
                 <li><b>Comp</b>: total comp vs your floor/ceiling — 100 at/above ceiling, 60 at the floor; no salary data scores a neutral 50.</li>
               </ul>

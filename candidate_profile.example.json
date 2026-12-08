@@ -55,5 +55,11 @@
     "seattle",
     "wa",
     "washington"
+  ],
+  "role_fit_criteria": [
+    {"criterion": "Core skills match", "weight": 40},
+    {"criterion": "Domain focus: <describe your target domain, e.g. developer tools or fintech>", "weight": 30},
+    {"criterion": "Title and seniority match", "weight": 15},
+    {"criterion": "Leadership / scope", "weight": 15}
   ]
 }
