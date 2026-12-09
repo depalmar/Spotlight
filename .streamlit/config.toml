@@ -6,6 +6,9 @@ textColor = "#E8ECF1"
 font = "sans serif"
 
 [server]
+# Loopback only: the dashboard has no login. To expose it on purpose, pass
+# --server.address (run.py and the start scripts read STREAMLIT_HOST) and read SECURITY.md first.
+address = "127.0.0.1"
 headless = true
 runOnSave = true
 

@@ -119,7 +119,7 @@ The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Stre
 docker compose up --build
 ```
 
-The dashboard will be available at `http://localhost:8501` and the webhook at `http://localhost:8001`.
+The dashboard will be available at `http://localhost:8501` and the webhook at `http://localhost:8001`. Both ports are published on `127.0.0.1` only, and the container runs as an unprivileged user (uid 1000; build with `--build-arg APP_UID=$(id -u)` if your user id differs and `./data` is not writable).
 
 ## Configuration
 
@@ -167,8 +167,27 @@ Your resume in structured JSON. Used for tailoring and cover letter generation. 
 
 Configures automated job discovery:
 - `search_queries` -- web search queries for job discovery (uses `SEARCH_PROVIDER`)
-- `direct_career_apis` -- Direct ATS API endpoints (Greenhouse, Lever, Ashby, Workday)
+- `direct_career_apis` -- Direct ATS API endpoints (Greenhouse, Lever, Ashby, Workday). URLs must be `https` on the vendor's own host (`boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`, `*.myworkdayjobs.com`); add others with `SPOTLIGHT_ATS_EXTRA_HOSTS`
 - `role_keywords` / `level_keywords` -- Filters for relevant roles
+
+## Security
+
+Spotlight is a single-user local app with no login. The short version:
+
+- **It listens on localhost only.** The API, the React dev server, Streamlit and the Docker port mappings all bind to `127.0.0.1`. The API also rejects requests with an unknown `Host` header (HTTP 400) and cross-site browser requests (HTTP 403), so a web page you visit cannot drive it.
+- **Before exposing it to other machines**, set `SPOTLIGHT_API_SECRET` (required as the `X-API-Secret` header on `/api/*`) and `SPOTLIGHT_ALLOWED_HOSTS` (the name or IP used to reach it), then change the listen address. Put TLS in front. Do not expose the Streamlit port.
+- **Job pages are untrusted input.** They are fetched only from public http(s) addresses, never from your own network or the app's own ports, and their HTML is stripped to plain formatting before display. Treat AI summaries of a posting with the same care as the posting.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `SPOTLIGHT_API_SECRET` | unset | Shared secret for `/api/*` (`X-API-Secret` header). The React UI sends `VITE_API_SECRET`. |
+| `SPOTLIGHT_ALLOWED_HOSTS` | unset | Extra `Host` names the API answers to, comma-separated. `localhost`, `127.0.0.1` and `[::1]` are always allowed. |
+| `SPOTLIGHT_ALLOWED_ORIGINS` | unset | Extra browser origins allowed to call the API, comma-separated. |
+| `SPOTLIGHT_ATS_EXTRA_HOSTS` | unset | Extra hosts for ATS feed URLs. Feeds must be `https` on the vendor's host; others are skipped with a log line. |
+| `API_HOST` / `STREAMLIT_HOST` | `127.0.0.1` | Listen address for `run.py` (Streamlit also in the start scripts). The Docker image sets `0.0.0.0` inside the container. |
+| `SPOTLIGHT_CHROMIUM_SANDBOX` | `1` | `0` launches the headless browser without Chromium's sandbox. |
+
+Details, the threat model and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Chrome Extension
 

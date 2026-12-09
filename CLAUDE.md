@@ -84,7 +84,7 @@ bash scripts/start.sh           # Windows: powershell -ExecutionPolicy Bypass -F
 
 ## API Notes (insights)
 
-Everything under `/api/*` is covered by the `_require_api_secret` middleware. Aggregation logic lives in pure modules (`modules/insights.py`, `skills.py`, `dedupe.py`, `remote_detect.py`), not in `api.py`.
+Everything under `/api/*` is covered by the `_require_api_secret` middleware. Every request also passes `_guard_host_and_origin` (rules in `modules/request_guard.py`): unknown `Host` => 400 (`SPOTLIGHT_ALLOWED_HOSTS` adds names; tests allow `testserver` in `tests/conftest.py`), foreign `Origin` => 403 (`SPOTLIGHT_ALLOWED_ORIGINS` adds origins; `chrome-extension://` only on `/ingest`, `/jobs`, `/health`). Anything that spends AI or search credits must be POST, never GET (`POST /api/analytics/insights`). `rescore-all`, `poll` and `enrich-all` are single-flight. Outbound fetches of job pages go through `modules/net_guard.py` (public addresses only; Playwright runs behind its `EgressProxy`); ATS feed URLs are checked by `ats_adapters.feed_url_problem`. See `SECURITY.md`. Aggregation logic lives in pure modules (`modules/insights.py`, `skills.py`, `dedupe.py`, `remote_detect.py`), not in `api.py`.
 
 - Job objects (`GET /api/jobs`, `GET /api/jobs/{id}`, and the responses of `PATCH /api/jobs/{id}` and `POST /api/jobs/{id}/rescore`) carry `status_changed_at` and `score_confidence`.
 - `PATCH /api/jobs/{id}` returns the full updated job. `applied_date` / `follow_up_date` take an ISO date; explicit `null` clears them (omitted = untouched). `remote_policy` (remote|hybrid|onsite|unknown) triggers a no-AI rescore when it changes.

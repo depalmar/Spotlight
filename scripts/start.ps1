@@ -39,7 +39,9 @@ if (Test-Path "frontend/node_modules") {
 } else {
     Write-Host "frontend/node_modules not found - run 'cd frontend; npm ci' for the React UI. Using Streamlit instead."
     Write-Host "-> Dashboard: http://localhost:8501  (Streamlit fallback)"
-    $web = Start-Process -PassThru $python -ArgumentList ($pyArgs + @("-m","streamlit","run","app.py","--server.port","8501"))
+    # Loopback only unless STREAMLIT_HOST says otherwise (see SECURITY.md before changing it).
+    $streamlitHost = if ($env:STREAMLIT_HOST) { $env:STREAMLIT_HOST } else { "127.0.0.1" }
+    $web = Start-Process -PassThru $python -ArgumentList ($pyArgs + @("-m","streamlit","run","app.py","--server.port","8501","--server.address",$streamlitHost))
 }
 
 Write-Host ""

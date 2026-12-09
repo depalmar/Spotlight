@@ -246,11 +246,13 @@ def _score_bar(score: float) -> str:
 
 def _status_pill_html(status: str) -> str:
     bg = STATUS_COLORS.get(status, "#6B7280")
+    # The status comes from the database; escape it before it goes into HTML.
+    label = html_lib.escape(str(status or "").capitalize(), quote=True)
     return (
         f'<span class="status-pill" role="status" '
-        f'aria-label="Status: {status.capitalize()}" '
+        f'aria-label="Status: {label}" '
         f'style="background:rgba({_hex_to_rgb(bg)},0.15);color:{bg}">'
-        f'{status.capitalize()}</span>'
+        f'{label}</span>'
     )
 
 

@@ -9,8 +9,75 @@ export const authHeaders = () => {
   return secret ? { 'X-API-Secret': secret } : {};
 };
 
+// --- Scraped job HTML -------------------------------------------------------
+// Job descriptions come from arbitrary web pages, so they are untrusted. Only
+// text formatting survives: no images (tracking pixels), forms or inputs
+// (phishing inside the app), inline styles (overlays that cover the UI), SVG,
+// iframes, ids/classes or data attributes. Links keep an http(s)/mailto href
+// and always open in a new tab without a handle back to this window.
+const JOB_HTML_TAGS = [
+  'p', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'blockquote', 'code', 'pre', 'span', 'div',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+];
+const SAFE_LINK = /^(?:https?:\/\/|mailto:)/i;
+const JOB_HTML_CONFIG = {
+  ALLOWED_TAGS: JOB_HTML_TAGS,
+  ALLOWED_ATTR: ['href'],
+  ALLOWED_URI_REGEXP: SAFE_LINK,
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
+  FORBID_TAGS: ['img', 'form', 'input', 'button', 'style', 'svg', 'iframe'],
+  FORBID_ATTR: ['style'],
+};
+
+// A private DOMPurify instance, so the link hook below does not also run for
+// the Markdown renderer (which shares the default instance).
+let jobHtmlPurifier = null;
+const getJobHtmlPurifier = () => {
+  if (!jobHtmlPurifier) {
+    jobHtmlPurifier = DOMPurify(window);
+    jobHtmlPurifier.addHook('afterSanitizeAttributes', (node) => {
+      if (node.nodeName !== 'A') return;
+      const href = node.getAttribute('href');
+      if (!href || !SAFE_LINK.test(href.trim())) {
+        node.removeAttribute('href');
+        return;
+      }
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer nofollow');
+    });
+  }
+  return jobHtmlPurifier;
+};
+
 // Sanitize any server-generated or scraped HTML before injecting it into the DOM.
-export const cleanHtml = (html) => ({ __html: DOMPurify.sanitize(String(html || '')) });
+export const cleanHtml = (html) => ({
+  __html: getJobHtmlPurifier().sanitize(String(html || ''), JOB_HTML_CONFIG),
+});
+
+// True only for absolute http(s) URLs. Job URLs are scraped, so anything else
+// (javascript:, data:, file:, custom app schemes) is never opened or linked.
+export const isHttpUrl = (url) => {
+  try {
+    const { protocol } = new URL(String(url ?? '').trim());
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+// Open an external page in a new tab. 'noopener,noreferrer' stops the opened
+// page from reaching back through window.opener and from seeing where the
+// click came from. Returns false (and opens nothing) for a non-http(s) URL.
+export function openExternal(url) {
+  if (!isHttpUrl(url)) {
+    toast('This link is not a web address, so it was not opened.');
+    return false;
+  }
+  window.open(String(url).trim(), '_blank', 'noopener,noreferrer');
+  return true;
+}
 
 // Lightweight global toast: dispatch an event the <Toaster> in App listens for.
 // Replaces blocking alert() popups without prop-drilling.

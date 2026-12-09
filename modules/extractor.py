@@ -1,14 +1,15 @@
 """Job description extraction from URLs or raw HTML."""
 
-import ipaddress
 import logging
-import socket
+import os
+import socket  # noqa: F401 - tests patch modules.extractor.socket.getaddrinfo
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
 
+from modules import net_guard
 from modules.ai_client import call_ai_json, sanitize_prompt_input
 
 logger = logging.getLogger(__name__)
@@ -101,29 +102,13 @@ def extract_job_from_text(text: str) -> dict[str, Any]:
 
 
 def _assert_fetchable_url(url: str) -> None:
-    """Reject non-HTTP(S) URLs and hosts that resolve to private/internal IPs.
+    """Reject non-HTTP(S) URLs, the app's own ports, and hosts with a non-public address.
 
-    Guards the (unauthenticated) ingest path against SSRF — e.g. fetching the
-    cloud metadata endpoint (169.254.169.254) or internal services.
+    Guards the ingest path against SSRF, e.g. fetching the cloud metadata
+    endpoint (169.254.169.254), the local API, or other internal services.
+    The rules live in ``modules/net_guard.py``.
     """
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https"):
-        raise ValueError(f"Refusing to fetch non-HTTP(S) URL: {url!r}")
-    host = parsed.hostname
-    if not host:
-        raise ValueError(f"URL has no host: {url!r}")
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    try:
-        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
-    except socket.gaierror as e:
-        raise ValueError(f"Could not resolve host {host!r}: {e}") from e
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if (
-            ip.is_private or ip.is_loopback or ip.is_link_local
-            or ip.is_reserved or ip.is_multicast or ip.is_unspecified
-        ):
-            raise ValueError(f"Refusing to fetch internal address {ip} for host {host!r}")
+    net_guard.assert_fetchable_url(url)
 
 
 def _get_following_redirects(url: str, headers: dict, max_redirects: int = 5) -> httpx.Response:
@@ -271,24 +256,101 @@ def _is_js_gated(html: str) -> bool:
     return len(text) < 300
 
 
+_BROWSER_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+# Schemes that never leave the browser process (inline data, in-memory blobs).
+_LOCAL_SCHEMES = ("data", "blob", "about")
+
+
+def _make_route_guard() -> Any:
+    """Handler for ``page.route("**/*")``: abort every request the SSRF guard refuses.
+
+    Runs for the navigation and each subresource, iframe and fetch the page
+    starts. Verdicts are cached per (scheme, host, port) for the life of one
+    page so a page with many assets costs one DNS lookup per host. Redirect
+    hops are not delivered to route handlers; the egress proxy covers those.
+    """
+    verdicts: dict[tuple[str, str, int | None], bool] = {}
+
+    def guard(route: Any) -> None:
+        url = route.request.url
+        try:
+            parts = urlsplit(url)
+            key = (parts.scheme.lower(), parts.hostname or "", parts.port)
+        except ValueError:
+            route.abort("blockedbyclient")
+            return
+        if key[0] in _LOCAL_SCHEMES:
+            route.continue_()
+            return
+        allowed = verdicts.get(key)
+        if allowed is None:
+            try:
+                _assert_fetchable_url(url)
+                allowed = True
+            except ValueError as e:
+                logger.warning("Headless browser request blocked: %s", e)
+                allowed = False
+            verdicts[key] = allowed
+        if allowed:
+            route.continue_()
+        else:
+            route.abort("blockedbyclient")
+
+    return guard
+
+
+def _launch_chromium(playwright: Any, proxy_url: str) -> Any:
+    """Launch headless Chromium behind the egress proxy, sandboxed when the OS allows it.
+
+    Playwright starts Chromium with its sandbox off by default. The page being
+    rendered is untrusted, so the sandbox is tried first; where it cannot start
+    (a container under Docker's default seccomp profile, some Linux hosts that
+    restrict user namespaces) the launch fails immediately and is retried
+    without it. SPOTLIGHT_CHROMIUM_SANDBOX=0 skips the attempt.
+    """
+    options: dict[str, Any] = {
+        "headless": True,
+        # "<-loopback>" removes Chromium's built-in "localhost bypasses the
+        # proxy" rule, so loopback URLs reach the proxy and are refused there.
+        "proxy": {"server": proxy_url, "bypass": "<-loopback>"},
+        # WebRTC could otherwise send UDP around the proxy.
+        "args": ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+    }
+    if os.getenv("SPOTLIGHT_CHROMIUM_SANDBOX", "1").strip().lower() not in ("0", "false", "no", "off"):
+        try:
+            return playwright.chromium.launch(chromium_sandbox=True, **options)
+        except Exception as e:  # noqa: BLE001 - any launch failure means "no sandbox here"
+            logger.warning("Chromium sandbox unavailable (%s); launching without it", type(e).__name__)
+    return playwright.chromium.launch(**options)
+
+
 def _fetch_url_with_playwright(url: str) -> str:
     """Render a JS-heavy page with headless Chromium and return the HTML.
+
+    The page is untrusted, so two layers keep it away from internal addresses:
+    ``page.route`` aborts refused requests before they start, and all browser
+    traffic goes through ``net_guard.EgressProxy``, which re-checks every
+    connection (including redirect hops and WebSockets) and connects to the
+    address it validated.
 
     Runs in a dedicated thread to avoid event-loop conflicts with Streamlit.
     """
     import concurrent.futures
 
+    _assert_fetchable_url(url)
+
     def _run() -> str:
         from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+        with net_guard.EgressProxy() as proxy, sync_playwright() as p:
+            browser = _launch_chromium(p, proxy.url)
             try:
-                page = browser.new_page(
-                    user_agent=(
-                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                    )
-                )
+                # Service workers can answer requests without the route handler seeing them.
+                context = browser.new_context(user_agent=_BROWSER_UA, service_workers="block")
+                page = context.new_page()
+                page.route("**/*", _make_route_guard())
                 page.goto(url, wait_until="networkidle", timeout=30000)
                 html = page.content()
             finally:

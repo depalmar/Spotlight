@@ -1,0 +1,57 @@
+# Security Policy
+
+## Reporting a vulnerability
+
+Please report security problems privately, not in a public issue.
+
+Use GitHub's private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability** (direct link: <https://github.com/depalmar/Spotlight/security/advisories/new>). Include what you found, how to reproduce it, and what an attacker could do with it. You should get a first reply within a week.
+
+Please do not test against other people's installations, and do not include real personal data (résumés, job applications, API keys) in a report.
+
+## Supported versions
+
+Only the latest commit on `main` is supported. Fixes are not back-ported.
+
+## Security model
+
+Spotlight is a single-user app that runs on your own computer. It has **no login**. Its protection is that only you can reach it:
+
+- The API (port 8001), the React dev server (5173) and the Streamlit dashboard (8501) listen on `127.0.0.1` by default. `docker-compose.yml` publishes its ports on `127.0.0.1` too.
+- The API only answers requests whose `Host` header is `localhost`, `127.0.0.1` or `[::1]` (plus anything in `SPOTLIGHT_ALLOWED_HOSTS`). Other hosts get HTTP 400. This stops DNS-rebinding attacks from a web page you happen to visit.
+- State-changing requests, and reads that carry an `Origin` header, are refused with HTTP 403 unless the origin is the Spotlight UI (`localhost`/`127.0.0.1` on ports 5173, 5174, 8501, plus `SPOTLIGHT_ALLOWED_ORIGINS`), the API's own origin, or the Chrome extension on its own endpoints (`/ingest`, `/jobs`, `/health`). This stops other websites from triggering actions (cross-site request forgery), including ones that spend AI or search credits.
+- Job pages, job feeds and AI output are treated as untrusted input:
+  - Pages are fetched only over http(s) from public addresses. Private, loopback, link-local, carrier-NAT and reserved addresses, and the app's own ports, are refused on every redirect hop. The headless browser is forced through a local filtering proxy that applies the same rule to everything a page loads.
+  - ATS feed URLs must be `https` on the vendor's own host (`SPOTLIGHT_ATS_EXTRA_HOSTS` adds more).
+  - Scraped HTML is reduced to plain formatting tags before it is shown; links open in a new tab with `rel="noopener noreferrer nofollow"`.
+- Secrets live in `.env`, which is git-ignored. The settings API returns API keys masked.
+
+## Exposing Spotlight beyond localhost
+
+Not recommended. If you do it anyway (a home server, a LAN, a container host), all of the following change from "handled for you" to "your job":
+
+1. **Set `SPOTLIGHT_API_SECRET`** in `.env` to a long random value. Every `/api/*` call must then send it as the `X-API-Secret` header. Without it, anyone who can reach the port can read your résumé and job history, change your settings, and spend your AI credits.
+2. **Set `SPOTLIGHT_ALLOWED_HOSTS`** to the name or IP people will use to reach the API (for example `spotlight.lan,192.168.1.20`). If the UI is served from another origin, add it to `SPOTLIGHT_ALLOWED_ORIGINS`.
+3. **Change the listen address on purpose**: `API_HOST=0.0.0.0` / `STREAMLIT_HOST=0.0.0.0` for `run.py`, or the `127.0.0.1:` prefix on the ports in `docker-compose.yml`.
+4. **Put TLS in front** (a reverse proxy). The app speaks plain HTTP, so the secret and your data cross the network unencrypted otherwise.
+
+Known limits when exposed:
+
+- `/ingest`, `/jobs` and `/health` are outside `/api/` for the browser extension. `/ingest` and `/jobs` do check the secret when one is set; `/health` is always open.
+- The React UI gets the secret from `VITE_API_SECRET` at build time, so it is readable by anyone who can load the UI. Treat the UI as part of the trusted side and do not publish it.
+- The Streamlit dashboard has no authentication of its own and does not use the API secret. Do not expose port 8501; use the React UI.
+- The API secret is one shared value. There are no users, roles or rate limits per user.
+
+## In scope
+
+- Anything that lets a web page, a job posting, a job feed, or another device on the network read or change your Spotlight data, or run code on your machine, in the **default local setup**.
+- Bypasses of the Host/Origin checks, the outbound-request (SSRF) guard, or the HTML sanitiser.
+- Leaks of API keys or `.env` content through the API or the UI.
+- Prompt injection from a job posting that causes a harmful action (not just odd text in a summary).
+
+## Out of scope
+
+- Attacks that need an account on your computer, physical access, or malware already running as you.
+- An installation exposed to a network **without** `SPOTLIGHT_API_SECRET`.
+- Denial of service against your own local instance.
+- Wrong or low-quality AI output (scores, summaries, résumé wording) that causes no security impact.
+- Vulnerabilities in third-party services (AI providers, search APIs, job boards) or in the vendored `vendor/resume-skills/` text. Dependency advisories are welcome as ordinary issues or pull requests.

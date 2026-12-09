@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare } from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
-import { API_BASE, api, cleanHtml, toast, isScored, formatRelative, formatLocal } from '../lib';
+import { API_BASE, api, cleanHtml, toast, isScored, formatRelative, formatLocal, openExternal, isHttpUrl } from '../lib';
 import { ALL_STAGES, STAGE_LABELS, localISODate, statusOf } from '../jobFilters';
 import { changeStatus, errorMessage, followUpInDays, patchJob, rescoreJob } from '../jobActions';
 import ActionMenu from '../components/job/ActionMenu';
@@ -183,7 +183,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
     primaryAction !== 'prep' && { key: 'prep', label: 'Interview prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
-    job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => window.open(job.url, '_blank') },
+    job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => openExternal(job.url) },
     { key: 'delete', label: 'Delete', icon: Trash2, destructive: true, separated: true, onSelect: handleDelete },
   ];
 
@@ -584,7 +584,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                   <button type="button" aria-label={`Remove contact ${c.name || ''}`} onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 p-1 rounded-sm text-ink-muted hover:text-rose-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 transition-all"><Trash2 size={14} aria-hidden="true" /></button>
                   <div className="font-semibold text-white">{c.name}</div>
                   <div className="text-ink-2 text-xs mb-2">{c.title}</div>
-                  {c.linkedin && <a href={c.linkedin} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline text-xs block mb-2">LinkedIn Profile</a>}
+                  {isHttpUrl(c.linkedin) && <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline text-xs block mb-2">LinkedIn Profile</a>}
                   {c.notes && <p className="text-ink-soft text-sm mt-2 pt-2 border-t border-hairline">{c.notes}</p>}
                 </div>
               ))}
