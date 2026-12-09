@@ -29,7 +29,7 @@ Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a 
 
 ![Dashboard and board](docs/videos/dashboard.webp)
 
-**[Analytics](docs/videos/analytics.mp4)**: what to do next, how much of each score is real, skills and gaps, pipeline, search coverage.
+**[Analytics](docs/videos/analytics.mp4)**: what to do next, pay against role fit with a click through to the jobs, how much of each score is real, skills and gaps, pipeline, search coverage.
 
 ![Analytics](docs/videos/analytics.webp)
 
