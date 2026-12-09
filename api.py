@@ -442,6 +442,99 @@ def api_enrich_job(job_id: int) -> dict[str, Any]:
     except Exception as e:
         raise _server_error(e) from e
 
+_enrich_state: dict[str, Any] = {}
+
+
+def _enrich_targets() -> list[dict[str, Any]]:
+    """Active jobs that have a company name but no real company data yet.
+
+    Demo jobs are skipped: their companies are made up, so a lookup would only
+    waste searches and return noise.
+    """
+    from modules.scorer import score_confidence
+    return [
+        j for j in db.get_all_jobs()
+        if (j.get("company") or "").strip()
+        and j.get("source") != "demo_seed"
+        and not score_confidence(j).get("company")
+    ]
+
+
+@app.get("/api/jobs/enrich-all/estimate")
+async def api_enrich_all_estimate() -> dict[str, Any]:
+    """How much work a bulk company-data run would be. Company data is cached per
+    company, so the cost is per company that still needs a lookup, not per job."""
+    from modules.enrichment import _get_cached
+    from modules.search import search_is_configured
+
+    jobs = _enrich_targets()
+    companies = sorted({(j.get("company") or "").strip() for j in jobs})
+    uncached = [c for c in companies if not _get_cached(c)]
+    return {
+        "jobs": len(jobs),
+        "companies": len(companies),
+        "companies_to_look_up": len(uncached),
+        "searches_est": len(uncached) * 4,
+        "ai_calls_est": len(uncached),
+        "search_configured": bool(search_is_configured()),
+    }
+
+
+@app.post("/api/jobs/enrich-all")
+async def api_enrich_all() -> dict[str, Any]:
+    """Fetch company data for every job that lacks it, then re-score without AI.
+
+    Runs in the background; poll /api/jobs/enrich-all/status. Needs a web-search
+    key: without one the single-job action falls back to the model's own memory,
+    which is not reliable enough to apply to every job at once.
+    """
+    global _enrich_state
+    from modules.search import search_is_configured
+
+    if not search_is_configured():
+        raise HTTPException(
+            status_code=400,
+            detail="Add a web search key (Brave, Tavily or Serper) in Settings to fetch company data.",
+        )
+    if _enrich_state.get("status") == "running":
+        return {"status": "running", **{k: _enrich_state[k] for k in ("done", "total", "updated")}}
+    jobs = _enrich_targets()
+    _enrich_state = {"status": "running", "done": 0, "total": len(jobs), "updated": 0, "failed": 0}
+
+    def _run() -> None:
+        global _enrich_state
+        from modules.enrichment import enrich_job
+        from modules.scorer import rescore_without_ai
+
+        done = updated = failed = 0
+        for job in jobs:
+            try:
+                # Company-level fields only: a cached company hit carries no salary,
+                # and salary found for one role must not be copied to another.
+                result = {k: v for k, v in (enrich_job(job) or {}).items() if k.startswith("company_")}
+                if result:
+                    db.update_job(job["id"], **result)
+                    fresh = db.get_job(job["id"])
+                    if fresh:
+                        db.update_job(job["id"], **rescore_without_ai(fresh))
+                    updated += 1
+            except Exception as e:
+                failed += 1
+                logger.warning("Company data failed for job %s: %s", job.get("id"), e)
+            done += 1
+            _enrich_state = {"status": "running", "done": done, "total": len(jobs), "updated": updated, "failed": failed}
+        _enrich_state = {"status": "complete", "done": done, "total": len(jobs), "updated": updated, "failed": failed}
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"status": "started", "total": len(jobs)}
+
+
+@app.get("/api/jobs/enrich-all/status")
+async def api_enrich_all_status() -> dict[str, Any]:
+    """Progress of the last bulk company-data run."""
+    return _enrich_state or {"status": "idle", "done": 0, "total": 0, "updated": 0, "failed": 0}
+
+
 @app.post("/api/jobs/{job_id}/interview-prep")
 def api_generate_interview_prep(job_id: int) -> dict[str, Any]:
     job = db.get_job(job_id)
@@ -570,8 +663,14 @@ def _rescore_targets(only_unscored: bool) -> list[dict[str, Any]]:
     return jobs
 
 
-# The role-fit prompt asks for a small JSON object; ~400 tokens covers it.
+# The role-fit prompt asks for a small JSON object (~400 tokens). Current Claude
+# models also bill their thinking as output tokens, so allow more for them.
 _EST_OUTPUT_TOKENS_PER_JOB = 400
+_EST_OUTPUT_TOKENS_PER_JOB_CLAUDE = 900
+# Characters per token. Claude 4.7+ models use a tokenizer that produces roughly
+# 30% more tokens for the same text (per Anthropic's pricing page), so ~3, not 4.
+_EST_CHARS_PER_TOKEN = 4
+_EST_CHARS_PER_TOKEN_CLAUDE = 3
 _MIN_SCORABLE_DESCRIPTION = 50  # mirrors scorer._score_role_fit
 
 
@@ -585,6 +684,11 @@ async def api_rescore_estimate(only_unscored: bool = False) -> dict[str, Any]:
     profile = _load_candidate_profile()
     jobs = _rescore_targets(only_unscored)
 
+    provider, model = ai_client.active_model()
+    is_claude = provider == "anthropic"
+    chars_per_token = _EST_CHARS_PER_TOKEN_CLAUDE if is_claude else _EST_CHARS_PER_TOKEN
+    out_per_job = _EST_OUTPUT_TOKENS_PER_JOB_CLAUDE if is_claude else _EST_OUTPUT_TOKENS_PER_JOB
+
     input_tokens = 0
     ai_jobs = 0
     for job in jobs:
@@ -592,14 +696,13 @@ async def api_rescore_estimate(only_unscored: bool = False) -> dict[str, Any]:
         if len(description.strip()) < _MIN_SCORABLE_DESCRIPTION:
             continue  # too short to analyse: scored as a placeholder, no AI call
         ai_jobs += 1
-        input_tokens += len(build_role_fit_prompt(profile, description)) // 4
-    output_tokens = ai_jobs * _EST_OUTPUT_TOKENS_PER_JOB
+        input_tokens += len(build_role_fit_prompt(profile, description)) // chars_per_token
+    output_tokens = ai_jobs * out_per_job
 
-    provider, model = ai_client.active_model()
-    cost = ai_client.estimate_cost_usd(model, input_tokens, output_tokens) if provider == "anthropic" else None
+    cost = ai_client.estimate_cost_usd(model, input_tokens, output_tokens) if is_claude else None
 
-    notes = ["Rough estimate: tokens are approximated as characters / 4 and "
-             f"{_EST_OUTPUT_TOKENS_PER_JOB} output tokens per job; actual usage and cost will differ."]
+    notes = [f"Rough estimate: tokens are approximated as characters / {chars_per_token} and "
+             f"{out_per_job} output tokens per job; actual usage and cost will differ."]
     if not provider:
         notes.append("No AI provider is configured, so nothing can be scored yet.")
     elif cost is None:

@@ -3,6 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ScatterCha
 import { Zap, Loader2 } from 'lucide-react';
 import { Button, Markdown } from '../components/ui';
 import NextActions from '../components/analytics/NextActions';
+import CompanyDataAction from '../components/analytics/CompanyDataAction';
 import {
   ConfidencePanel,
   CoveragePanel,
@@ -76,7 +77,10 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       <NextActions actions={shapeNextActions(data)} onNavigate={onNavigate} onRefresh={onRefresh} />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ConfidencePanel rows={shapeConfidence(data)} />
+        <ConfidencePanel
+          rows={shapeConfidence(data)}
+          footer={<CompanyDataAction missing={Number(data?.confidence?.company?.placeholder) || 0} onRefresh={onRefresh} />}
+        />
         <RoleFitPanel buckets={shapeBuckets(data?.role_fit_buckets)} />
         <ScoreBucketsPanel
           title="Total score"

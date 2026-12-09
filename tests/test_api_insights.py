@@ -284,7 +284,8 @@ class TestRescoreEstimate:
         make_job(description_raw=LONG_JD, **scored_fields())
         make_job(description_raw=LONG_JD)
         make_job(description_raw="short")  # no AI call would be made for this one
-        prompt_tokens = len(scorer.build_role_fit_prompt({}, LONG_JD)) // 4
+        # Claude: ~3 characters per token (newer tokenizer) and 900 output tokens per job (thinking is billed).
+        prompt_tokens = len(scorer.build_role_fit_prompt({}, LONG_JD)) // 3
 
         with patch("api.ai_client.active_model", return_value=("anthropic", "claude-sonnet-5-5")):
             data = client.get("/api/rescore-all/estimate").json()
@@ -294,13 +295,13 @@ class TestRescoreEstimate:
         assert data["jobs"] == 3
         assert data["model"] == "claude-sonnet-5-5"
         assert data["input_tokens_est"] == 2 * prompt_tokens
-        assert data["output_tokens_est"] == 800
-        assert data["cost_usd_est"] == round((2 * prompt_tokens * 2 + 800 * 10) / 1_000_000, 4)
+        assert data["output_tokens_est"] == 1800
+        assert data["cost_usd_est"] == round((2 * prompt_tokens * 2 + 1800 * 10) / 1_000_000, 4)
         assert "estimate" in data["note"].lower()
 
         assert only["jobs"] == 2
         assert only["input_tokens_est"] == prompt_tokens
-        assert only["output_tokens_est"] == 400
+        assert only["output_tokens_est"] == 900
 
     @pytest.mark.parametrize(("model", "per_mtok"), [
         ("claude-opus-5-5", (4, 20)), ("claude-sonnet-5-5", (2, 10)),
