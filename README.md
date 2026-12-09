@@ -133,7 +133,7 @@ Spotlight can use a **Claude Console** sign-in instead of a pasted key. It's the
 
 The Anthropic SDK reads and refreshes the stored token itself; Spotlight only checks that the profile exists and never reads the token. If a working sign-in starts failing, run `ant auth login` again.
 
-**Claude Pro/Max subscriptions:** Anthropic doesn't allow third-party apps to use claude.ai sign-in or subscription limits, so Spotlight can't run on a Pro or Max plan.
+**Claude subscriptions:** Anthropic doesn't allow third-party apps to use claude.ai sign-in or subscription limits, so Spotlight can't run directly on a Pro or Max plan. Max, Ultra and Team plans do include monthly Claude API credits ($100 on Max, as of Dec 2026) that Spotlight can use: link a Claude Console organization under Settings > Billing on claude.ai, then use an API key or Console sign-in from that organization. See [API credits for Max, Ultra, and Team plans](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers). Pro plans aren't eligible.
 
 ### API Keys (`.env`)
 

@@ -109,6 +109,8 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
       </div>
       <p className="text-sm text-ink-2">
         Both options are pay-as-you-go Claude API billing. A Claude Pro or Max (claude.ai) subscription can&apos;t be used by third-party apps like Spotlight.
+        Max, Ultra and Team plans do include monthly API credits that work here:{' '}
+        <a className="text-blue-400 hover:text-blue-300 underline" href="https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers" target="_blank" rel="noreferrer noopener">how to claim them</a>.
       </p>
 
       {mode === 'console' ? (

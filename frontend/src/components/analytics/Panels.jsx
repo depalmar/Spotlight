@@ -33,7 +33,7 @@ export const HBarList = ({ rows, barClass = 'bg-blue-500', unit = 'job', listLab
 );
 
 // a. How much of each score is real
-export const ConfidencePanel = ({ rows }) => (
+export const ConfidencePanel = ({ rows, footer = null }) => (
   <Panel
     title="How much of each score is real"
     hint="A placeholder is a neutral stand-in used when there was no data for that part of the score."
@@ -66,6 +66,7 @@ export const ConfidencePanel = ({ rows }) => (
         </li>
       </ul>
     )}
+    {rows && footer}
   </Panel>
 );
 
