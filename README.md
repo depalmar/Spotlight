@@ -15,14 +15,31 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **Automated Polling** -- Scheduled job discovery via pluggable web search (Brave / Tavily / Serper) and direct ATS feeds (Greenhouse, Lever, Ashby, Workday)
 - **AI-Powered Settings** -- Suggest target companies and search queries based on your profile
 - **Chrome Extension** -- One-click job capture from any job posting page
-- **Analytics Dashboard** -- Pipeline funnel, score distributions, comp vs. score scatter, AI insights
+- **Analytics** -- What to do next, how much of each score is real data, skills and gaps across all jobs, pipeline with time in stage, search coverage
 - **Multiple AI Providers** -- Anthropic Claude, Google Gemini, OpenAI GPT, Ollama (local)
+- **Setup Wizard** -- Five guided steps (profile, résumé, AI connection, where to look, first search); Settings in tabs afterwards
+- **ATS Check** -- Keyword coverage and format checks per job with no AI, plus suggested bullet rewrites you accept one at a time (guidance from the MIT-licensed ResumeSkills pack)
+- **Board View and Saved Views** -- Move jobs between stages, track follow-ups, jump to top matches or jobs that need data
 
-## Screenshots
+## See it in action
 
-| Dashboard | Job detail | Analytics |
-|-----------|------------|-----------|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Job detail](docs/screenshots/job-detail.png) | ![Analytics](docs/screenshots/analytics.png) |
+Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a title for the full-quality video.
+
+**[Dashboard and board](docs/videos/dashboard.mp4)**: saved views, sort by role fit, move a job to Applied and set a follow-up.
+
+![Dashboard and board](docs/videos/dashboard.gif)
+
+**[Analytics](docs/videos/analytics.mp4)**: what to do next, how much of each score is real, skills and gaps, pipeline, search coverage.
+
+![Analytics](docs/videos/analytics.gif)
+
+**[Job page and ATS check](docs/videos/job.mp4)**: score breakdown, keyword coverage, format checks, suggested bullet rewrites you accept one at a time.
+
+![Job page and ATS check](docs/videos/job.gif)
+
+More: [setup wizard](docs/videos/setup.mp4) ([preview](docs/videos/setup.gif)) and [pipeline chat](docs/videos/chat.mp4) ([preview](docs/videos/chat.gif)).
+
+To re-record after UI changes: seed a fresh database with demo data, start the app, then run `python scripts/record_demo.py` (needs `ffmpeg`).
 
 ## Architecture
 
@@ -92,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows
 
 Both scripts start the FastAPI backend on `http://localhost:8001` and the React dashboard on **`http://localhost:5173`** (open this). If `frontend/node_modules` is missing they fall back to the legacy Streamlit dashboard on `:8501`.
 
-To try the UI before configuring anything real, load a few fake jobs: `python seed_demo.py` (remove them with `python seed_demo.py --clear`).
+To try the UI before configuring anything real, load 16 fictional jobs with scores, pipeline stages and history: `python seed_demo.py` (remove them with `python seed_demo.py --clear`).
 
 The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Streamlit + API) is the legacy UI; new features land in the React frontend.
 
