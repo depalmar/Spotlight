@@ -577,7 +577,7 @@ class TestOnboarding:
             data = client.get("/api/onboarding/status").json()
         assert data == {
             "profile_customized": False, "resume_customized": False, "ai_connected": False,
-            "search_configured": False, "has_jobs": False, "complete": False, "dismissed": False,
+            "search_configured": False, "has_jobs": False, "complete": False, "dismissed": False, "finished": False,
         }
 
     def test_copy_of_example_and_bad_json_are_not_customized(self, client, files):
@@ -638,3 +638,18 @@ class TestAuth:
 
         import api
         assert not inspect.iscoroutinefunction(api.api_rescore_job)
+
+
+class TestOnboardingFinish:
+    def test_finish_ends_setup_even_with_example_data(self, client):
+        before = client.get("/api/onboarding/status").json()
+        assert before["finished"] is False
+        after = client.post("/api/onboarding/finish").json()
+        assert after["finished"] is True and after["dismissed"] is True
+        assert client.get("/api/onboarding/status").json()["finished"] is True
+
+    def test_dismiss_is_not_finish_and_reset_clears_both(self, client):
+        assert client.post("/api/onboarding/dismiss").json()["finished"] is False
+        client.post("/api/onboarding/finish")
+        reset = client.post("/api/onboarding/reset").json()
+        assert reset["finished"] is False and reset["dismissed"] is False

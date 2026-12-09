@@ -1266,6 +1266,7 @@ async def api_analytics() -> dict[str, Any]:
 # --- Onboarding ---
 
 _ONBOARDING_DISMISSED_KEY = "onboarding_dismissed"
+_ONBOARDING_FINISHED_KEY = "onboarding_finished"
 
 
 def _customized(path: Path, example_name: str) -> bool:
@@ -1300,6 +1301,10 @@ def _onboarding_status() -> dict[str, bool]:
         **steps,
         "complete": all(steps.values()),
         "dismissed": db.get_meta(_ONBOARDING_DISMISSED_KEY) == "1",
+        # The user pressed Finish on the last step. Unlike "dismissed" (Finish
+        # later), this ends setup even if some steps still use example data,
+        # e.g. someone trying the app with the demo résumé.
+        "finished": db.get_meta(_ONBOARDING_FINISHED_KEY) == "1",
     }
 
 
@@ -1316,10 +1321,19 @@ async def api_onboarding_dismiss() -> dict[str, bool]:
     return _onboarding_status()
 
 
+@app.post("/api/onboarding/finish")
+async def api_onboarding_finish() -> dict[str, bool]:
+    """Mark setup as finished by the user's choice. Returns the updated status."""
+    db.set_meta(_ONBOARDING_DISMISSED_KEY, "1")
+    db.set_meta(_ONBOARDING_FINISHED_KEY, "1")
+    return _onboarding_status()
+
+
 @app.post("/api/onboarding/reset")
 async def api_onboarding_reset() -> dict[str, bool]:
     """Show the onboarding checklist again. Returns the updated status."""
     db.set_meta(_ONBOARDING_DISMISSED_KEY, None)
+    db.set_meta(_ONBOARDING_FINISHED_KEY, None)
     return _onboarding_status()
 
 # --- Settings Endpoints ---
