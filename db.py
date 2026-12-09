@@ -168,6 +168,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
             "WHERE created_at LIKE '% %'"
         )
 
+    _migrate_resume_overrides(conn)  # per-job accepted résumé bullet rewrites (block at end of file)
+
 
 def init_db() -> None:
     """Initialize database schema if not already created."""
@@ -486,3 +488,81 @@ def get_job_stats() -> dict[str, int]:
             (today,),
         ).fetchone()[0]
     return {"total": total, "active": active, "follow_ups": follow_ups}
+
+
+# ===========================================================================
+# Résumé overrides (ATS résumé builder)
+#
+# Bullet rewrites the user explicitly accepted for ONE job. They are applied
+# when that job's résumé is built/exported and are never written back to
+# master_resume.json. Indices refer to the master résumé; ``original_text`` is
+# the master bullet at the time of acceptance, so a later edit of the master
+# résumé makes the override stale instead of landing on the wrong bullet.
+# ===========================================================================
+
+RESUME_OVERRIDES_SQL = """
+CREATE TABLE IF NOT EXISTS resume_overrides (
+    job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    experience_index INTEGER NOT NULL,
+    bullet_index INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    original_text TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (job_id, experience_index, bullet_index)
+)
+"""
+
+
+def _migrate_resume_overrides(conn: sqlite3.Connection) -> None:
+    """Migration step: create the resume_overrides table (idempotent)."""
+    conn.execute(RESUME_OVERRIDES_SQL)
+
+
+def get_resume_overrides(job_id: int) -> list[dict[str, Any]]:
+    """Accepted bullet rewrites for a job, ordered by position."""
+    ensure_initialized()
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT experience_index, bullet_index, text, original_text, updated_at "
+            "FROM resume_overrides WHERE job_id = ? ORDER BY experience_index, bullet_index",
+            (job_id,),
+        ).fetchall()
+    return [
+        {
+            "experience_index": r["experience_index"],
+            "bullet_index": r["bullet_index"],
+            "text": r["text"],
+            "original": r["original_text"],
+            "updated_at": r["updated_at"],
+        }
+        for r in rows
+    ]
+
+
+def set_resume_override(
+    job_id: int, experience_index: int, bullet_index: int, text: str, original: str | None = None
+) -> None:
+    """Insert or replace one accepted rewrite. Empty ``text`` deletes it."""
+    if not text or not text.strip():
+        delete_resume_override(job_id, experience_index, bullet_index)
+        return
+    ensure_initialized()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO resume_overrides "
+            "(job_id, experience_index, bullet_index, text, original_text, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(job_id, experience_index, bullet_index) DO UPDATE SET "
+            "text = excluded.text, original_text = excluded.original_text, updated_at = excluded.updated_at",
+            (job_id, experience_index, bullet_index, text.strip(), original, _now_iso()),
+        )
+
+
+def delete_resume_override(job_id: int, experience_index: int, bullet_index: int) -> None:
+    """Remove one accepted rewrite (no-op if absent)."""
+    ensure_initialized()
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM resume_overrides WHERE job_id = ? AND experience_index = ? AND bullet_index = ?",
+            (job_id, experience_index, bullet_index),
+        )

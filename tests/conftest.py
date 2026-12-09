@@ -14,7 +14,9 @@ _job_counter = 0
 def tmp_db(tmp_path):
     """Use a temporary database for every test."""
     db_path = tmp_path / "test.db"
-    with patch("db.DB_PATH", db_path):
+    # Generated files (tailored resumes, tailoring_<id>.json) must never land in
+    # the real output/ folder, where they could overwrite a user's saved work.
+    with patch("db.DB_PATH", db_path), patch("api.OUTPUT_DIR", tmp_path / "output"):
         import db
         db._initialized = False
         db.ensure_initialized()
