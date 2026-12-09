@@ -1,18 +1,28 @@
 import { useState, useEffect } from 'react';
-import { Settings, ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2} from 'lucide-react';
+import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare } from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
-import { API_BASE, api, cleanHtml, toast, isScored } from '../lib';
+import { API_BASE, api, cleanHtml, toast, isScored, formatRelative, formatLocal } from '../lib';
+import { ALL_STAGES, STAGE_LABELS, localISODate, statusOf } from '../jobFilters';
+import { changeStatus, errorMessage, followUpInDays, patchJob, rescoreJob } from '../jobActions';
+import ActionMenu from '../components/job/ActionMenu';
+import DateField from '../components/job/DateField';
+import FollowUpPopover from '../components/job/FollowUpPopover';
+import FollowUpPrompt from '../components/job/FollowUpPrompt';
+import ScoreBreakdown from '../components/job/ScoreBreakdown';
 
-const JobDetailView = ({ job: initialJob, onBack }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
   const [job, setJob] = useState(initialJob);
   const [activeTab, setActiveTab] = useState('Description');
-  const [status, setStatus] = useState((job.status || 'saved').toLowerCase());
+  const status = statusOf(job);
   const [jobActivity, setJobActivity] = useState([]);
   const [newContact, setNewContact] = useState({ name: '', title: '', linkedin: '', notes: '' });
   const [generatingPrep, setGeneratingPrep] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [tailoring, setTailoring] = useState(false);
   const [generatingCover, setGeneratingCover] = useState(false);
+  const [scoring, setScoring] = useState(false);
+  const [savingFields, setSavingFields] = useState(false);
+  const [showFollowUpPrompt, setShowFollowUpPrompt] = useState(false);
 
   const refreshJob = async () => {
     try {
@@ -48,12 +58,38 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
     api(`/api/activity?job_id=${job.id}&limit=20`).then((rows) => setJobActivity(rows || [])).catch(() => setJobActivity([]));
   }, [job.id]);
 
-  const handleStatusChange = async (nextStatus) => {
-    setStatus(nextStatus);
+  // Optimistic field update (dates, remote policy); the server copy wins on
+  // failure. Resolves to true when the PATCH succeeded.
+  const saveFields = async (fields, failMessage) => {
+    setSavingFields(true);
+    setJob(prev => ({ ...prev, ...fields }));
     try {
-      await api(`/api/jobs/${job.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) });
-      refreshJob();
-    } catch { /* ignore */ }
+      await patchJob(job.id, fields);
+      await refreshJob();
+      onRefresh?.();
+      return true;
+    } catch (e) {
+      toast(`${failMessage}: ${errorMessage(e)}`);
+      await refreshJob();
+      return false;
+    } finally {
+      setSavingFields(false);
+    }
+  };
+
+  const handleStatusChange = async (nextStatus) => {
+    if (nextStatus === status) return;
+    const before = job;
+    setJob(prev => ({ ...prev, status: nextStatus }));
+    try {
+      const offerFollowUp = await changeStatus(before, nextStatus);
+      setShowFollowUpPrompt(offerFollowUp);
+      await refreshJob();
+      onRefresh?.();
+    } catch (e) {
+      setJob(prev => ({ ...prev, status: before.status }));
+      toast(`Could not change status: ${errorMessage(e)}`);
+    }
   };
 
   const handleDelete = async () => {
@@ -61,9 +97,92 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
     try {
       await api(`/api/jobs/${job.id}`, { method: 'DELETE' });
       onBack();
-      refreshJob();
-    } catch { /* ignore */ }
+      onRefresh?.();
+    } catch (e) { toast('Delete failed: ' + errorMessage(e)); }
   };
+
+  const handleTailor = async () => {
+    setTailoring(true);
+    try {
+      await api(`/api/jobs/${job.id}/tailor`, { method: 'POST' });
+      await refreshJob();
+      setActiveTab('Notes');
+    } catch (e) { toast('Tailor resume failed: ' + (e.message || e)); }
+    finally { setTailoring(false); }
+  };
+
+  const handleCoverLetter = async () => {
+    setGeneratingCover(true);
+    try {
+      await api(`/api/jobs/${job.id}/cover-letter`, { method: 'POST' });
+      await refreshJob();
+      setActiveTab('Notes');
+    } catch (e) { toast('Cover letter generation failed: ' + (e.message || e)); }
+    finally { setGeneratingCover(false); }
+  };
+
+  const handleGeneratePrep = async () => {
+    try {
+      setGeneratingPrep(true);
+      await api(`/api/jobs/${job.id}/interview-prep`, { method: 'POST' });
+      await refreshJob();
+    } catch (e) {
+      toast('Interview prep failed: ' + (e.message || e));
+    } finally {
+      setGeneratingPrep(false);
+    }
+  };
+
+  // Primary action for the interview stage: open the tab, generate if empty.
+  const handleInterviewPrep = () => {
+    setActiveTab('Interview Prep');
+    if (!job.interview_notes && !generatingPrep) handleGeneratePrep();
+  };
+
+  const handleEnrich = async () => {
+    setEnriching(true);
+    try {
+      const res = await api(`/api/jobs/${job.id}/enrich`, { method: 'POST' });
+      if (res?.status === 'no_data') {
+        toast('No enrichment data found. Try again later or check your Brave API key in Settings.');
+      } else if (res?.job) {
+        setJob(res.job);
+        onRefresh?.();
+      }
+    } catch (e) { toast('Enrichment failed: ' + errorMessage(e)); }
+    finally { setEnriching(false); }
+  };
+
+  const handleScoreNow = async () => {
+    setScoring(true);
+    try {
+      const res = await rescoreJob(job.id);
+      const updated = res?.job || res;
+      if (updated && updated.id === job.id) setJob(prev => ({ ...prev, ...updated }));
+      else await refreshJob();
+    } catch (e) {
+      toast('Scoring failed: ' + errorMessage(e));
+    } finally {
+      setScoring(false);
+    }
+    onRefresh?.();
+  };
+
+  const handleFollowUpIn7 = async () => {
+    const ok = await saveFields({ follow_up_date: followUpInDays(7) }, 'Could not set follow-up');
+    if (ok) setShowFollowUpPrompt(false);
+  };
+
+  const primaryAction = { saved: 'tailor', applied: 'followup', screen: 'followup', interview: 'prep' }[status] || null;
+  const moreItems = [
+    primaryAction !== 'tailor' && { key: 'tailor', label: tailoring ? 'Tailoring…' : 'Tailor Resume', icon: FileText, busy: tailoring, onSelect: handleTailor },
+    { key: 'cover', label: generatingCover ? 'Generating…' : 'Cover Letter', icon: FileText, busy: generatingCover, onSelect: handleCoverLetter },
+    primaryAction !== 'prep' && { key: 'prep', label: 'Interview Prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
+    job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/resume.docx`, download: true },
+    job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
+    job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => window.open(job.url, '_blank') },
+    { key: 'delete', label: 'Delete', icon: Trash2, destructive: true, separated: true, onSelect: handleDelete },
+  ];
 
   return (
     <div className="space-y-6 animate-in slide-in-from-right-8 duration-500 fade-in">
@@ -116,108 +235,80 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
           </div>
         </div>
 
-        {/* Action Buttons Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-8 border-b border-hairline pb-6">
-           <div className="relative">
-             <select value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-9 px-3 pr-9 bg-slate-800/60 hover:bg-slate-800 text-slate-200 rounded-lg text-sm font-medium transition-colors border border-slate-700/60 focus:outline-hidden focus:border-blue-500 w-full sm:w-auto">
-              <option value="saved">Saved</option>
-              <option value="applied">Applied</option>
-              <option value="screen">Screen</option>
-              <option value="interview">Interviewing</option>
-              <option value="offer">Offer</option>
-              <option value="rejected">Rejected</option>
-              <option value="withdrawn">Withdrawn</option>
-            </select>
-            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-2 pointer-events-none" />
-           </div>
-          <Button
-            disabled={tailoring}
-            loading={tailoring}
-            onClick={async () => {
-              setTailoring(true);
-              try {
-                await api(`/api/jobs/${job.id}/tailor`, { method: 'POST' });
-                await refreshJob();
-                setActiveTab('Notes');
-              } catch (e) { toast('Tailor resume failed: ' + (e.message || e)); }
-              finally { setTailoring(false); }
-            }}
-          >
-            {!tailoring && <FileText size={16} />}
-            {tailoring ? 'Tailoring…' : 'Tailor Resume'}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={generatingCover}
-            loading={generatingCover}
-            onClick={async () => {
-              setGeneratingCover(true);
-              try {
-                await api(`/api/jobs/${job.id}/cover-letter`, { method: 'POST' });
-                await refreshJob();
-                setActiveTab('Notes');
-              } catch (e) { toast('Cover letter generation failed: ' + (e.message || e)); }
-              finally { setGeneratingCover(false); }
-            }}
-          >
-            {!generatingCover && <FileText size={16} className="text-ink-2" />}
-            {generatingCover ? 'Generating…' : 'Cover Letter'}
-          </Button>
-          {job.tailored_resume_path && (
-            <a href={`${API_BASE}/api/jobs/${job.id}/resume.docx`} download
-              className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 text-sm font-medium transition-colors">
-              <Download size={16} /> Résumé .docx
-            </a>
+        {/* Stage + actions: one primary action per stage, the rest under More */}
+        <div className="mt-8 border-b border-hairline pb-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
+            <div>
+              <label htmlFor="job-status" className="block text-xs font-medium text-ink-2 mb-1.5">Status</label>
+              <div className="relative">
+                <select id="job-status" value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-11 sm:h-9 px-3 pr-9 bg-slate-800/60 hover:bg-slate-800 text-slate-200 rounded-lg text-sm font-medium transition-colors border border-slate-700/60 focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 w-full sm:w-auto">
+                  {ALL_STAGES.map(s => <option key={s} value={s}>{s === 'interview' ? 'Interviewing' : STAGE_LABELS[s]}</option>)}
+                  {!ALL_STAGES.includes(status) && <option value={status}>{status}</option>}
+                </select>
+                <ChevronDown size={14} aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-2 pointer-events-none" />
+              </div>
+            </div>
+            <DateField
+              id="job-applied-date"
+              label="Applied date"
+              value={job.applied_date}
+              max={localISODate()}
+              onCommit={(date) => saveFields({ applied_date: date }, 'Could not save applied date')}
+            />
+            <DateField
+              id="job-follow-up-date"
+              label="Follow-up date"
+              value={job.follow_up_date}
+              onCommit={(date) => saveFields({ follow_up_date: date }, 'Could not save follow-up date')}
+            />
+            <div className="flex flex-col sm:flex-row gap-3 sm:ml-auto">
+              {primaryAction === 'tailor' && (
+                <Button className="min-h-11" disabled={tailoring} loading={tailoring} onClick={handleTailor}>
+                  {!tailoring && <FileText size={16} aria-hidden="true" />}
+                  {tailoring ? 'Tailoring…' : 'Tailor Resume'}
+                </Button>
+              )}
+              {primaryAction === 'followup' && (
+                <FollowUpPopover
+                  value={job.follow_up_date}
+                  defaultDate={followUpInDays(7)}
+                  saving={savingFields}
+                  onSave={(date) => saveFields({ follow_up_date: date }, 'Could not save follow-up date')}
+                />
+              )}
+              {primaryAction === 'prep' && (
+                <Button className="min-h-11" disabled={generatingPrep} loading={generatingPrep} onClick={handleInterviewPrep}>
+                  {!generatingPrep && <MessagesSquare size={16} aria-hidden="true" />}
+                  {generatingPrep ? 'Generating…' : 'Interview Prep'}
+                </Button>
+              )}
+              <ActionMenu label="More" items={moreItems} />
+            </div>
+          </div>
+          {job.status_changed_at && (
+            <p className="text-xs text-ink-2">
+              In this stage since{' '}
+              <time dateTime={job.status_changed_at} title={formatLocal(job.status_changed_at)}>{formatRelative(job.status_changed_at)}</time>
+            </p>
           )}
-          {job.cover_letter_path && (
-            <a href={`${API_BASE}/api/jobs/${job.id}/cover-letter.docx`} download
-              className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 text-sm font-medium transition-colors">
-              <Download size={16} /> Cover .docx
-            </a>
+          {showFollowUpPrompt && (
+            <FollowUpPrompt job={job} busy={savingFields} onSet={handleFollowUpIn7} onDismiss={() => setShowFollowUpPrompt(false)} />
           )}
-          <Button variant="danger" onClick={handleDelete} className="ml-auto">
-            <Trash2 size={16} /> Delete
-          </Button>
-          <Button variant="secondary" onClick={() => job.url && window.open(job.url, '_blank')}>
-            <ExternalLink size={16} className="text-ink-2" /> Open
-          </Button>
         </div>
       </div>
 
       {/* Score Breakdown */}
       <div className="space-y-4 pt-2">
         <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em]">Score Breakdown</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {(() => {
-            const scoreRemote = Math.round(job.score_remote ?? 0);
-            const scoreRole = Math.round(job.score_role_fit ?? 0);
-            const scoreCompany = Math.round(job.score_company ?? 0);
-            const scoreComp = Math.round(job.score_comp ?? 0);
-            const noSalary = !job.salary_estimated_tc && !job.salary_posted_min && !job.salary_posted_max;
-            const getColor = (s) => {
-              if (s >= 60) return { color: 'bg-emerald-400' };
-              if (s >= 40) return { color: 'bg-amber-400' };
-              return { color: 'bg-rose-400' };
-            };
-            return [
-              { label: 'Remote', weight: '40%', score: String(scoreRemote), total: '100', tip: '100 = fully remote, 60 = hybrid, lower = onsite outside your preferred regions.', ...getColor(scoreRemote) },
-              { label: 'Role Fit', weight: '30%', score: String(scoreRole), total: '100', tip: 'AI match of this role to your profile (skills, target titles) — see the analysis below.', ...getColor(scoreRole) },
-              { label: 'Company', weight: '20%', score: String(scoreCompany), total: '100', tip: 'Stability from headcount trend, layoffs and funding (improves after enrichment).', ...getColor(scoreCompany) },
-              { label: 'Comp', weight: '10%', score: String(scoreComp), total: '100', tip: noSalary ? 'No salary data on this posting — scored a neutral 50.' : 'Total comp vs your target band: 100 at/above ceiling, 60 at the floor.', ...getColor(scoreComp) }
-            ];
-          })().map((stat, i) => (
-            <div key={i} title={stat.tip} className="flex flex-col group bg-slate-900/40 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
-              <span className="text-xs text-ink-2 mb-2 flex items-center justify-between cursor-help transition-colors">
-                <span className="font-medium text-slate-300 group-hover:text-white transition-colors">{stat.label} <span className="text-ink-muted font-normal">({stat.weight})</span></span>
-                <div className="w-4 h-4 rounded-full bg-slate-800/80 border border-slate-600 flex items-center justify-center text-[9px] text-ink-2 group-hover:bg-slate-700 group-hover:text-white transition-all">?</div>
-              </span>
-              <span className="text-3xl font-semibold text-white mb-3 tabular-nums">{stat.score}<span className="text-sm text-ink-muted font-medium ml-1">/{stat.total}</span></span>
-              <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden">
-                <div className={`h-full ${stat.color} rounded-full`} style={{ width: `${(parseInt(stat.score) / parseInt(stat.total)) * 100}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
+        <ScoreBreakdown
+          job={job}
+          onEnrich={handleEnrich}
+          enriching={enriching}
+          onSetRemote={(policy) => saveFields({ remote_policy: policy }, 'Could not save remote policy')}
+          savingRemote={savingFields}
+          onScoreNow={handleScoreNow}
+          scoring={scoring}
+        />
       </div>
 
       {/* Analysis Boxes (from the AI role-fit breakdown) */}
@@ -319,18 +410,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                     </p>
                     <button 
                       disabled={enriching}
-                      onClick={async () => {
-                        setEnriching(true);
-                        try {
-                          const res = await api(`/api/jobs/${job.id}/enrich`, { method: 'POST' });
-                          if (res?.status === 'no_data') {
-                            toast('No enrichment data found. Try again later or check your Brave API key in Settings.');
-                          } else if (res?.job) {
-                            setJob(res.job);
-                          }
-                        } catch(e) { toast('Enrichment failed: ' + e.message); }
-                        finally { setEnriching(false); }
-                      }}
+                      onClick={handleEnrich}
                       className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/20 text-sm font-medium transition-colors shrink-0 group disabled:opacity-50"
                     >
                       {enriching ? <Loader2 size={16} className="animate-spin text-blue-400" /> : <Zap size={16} className="fill-blue-400 text-blue-400 group-hover:scale-110 transition-transform" />} {enriching ? "Enriching..." : "Enrich Now"}
@@ -485,10 +565,10 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
             <div className="bg-slate-900/40 p-6 rounded-xl border border-hairline mb-6">
               <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em] mb-4">Add Contact</h3>
               <div className="grid gap-3 md:grid-cols-2 mb-4">
-                <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="LinkedIn URL" value={newContact.linkedin} onChange={e => setNewContact({...newContact, linkedin: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="Notes (optional)" value={newContact.notes} onChange={e => setNewContact({...newContact, notes: e.target.value})} className="bg-slate-900/60 border border-slate-700/60rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="LinkedIn URL" value={newContact.linkedin} onChange={e => setNewContact({...newContact, linkedin: e.target.value})} className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Notes (optional)" value={newContact.notes} onChange={e => setNewContact({...newContact, notes: e.target.value})} className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
               </div>
               <button onClick={handleAddContact} disabled={!newContact.name} className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors">Add Contact</button>
             </div>
@@ -496,7 +576,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
             <div className="grid gap-4 md:grid-cols-2">
               {(job.contacts || []).map((c, i) => (
                 <div key={i} className="bg-slate-900/40 p-5 rounded-xl border border-hairline relative group">
-                  <button onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 text-ink-muted hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-all"><Trash2 size={14} /></button>
+                  <button type="button" aria-label={`Remove contact ${c.name || ''}`} onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 p-1 rounded-sm text-ink-muted hover:text-rose-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 transition-all"><Trash2 size={14} aria-hidden="true" /></button>
                   <div className="font-semibold text-white">{c.name}</div>
                   <div className="text-ink-2 text-xs mb-2">{c.title}</div>
                   {c.linkedin && <a href={c.linkedin} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline text-xs block mb-2">LinkedIn Profile</a>}
@@ -524,7 +604,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
               </div>
               <textarea 
                 key={job.interview_notes}
-                className="w-full h-64 bg-slate-900/60 border border-slate-700/60rounded-xl p-4 text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
+                className="w-full h-64 bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 text-slate-200 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
                 defaultValue={job.interview_notes || ''}
                 onBlur={(e) => api(`/api/jobs/${job.id}`, { method: 'PATCH', body: JSON.stringify({ interview_notes: e.target.value }) }).then(() => refreshJob())}
                 placeholder="Type your notes here... (auto-saves when you click outside)"
@@ -540,17 +620,7 @@ const JobDetailView = ({ job: initialJob, onBack }) => {
                  <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.16em]">AI Prep Material</h3>
                  <button 
                    disabled={generatingPrep}
-                   onClick={async () => {
-                     try {
-                       setGeneratingPrep(true);
-                       await api(`/api/jobs/${job.id}/interview-prep`, { method: 'POST' });
-                       await refreshJob();
-                     } catch(e) { 
-                       toast('Interview prep failed: ' + (e.message || e)); 
-                     } finally {
-                       setGeneratingPrep(false);
-                     }
-                   }}
+                   onClick={handleGeneratePrep}
                    className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/20 text-xs font-medium transition-colors disabled:opacity-50">
                     {generatingPrep ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} 
                     {generatingPrep ? 'Generating...' : 'Generate Questions'}
