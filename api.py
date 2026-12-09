@@ -1113,20 +1113,29 @@ def _build_pipeline_context() -> str:
         f"Status breakdown: {status_summary}",
         f"Top companies: {top_companies}",
         "",
-        "TOP 30 JOBS BY SCORE (id | title | company | score | status | remote | comp):",
+        "TOP JOBS (id | title | company | total score | role fit | status | remote | comp). "
+        "Role fit is how well the job matches the candidate. Total score also blends remote, company and pay, "
+        "which fall back to a neutral 50 when unknown, so prefer role fit when ranking matches:",
     ]
-    sorted_jobs = sorted(
-        jobs, key=lambda x: (is_ai_scored(x), x.get("score_total") or 0), reverse=True
-    )
-    for j in sorted_jobs[:30]:
+    by_total = sorted(jobs, key=lambda x: (is_ai_scored(x), x.get("score_total") or 0), reverse=True)
+    by_fit = sorted(jobs, key=lambda x: (is_ai_scored(x), x.get("score_role_fit") or 0), reverse=True)
+    # Best by either measure, without repeats (a strong role fit can hide behind a low total).
+    listed: dict[Any, dict[str, Any]] = {}
+    for j in by_total[:20] + by_fit[:20]:
+        listed.setdefault(j.get("id"), j)
+    for j in listed.values():
         title = (j.get("title") or "?")[:60]
         company = (j.get("company") or "?")[:35]
-        score_str = f"{float(j.get('score_total') or 0):.0f}" if is_ai_scored(j) else "not scored"
+        scored = is_ai_scored(j)
+        score_str = f"{float(j.get('score_total') or 0):.0f}" if scored else "not scored"
+        fit_str = f"{float(j.get('score_role_fit') or 0):.0f}" if scored else "not scored"
         status = j.get("status") or "saved"
         remote = j.get("remote_policy") or "unknown"
         tc = j.get("salary_estimated_tc") or j.get("salary_posted_max") or 0
         comp_str = f"${float(tc):,.0f}" if tc else "N/A"
-        lines.append(f"- id {j.get('id')} | {title} | {company} | {score_str} | {status} | {remote} | {comp_str}")
+        lines.append(
+            f"- id {j.get('id')} | {title} | {company} | {score_str} | {fit_str} | {status} | {remote} | {comp_str}"
+        )
 
     applied = [j for j in jobs if (j.get("status") or "").lower() in ("applied", "screen", "interview", "offer")]
     if applied:
