@@ -93,7 +93,7 @@ export default function App() {
     refreshNoKey();
     fetchOnboarding().then((st) => {
       // First run: show the wizard instead of the normal view.
-      if (st && !st.complete && !st.dismissed) setCurrentView((v) => (v === 'dashboard' ? 'setup' : v));
+      if (st && !st.complete && !st.dismissed && !st.finished) setCurrentView((v) => (v === 'dashboard' ? 'setup' : v));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
@@ -142,7 +142,8 @@ export default function App() {
   });
 
   const setupDone = onboardingDoneCount(onboarding);
-  const setupIncomplete = !!onboarding && !onboarding.complete;
+  // Finish on the last step ends setup even when a step still uses example data.
+  const setupIncomplete = !!onboarding && !onboarding.complete && !onboarding.finished;
   const inSetup = currentView === 'setup';
 
   const closeSetup = () => {
@@ -151,11 +152,16 @@ export default function App() {
     fetchOnboarding();
     goTo('dashboard');
   };
-  // "Finish later" and "Finish" both record the dismissal so the wizard does not
-  // reopen on the next load; the banner below still offers it while incomplete.
+  // "Finish later" records the dismissal so the wizard does not reopen on the
+  // next load; the banner below still offers it. "Finish" ends setup for good.
   const dismissSetup = async () => {
     setOnboarding((o) => (o ? { ...o, dismissed: true } : o));
     await api('/api/onboarding/dismiss', { method: 'POST' }).catch(() => {});
+    closeSetup();
+  };
+  const finishSetup = async () => {
+    setOnboarding((o) => (o ? { ...o, dismissed: true, finished: true } : o));
+    await api('/api/onboarding/finish', { method: 'POST' }).catch(() => {});
     closeSetup();
   };
   const runSetupAgain = () => guarded(async () => {
@@ -327,7 +333,7 @@ export default function App() {
               status={onboarding}
               onStatusChange={fetchOnboarding}
               onDismiss={dismissSetup}
-              onFinish={dismissSetup}
+              onFinish={finishSetup}
               onRefresh={fetchDashboardData}
             />
           )}

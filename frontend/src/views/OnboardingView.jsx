@@ -382,6 +382,16 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
                 To try the app with sample data, run <code className="font-mono text-xs px-1 bg-black/30 rounded-sm">python seed_demo.py</code> in the Spotlight folder, then refresh. Remove them later with <code className="font-mono text-xs px-1 bg-black/30 rounded-sm">python seed_demo.py --clear</code>.
               </p>
             </div>
+            {(() => {
+              // Finishing is always allowed; just say plainly what still uses example data.
+              const pending = STEPS.filter((s) => s.id !== 'jobs' && status && !status[s.flag]).map((s) => s.title.toLowerCase());
+              if (pending.length === 0) return null;
+              return (
+                <p className="p-3 rounded-lg bg-surface-2 border border-hairline text-sm text-slate-200">
+                  You can finish now. Still using example data: {pending.join(', ')}. Scores and generated documents will be based on it until you change it in Settings.
+                </p>
+              );
+            })()}
           </>
         )}
 
