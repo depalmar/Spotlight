@@ -10,6 +10,7 @@ import {
   Panel,
   PipelinePanel,
   RoleFitPanel,
+  ScoreBucketsPanel,
   SkillsPanel,
   TopMatchesPanel,
 } from '../components/analytics/Panels';
@@ -17,6 +18,7 @@ import { API_BASE, authHeaders } from '../lib';
 import {
   plural,
   shapeBuckets,
+  TOTAL_SCORE_BUCKETS,
   shapeConfidence,
   shapeCoverage,
   shapeFunnel,
@@ -76,6 +78,14 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       <div className="grid gap-6 lg:grid-cols-2">
         <ConfidencePanel rows={shapeConfidence(data)} />
         <RoleFitPanel buckets={shapeBuckets(data?.role_fit_buckets)} />
+        <ScoreBucketsPanel
+          title="Total score"
+          hint="Role fit combined with remote, company and pay. Placeholders pull totals toward 50."
+          emptyText="No jobs have a score yet."
+          listLabel="Jobs by total score range"
+          barLabel="Total score"
+          buckets={shapeBuckets(data?.score_buckets, TOTAL_SCORE_BUCKETS)}
+        />
         <SkillsPanel
           title="Skills employers match you on"
           hint="Skills from your profile that show up most in the jobs you have scored."

@@ -261,5 +261,5 @@ class TestInsights:
     def test_build_insights_keys(self):
         out = insights.build_insights([], [], "2026-03-10")
         assert set(out) == {
-            "next_actions", "confidence", "role_fit_buckets", "skills", "coverage", "funnel", "top_matches",
+            "next_actions", "confidence", "role_fit_buckets", "skills", "coverage", "funnel", "top_matches", "weights",
         }

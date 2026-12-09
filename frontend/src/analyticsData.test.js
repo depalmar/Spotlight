@@ -82,8 +82,13 @@ describe('shapeNextActions', () => {
 
 describe('shapeConfidence', () => {
   it('computes the real share per factor, zero totals included', () => {
-    const rows = shapeConfidence({ confidence: { scored: 4, role_fit: { real: 3, placeholder: 1 }, comp: { real: 0, placeholder: 0 } } });
-    expect(rows.map((r) => r.label)).toEqual(['Role fit 30%', 'Remote 40%', 'Company 20%', 'Pay 10%']);
+    const rows = shapeConfidence({
+      weights: { remote: 50, role_fit: 25, company: 15, comp: 10 },
+      confidence: { scored: 4, role_fit: { real: 3, placeholder: 1 }, comp: { real: 0, placeholder: 0 } },
+    });
+    expect(rows.map((r) => r.label)).toEqual(['Role fit 25%', 'Remote 50%', 'Company 15%', 'Pay 10%']);
+    // No weights from the backend: no guessed percentages.
+    expect(shapeConfidence({ confidence: {} }).map((r) => r.label)).toEqual(['Role fit', 'Remote', 'Company', 'Pay']);
     expect(rows[0]).toMatchObject({ real: 3, placeholder: 1, total: 4, realPct: 75 });
     expect(rows[1]).toMatchObject({ real: 0, placeholder: 0, total: 0, realPct: 0 });
     expect(rows[3]).toMatchObject({ total: 0, realPct: 0 });

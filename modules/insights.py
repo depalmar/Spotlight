@@ -208,6 +208,12 @@ def top_matches(jobs: list[dict[str, Any]], limit: int = 8) -> list[dict[str, An
     ]
 
 
+def _weights() -> dict[str, int]:
+    """The active scoring weights, so the UI never hard-codes the defaults."""
+    import config
+    return {k: int(v) for k, v in config.SCORING_WEIGHTS.items()}
+
+
 def build_insights(
     jobs: list[dict[str, Any]], history: list[dict[str, Any]], today: str
 ) -> dict[str, Any]:
@@ -221,4 +227,5 @@ def build_insights(
         "coverage": coverage(jobs),
         "funnel": funnel(jobs, history),
         "top_matches": top_matches(jobs),
+        "weights": _weights(),
     }

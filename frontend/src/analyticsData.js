@@ -50,19 +50,27 @@ export function shapeNextActions(analytics) {
   };
 }
 
-// Labels carry the default scoring weights (remote 40 / role fit 30 / company 20 / pay 10).
+// Weights come from the backend (`analytics.weights`, the user's SCORING_WEIGHTS);
+// when absent the label shows no percentage rather than a guessed default.
 export const CONFIDENCE_FACTORS = [
-  { key: 'role_fit', label: 'Role fit 30%' },
-  { key: 'remote', label: 'Remote 40%' },
-  { key: 'company', label: 'Company 20%' },
-  { key: 'comp', label: 'Pay 10%' },
+  { key: 'role_fit', name: 'Role fit' },
+  { key: 'remote', name: 'Remote' },
+  { key: 'company', name: 'Company' },
+  { key: 'comp', name: 'Pay' },
 ];
+
+export function factorLabel(name, weight) {
+  const w = Number(weight);
+  return Number.isFinite(w) && w >= 0 ? `${name} ${w}%` : name;
+}
 
 // -> [{ key, label, real, placeholder, total, realPct }] or null.
 export function shapeConfidence(analytics) {
   const c = analytics?.confidence;
   if (!isObj(c)) return null;
-  return CONFIDENCE_FACTORS.map(({ key, label }) => {
+  const weights = isObj(analytics?.weights) ? analytics.weights : {};
+  return CONFIDENCE_FACTORS.map(({ key, name }) => {
+    const label = factorLabel(name, weights[key]);
     const real = num(c[key]?.real);
     const placeholder = num(c[key]?.placeholder);
     const total = real + placeholder;
@@ -71,6 +79,7 @@ export function shapeConfidence(analytics) {
 }
 
 export const ROLE_FIT_BUCKETS = ['0-19', '20-39', '40-59', '60-79', '80-100'];
+export const TOTAL_SCORE_BUCKETS = ['0-39', '40-59', '60-79', '80-100'];
 
 // -> { bars: [{ bucket, count, heightPct }], total } or null.
 // heightPct is relative to the tallest bucket; a zero count is zero height.

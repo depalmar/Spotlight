@@ -72,20 +72,31 @@ export const ConfidencePanel = ({ rows }) => (
 // b. Role fit distribution
 const CHART_HEIGHT = 160;
 
-export const RoleFitPanel = ({ buckets }) => (
-  <Panel title="Role fit" hint="How well scored jobs match your profile, from 0 to 100.">
+export const RoleFitPanel = (props) => (
+  <ScoreBucketsPanel
+    title="Role fit"
+    hint="How well scored jobs match your profile, from 0 to 100."
+    emptyText="No jobs have a role fit score yet."
+    listLabel="Jobs by role fit score range"
+    barLabel="Role fit"
+    {...props}
+  />
+);
+
+export const ScoreBucketsPanel = ({ buckets, title, hint, emptyText, listLabel, barLabel }) => (
+  <Panel title={title} hint={hint}>
     {!buckets ? (
       <EmptyNote>{NOT_AVAILABLE}</EmptyNote>
     ) : buckets.total === 0 ? (
-      <EmptyNote>No jobs have a role fit score yet.</EmptyNote>
+      <EmptyNote>{emptyText}</EmptyNote>
     ) : (
-      <ol className="flex items-end gap-3" aria-label="Jobs by role fit score range">
+      <ol className="flex items-end gap-3" aria-label={listLabel}>
         {buckets.bars.map((b) => (
           <li key={b.bucket} className="flex-1 flex flex-col items-center gap-1.5">
             <span className="text-sm text-ink tabular-nums">{b.count}</span>
             <div
               role="img"
-              aria-label={`Role fit ${b.bucket}: ${b.count} ${plural(b.count, 'job')}`}
+              aria-label={`${barLabel} ${b.bucket}: ${b.count} ${plural(b.count, 'job')}`}
               className="w-full flex items-end border-b border-hairline-strong"
               style={{ height: `${CHART_HEIGHT}px` }}
             >
@@ -167,7 +178,7 @@ export const PipelinePanel = ({ funnel }) => (
           <Stat label="Response rate" value={funnel.responseRate === null ? '—' : `${funnel.responseRate}%`} />
         </dl>
         <p className="text-xs text-ink-muted mt-4">
-          Days in stage and response rate appear once your status changes have dates.
+          Median time fills in as you move jobs between stages from now on; earlier changes weren't dated.
         </p>
       </>
     )}
