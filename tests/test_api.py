@@ -95,6 +95,7 @@ class TestJobsAPI:
     def test_list_jobs(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_all_jobs.return_value = [SAMPLE_JOB]
+            mock_db.get_status_changed_map.return_value = {}
             response = client.get("/api/jobs")
             assert response.status_code == 200
             assert len(response.json()) == 1
@@ -102,6 +103,7 @@ class TestJobsAPI:
     def test_get_job(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_job.return_value = SAMPLE_JOB
+            mock_db.get_status_changed_map.return_value = {}
             response = client.get("/api/jobs/1")
             assert response.status_code == 200
             assert response.json()["title"] == "Security Engineer"
@@ -115,9 +117,11 @@ class TestJobsAPI:
     def test_update_job(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_job.return_value = SAMPLE_JOB
+            mock_db.get_status_changed_map.return_value = {}
             response = client.patch("/api/jobs/1", json={"status": "applied"})
             assert response.status_code == 200
-            mock_db.update_job.assert_called_once()
+            mock_db.update_job.assert_called_once_with(1, status="applied")
+            assert response.json()["title"] == "Security Engineer"
 
     def test_delete_job(self, client):
         with patch("api.db") as mock_db:
@@ -464,8 +468,10 @@ class TestIngestDedupRace:
         with patch("api.extract_job", return_value={"title": "T", "company": "C"}), \
              patch("api.score_job", return_value={}), \
              patch("api.db") as mock_db:
+            mock_db.find_duplicate_job.return_value = None
             mock_db.create_job.side_effect = sqlite3.IntegrityError("UNIQUE constraint failed")
             api._process_job("https://example.com/dup", None, None)  # must not raise
+        mock_db.create_job.assert_called_once()
         assert all(
             "ingest_failed" not in str(call)
             for call in mock_db.log_activity.call_args_list
@@ -694,6 +700,7 @@ class TestUnscoredJobsExcludedFromAnalytics:
     def test_stats_average_ignores_unscored(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_job_stats.return_value = {"total": 3, "active": 0, "follow_ups": 0}
+            mock_db.today_iso.return_value = "2026-01-01"
             mock_db.get_all_jobs.return_value = self._jobs()
             data = client.get("/api/stats").json()
         assert data["avg_score"] == 90.0
@@ -703,6 +710,8 @@ class TestUnscoredJobsExcludedFromAnalytics:
     def test_analytics_buckets_skip_unscored(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_all_jobs.return_value = self._jobs()
+            mock_db.get_status_history.return_value = []
+            mock_db.today_iso.return_value = "2026-01-01"
             data = client.get("/api/analytics").json()
         assert data["score_buckets"] == {"0-39": 0, "40-59": 0, "60-79": 0, "80-100": 1}
         assert data["unscored"] == 2
@@ -711,6 +720,7 @@ class TestUnscoredJobsExcludedFromAnalytics:
     def test_stats_with_no_scored_jobs(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_job_stats.return_value = {"total": 1, "active": 0, "follow_ups": 0}
+            mock_db.today_iso.return_value = "2026-01-01"
             mock_db.get_all_jobs.return_value = [self.FAILED]
             data = client.get("/api/stats").json()
         assert data["avg_score"] == 0.0

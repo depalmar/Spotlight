@@ -210,6 +210,128 @@ def score_job(job: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _stored_breakdown(job: dict[str, Any]) -> dict[str, Any]:
+    """A job's stored score_breakdown as a dict ({} when absent/unparseable)."""
+    breakdown = job.get("score_breakdown")
+    if isinstance(breakdown, str):
+        try:
+            breakdown = json.loads(breakdown)
+        except ValueError:
+            breakdown = None
+    return breakdown if isinstance(breakdown, dict) else {}
+
+
+def rescore_without_ai(job: dict[str, Any]) -> dict[str, Any]:
+    """Recompute a job's scores without calling AI.
+
+    Remote, company and comp are recomputed from the job's current data and
+    the current weights; the stored role-fit score and analysis are reused
+    as-is. A job that was never AI-scored keeps a neutral role-fit placeholder
+    (``ai_scored`` false), so it still reads as "not scored".
+    """
+    remote_score = _score_remote(job.get("remote_policy") or "unknown", job.get("location"))
+    company_score = _score_company(job)
+    comp_score = _score_comp(job)
+
+    stored = _stored_breakdown(job).get("role_fit")
+    role_fit = dict(stored) if isinstance(stored, dict) else {
+        "matching_skills": [],
+        "missing_skills": [],
+        "ai_relevance": "unknown",
+        "title_alignment": "unknown",
+        "rationale": "Not yet scored by AI.",
+        "ai_scored": False,
+    }
+    role_fit_score = job.get("score_role_fit")
+    if role_fit_score is None:
+        role_fit_score = role_fit.get("score", 50)
+    try:
+        role_fit_score = float(role_fit_score)
+    except (TypeError, ValueError):
+        role_fit_score = 50.0
+
+    weights = config.SCORING_WEIGHTS
+    total = (
+        remote_score * weights["remote"] / 100
+        + role_fit_score * weights["role_fit"] / 100
+        + company_score * weights["company"] / 100
+        + comp_score * weights["comp"] / 100
+    )
+    role_fit.update({"score": role_fit_score, "weight": weights["role_fit"]})
+    return {
+        "score_total": round(total, 1),
+        "score_remote": remote_score,
+        "score_role_fit": role_fit_score,
+        "score_company": company_score,
+        "score_comp": comp_score,
+        "score_breakdown": {
+            "remote": {"score": remote_score, "weight": weights["remote"]},
+            "role_fit": role_fit,
+            "company": {"score": company_score, "weight": weights["company"]},
+            "comp": {"score": comp_score, "weight": weights["comp"]},
+        },
+    }
+
+
+def ai_call_failed(scores: dict[str, Any]) -> bool:
+    """True when ``score_job`` output is a fallback because the AI call failed.
+
+    Distinct from a description too short to analyse, where no call is made.
+    """
+    role_fit = _stored_breakdown(scores).get("role_fit")
+    if not isinstance(role_fit, dict) or role_fit.get("ai_scored"):
+        return False
+    return str(role_fit.get("rationale") or "").startswith("Scoring failed")
+
+
+_KNOWN_REMOTE_POLICIES = frozenset({"remote", "hybrid", "onsite"})
+_KNOWN_HEADCOUNT_TRENDS = frozenset({"growing", "stable", "shrinking"})
+
+
+def _has_company_data(job: dict[str, Any]) -> bool:
+    """True when ``_score_company`` has any real input (mirrors its checks)."""
+    rating = job.get("company_glassdoor_rating")
+    if rating is not None:
+        try:
+            float(rating)
+            return True
+        except (TypeError, ValueError):
+            pass
+    if job.get("company_headcount_trend") in _KNOWN_HEADCOUNT_TRENDS:
+        return True
+    if job.get("company_recent_layoffs"):
+        return True
+    extended = _parse_extended_notes(job.get("company_notes"))
+    if not isinstance(extended, dict):
+        return False
+    return bool(
+        extended.get("risk_flags") or extended.get("funding_stage") or extended.get("recent_funding")
+    )
+
+
+def _has_comp_data(job: dict[str, Any]) -> bool:
+    """True when ``_score_comp`` has a salary figure to work with."""
+    return job.get("salary_estimated_tc") is not None or bool(
+        job.get("salary_posted_max") or job.get("salary_posted_min")
+    )
+
+
+def score_confidence(job: dict[str, Any]) -> dict[str, bool]:
+    """Per-factor flag: was the score computed from real data (True) or is it
+    the neutral fallback (False)?
+
+    Derived from the job's data, not from "score == 50": a real analysis can
+    legitimately land on 50.
+    """
+    policy = job.get("remote_policy")
+    return {
+        "remote": isinstance(policy, str) and policy.strip().lower() in _KNOWN_REMOTE_POLICIES,
+        "role_fit": is_ai_scored(job),
+        "company": _has_company_data(job),
+        "comp": _has_comp_data(job),
+    }
+
+
 def _score_remote(remote_policy: str, location: str | None = None) -> float:
     """Score remote/location flexibility (0-100)."""
     policy = remote_policy.lower() if remote_policy else "unknown"

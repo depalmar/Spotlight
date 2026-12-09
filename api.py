@@ -9,21 +9,34 @@ import sqlite3
 import threading
 import time
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import docx
 from dotenv import set_key
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 import db
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
+from modules import ai_client
 from modules.ai_client import call_ai, call_ai_json
+from modules.dedupe import find_duplicate_groups
 from modules.extractor import extract_job, extract_job_from_html
-from modules.scorer import is_ai_scored, score_job
+from modules.insights import build_insights, count_follow_ups_due
+from modules.remote_detect import apply_remote_detection, detect_remote_policy
+from modules.remote_detect import is_known as is_known_remote
+from modules.scorer import (
+    ai_call_failed,
+    build_role_fit_prompt,
+    is_ai_scored,
+    rescore_without_ai,
+    score_confidence,
+    score_job,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +194,15 @@ def _process_job(url: str, title: str | None, html: str | None) -> None:
         if title and not extracted.get("title"):
             extracted["title"] = title
 
+        # Same posting already saved under a URL variant (tracking params etc.).
+        existing_id = db.find_duplicate_job(extracted.get("company"), extracted.get("title"), url)
+        if existing_id is not None:
+            logger.info("Skipping duplicate of job %s: %s", existing_id, url)
+            return
+
+        # Rule-based fallback when the AI extractor left remote policy unknown.
+        apply_remote_detection(extracted)
+
         scores = score_job(extracted)
         db.create_job(
             title=extracted["title"],
@@ -213,11 +235,40 @@ class JobUpdateRequest(BaseModel):
     """Fields that can be updated from the frontend."""
 
     status: str | None = None
+    # ISO date (YYYY-MM-DD); an explicit null clears the stored date.
+    applied_date: str | None = None
     follow_up_date: str | None = None
+    remote_policy: Literal["remote", "hybrid", "onsite", "unknown"] | None = None
     interview_notes: str | None = None
     company_notes: str | None = None
     archived: bool | None = None
     contacts: list[dict[str, Any]] | None = None
+
+    @field_validator("applied_date", "follow_up_date")
+    @classmethod
+    def _iso_date(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        try:
+            # Accept a full ISO timestamp too; only the calendar day is stored.
+            return date.fromisoformat(value.strip()[:10]).isoformat()
+        except ValueError:
+            raise ValueError("must be an ISO date (YYYY-MM-DD) or null") from None
+
+
+# Date fields where an explicit JSON null means "clear it".
+_CLEARABLE_FIELDS = frozenset({"applied_date", "follow_up_date"})
+
+
+def _job_out(job: dict[str, Any], status_changed: dict[int, str] | None = None) -> dict[str, Any]:
+    """Job dict as served to the UI: adds status_changed_at and score_confidence."""
+    if status_changed is None:
+        status_changed = db.get_status_changed_map()
+    return {
+        **job,
+        "status_changed_at": status_changed.get(job.get("id")) or job.get("created_at"),
+        "score_confidence": score_confidence(job),
+    }
 
 
 @app.get("/api/jobs")
@@ -228,12 +279,72 @@ async def api_list_jobs(
     search: str | None = None,
 ) -> list[dict[str, Any]]:
     """List jobs for the React dashboard."""
-    return db.get_all_jobs(
+    jobs = db.get_all_jobs(
         status=status,
         remote_only=remote_only,
         min_score=min_score,
         search=search,
     )
+    status_changed = db.get_status_changed_map()
+    return [_job_out(j, status_changed) for j in jobs]
+
+
+# Registered before /api/jobs/{job_id} so "duplicates" is not parsed as an id.
+@app.get("/api/jobs/duplicates")
+async def api_job_duplicates() -> list[dict[str, Any]]:
+    """Groups of jobs sharing a company + title, with a suggested one to keep."""
+    return find_duplicate_groups(db.get_all_jobs())
+
+
+class DedupeRequest(BaseModel):
+    duplicate_ids: list[int] = Field(max_length=5000)
+
+
+@app.post("/api/jobs/dedupe")
+async def api_dedupe_jobs(payload: DedupeRequest) -> dict[str, int]:
+    """Archive the given duplicate jobs.
+
+    Archived (not deleted) so the URL stays known and the poller does not
+    re-add the same posting. Ids that are not part of a duplicate group are
+    ignored, and at least one job of every group always survives.
+    """
+    requested = set(payload.duplicate_ids)
+    removed = 0
+    for group in find_duplicate_groups(db.get_all_jobs()):
+        members = [group["keep_id"], *group["duplicate_ids"]]
+        targets = [job_id for job_id in members if job_id in requested]
+        if len(targets) == len(members):
+            # Asked to remove the whole group: keep the suggested survivor.
+            targets = [job_id for job_id in targets if job_id != group["keep_id"]]
+        for job_id in targets:
+            db.update_job(job_id, archived=True)
+            db.log_activity(job_id, "deduped", f"Archived as a duplicate of {group['title']} at {group['company']}")
+            removed += 1
+    return {"removed": removed}
+
+
+@app.post("/api/jobs/detect-remote")
+async def api_detect_remote() -> dict[str, int]:
+    """Fill in unknown remote policies with rule-based detection (no AI).
+
+    Jobs that already have a known policy are never touched. Updated jobs get
+    score_remote / score_total recomputed with their stored role-fit score.
+    """
+    checked = 0
+    updated = 0
+    for job in db.get_all_jobs():
+        if is_known_remote(job.get("remote_policy")):
+            continue
+        checked += 1
+        policy = detect_remote_policy(job.get("location"), job.get("description_raw"))
+        if policy == "unknown":
+            continue
+        job["remote_policy"] = policy
+        db.update_job(job["id"], remote_policy=policy, **rescore_without_ai(job))
+        updated += 1
+    if updated:
+        db.log_activity(None, "remote_detected", f"Remote policy detected for {updated} of {checked} job(s)")
+    return {"checked": checked, "updated": updated}
 
 
 @app.get("/api/jobs/{job_id}")
@@ -242,22 +353,63 @@ async def api_get_job(job_id: int) -> dict[str, Any]:
     job = db.get_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-    return job
+    return _job_out(job)
 
 
 @app.patch("/api/jobs/{job_id}")
-async def api_update_job(job_id: int, payload: JobUpdateRequest) -> dict[str, str]:
-    """Update mutable job fields."""
+async def api_update_job(job_id: int, payload: JobUpdateRequest) -> dict[str, Any]:
+    """Update mutable job fields and return the full updated job object."""
     job = db.get_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    # exclude_unset keeps "field omitted" apart from "field sent as null":
+    # null clears a date, and is ignored for every other field.
+    updates = {
+        k: v for k, v in payload.model_dump(exclude_unset=True).items()
+        if v is not None or k in _CLEARABLE_FIELDS
+    }
     if not updates:
-        return {"status": "noop", "message": "No fields to update"}
+        return _job_out(job)
+
+    # A manual remote-policy change moves score_remote / score_total. Recompute
+    # them without AI (stored role fit is reused), same path as detect-remote.
+    new_policy = updates.get("remote_policy")
+    if new_policy is not None and new_policy != (job.get("remote_policy") or "unknown"):
+        updates.update(rescore_without_ai({**job, "remote_policy": new_policy}))
 
     db.update_job(job_id, **updates)
-    return {"status": "ok", "message": "Job updated"}
+    return _job_out(db.get_job(job_id))
+
+
+_AI_UNAVAILABLE = "AI scoring is currently unavailable. The job was saved without a real score; check your AI provider in Settings and try again."
+
+
+@app.post("/api/jobs/{job_id}/rescore")
+def api_rescore_job(job_id: int) -> dict[str, Any]:
+    """Re-run AI scoring for one job and return the updated job.
+
+    502 when every AI provider fails; the neutral fallback is still saved so
+    the job reads as "not scored". A job whose description is too short to
+    analyse returns 200 with ``score_confidence.role_fit`` false (no AI call
+    is made for it).
+    """
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    with contextlib.suppress(Exception):
+        from modules.scorer import _load_candidate_profile
+        _load_candidate_profile.cache_clear()
+    try:
+        scores = score_job(job)
+        db.update_job(job_id, **scores)
+    except Exception as e:
+        raise _server_error(e) from e
+    if ai_call_failed(scores):
+        logger.warning("Rescore of job %s fell back: all AI providers failed", job_id)
+        raise HTTPException(status_code=502, detail=_AI_UNAVAILABLE)
+    db.log_activity(job_id, "scored", f"Re-scored: {scores['score_total']}")
+    return _job_out(db.get_job(job_id))
 
 
 
@@ -403,20 +555,84 @@ async def api_poll_status() -> dict[str, Any]:
 
 _rescore_state: dict[str, Any] = {}
 
+class RescoreAllRequest(BaseModel):
+    # True => only jobs without a real AI score (cheaper than re-scoring everything).
+    only_unscored: bool = False
+
+
+def _rescore_targets(only_unscored: bool) -> list[dict[str, Any]]:
+    """Jobs a re-score-all run would process."""
+    jobs = db.get_all_jobs(include_archived=True)
+    if only_unscored:
+        jobs = [j for j in jobs if not is_ai_scored(j)]
+    return jobs
+
+
+# The role-fit prompt asks for a small JSON object; ~400 tokens covers it.
+_EST_OUTPUT_TOKENS_PER_JOB = 400
+_MIN_SCORABLE_DESCRIPTION = 50  # mirrors scorer._score_role_fit
+
+
+@app.get("/api/rescore-all/estimate")
+async def api_rescore_estimate(only_unscored: bool = False) -> dict[str, Any]:
+    """Rough token/cost estimate for a re-score-all run. An estimate, not a quote."""
+    from modules.scorer import _load_candidate_profile
+
+    with contextlib.suppress(Exception):
+        _load_candidate_profile.cache_clear()
+    profile = _load_candidate_profile()
+    jobs = _rescore_targets(only_unscored)
+
+    input_tokens = 0
+    ai_jobs = 0
+    for job in jobs:
+        description = job.get("description_raw") or ""
+        if len(description.strip()) < _MIN_SCORABLE_DESCRIPTION:
+            continue  # too short to analyse: scored as a placeholder, no AI call
+        ai_jobs += 1
+        input_tokens += len(build_role_fit_prompt(profile, description)) // 4
+    output_tokens = ai_jobs * _EST_OUTPUT_TOKENS_PER_JOB
+
+    provider, model = ai_client.active_model()
+    cost = ai_client.estimate_cost_usd(model, input_tokens, output_tokens) if provider == "anthropic" else None
+
+    notes = ["Rough estimate: tokens are approximated as characters / 4 and "
+             f"{_EST_OUTPUT_TOKENS_PER_JOB} output tokens per job; actual usage and cost will differ."]
+    if not provider:
+        notes.append("No AI provider is configured, so nothing can be scored yet.")
+    elif cost is None:
+        notes.append(
+            f"No cost estimate for {model or provider}: prices are only built in for Anthropic Claude models."
+        )
+    skipped = len(jobs) - ai_jobs
+    if skipped:
+        notes.append(f"{skipped} job(s) have too little description to analyse and will not use AI.")
+
+    return {
+        "jobs": len(jobs),
+        "model": model,
+        "input_tokens_est": input_tokens,
+        "output_tokens_est": output_tokens,
+        "cost_usd_est": cost,
+        "note": " ".join(notes),
+    }
+
+
 @app.post("/api/rescore-all")
-async def api_rescore_all() -> dict[str, Any]:
-    """Re-score every job with the current weights, comp targets, and profile.
+async def api_rescore_all(payload: RescoreAllRequest | None = None) -> dict[str, Any]:
+    """Re-score jobs with the current weights, comp targets, and profile.
 
     Existing jobs keep their old scores when you change tuning settings; this
     recomputes them. Runs in the background (re-runs the AI role-fit analysis
-    per job) — poll /api/rescore-all/status for progress.
+    per job) — poll /api/rescore-all/status for progress. Body is optional:
+    ``{"only_unscored": true}`` limits the run to jobs without a real AI score.
     """
     global _rescore_state
     # Ensure scoring uses the latest saved profile.
     with contextlib.suppress(Exception):
         from modules.scorer import _load_candidate_profile
         _load_candidate_profile.cache_clear()
-    jobs = db.get_all_jobs(include_archived=True)
+    jobs = _rescore_targets(bool(payload and payload.only_unscored))
     _rescore_state = {"status": "running", "rescored": 0, "total": len(jobs)}
 
     def _run_rescore() -> None:
@@ -851,6 +1067,9 @@ async def api_stats() -> dict[str, Any]:
         "scored": len(scored),
         "unscored": len(jobs) - len(scored),
         "avg_comp": avg_comp,
+        # Unlike the legacy "follow_ups" count, this skips closed-out jobs
+        # (rejected / withdrawn / offer). Same definition as /api/analytics.
+        "follow_ups_due": count_follow_ups_due(jobs, db.today_iso()),
     }
 
 
@@ -894,7 +1113,7 @@ def _build_pipeline_context() -> str:
         f"Status breakdown: {status_summary}",
         f"Top companies: {top_companies}",
         "",
-        "TOP 30 JOBS BY SCORE (title | company | score | status | remote | comp):",
+        "TOP 30 JOBS BY SCORE (id | title | company | score | status | remote | comp):",
     ]
     sorted_jobs = sorted(
         jobs, key=lambda x: (is_ai_scored(x), x.get("score_total") or 0), reverse=True
@@ -907,14 +1126,17 @@ def _build_pipeline_context() -> str:
         remote = j.get("remote_policy") or "unknown"
         tc = j.get("salary_estimated_tc") or j.get("salary_posted_max") or 0
         comp_str = f"${float(tc):,.0f}" if tc else "N/A"
-        lines.append(f"- {title} | {company} | {score_str} | {status} | {remote} | {comp_str}")
+        lines.append(f"- id {j.get('id')} | {title} | {company} | {score_str} | {status} | {remote} | {comp_str}")
 
     applied = [j for j in jobs if (j.get("status") or "").lower() in ("applied", "screen", "interview", "offer")]
     if applied:
         lines.append("\nACTIVE APPLICATIONS:")
         for j in applied:
             score_str = f"{float(j.get('score_total') or 0):.0f}" if is_ai_scored(j) else "not scored"
-            lines.append(f"- {j.get('title')} at {j.get('company')} — status: {j.get('status')}, score: {score_str}")
+            lines.append(
+                f"- id {j.get('id')} | {j.get('title')} at {j.get('company')} — "
+                f"status: {j.get('status')}, score: {score_str}"
+            )
 
     return "\n".join(lines)
 
@@ -943,6 +1165,10 @@ def api_chat(payload: ChatRequest) -> dict[str, str]:
         "- For follow-up suggestions, consider status, score, and time since last activity\n"
         "- For strategy advice, consider pipeline health (conversion rates, score distribution, timing)\n"
         "- Use markdown formatting: **bold** for emphasis, bullet points for lists\n"
+        "- Whenever you mention a job from the data, write it as a markdown link of the exact form "
+        "[Job title](job:ID), using that job's id from the pipeline context, e.g. "
+        "[Senior Security Engineer](job:42). Use only ids that appear in the data; never invent one\n"
+        "- A job marked 'not scored' has no real score yet: say so instead of quoting a number\n"
         "- Be concise but thorough — quality over brevity\n"
         "- If the question is about a specific company, provide company-specific insights\n"
         "- End every response with 1-2 suggested follow-up questions the user might want to ask\n\n"
@@ -992,7 +1218,68 @@ async def api_analytics() -> dict[str, Any]:
         "score_buckets": buckets,
         "unscored": unscored,
         "total": len(jobs),
+        **build_insights(jobs, db.get_status_history(), db.today_iso()),
     }
+
+
+# --- Onboarding ---
+
+_ONBOARDING_DISMISSED_KEY = "onboarding_dismissed"
+
+
+def _customized(path: Path, example_name: str) -> bool:
+    """True when the user's JSON file exists, parses, and differs from its example.
+
+    A missing or unreadable file is not customized. If the example file itself
+    is missing there is nothing to compare against, so any valid file counts.
+    """
+    import json
+    try:
+        with open(path, encoding="utf-8") as f:
+            mine = json.load(f)
+    except Exception:
+        return False
+    try:
+        with open(BASE_DIR / example_name, encoding="utf-8") as f:
+            example = json.load(f)
+    except Exception:
+        return True
+    return mine != example
+
+
+def _onboarding_status() -> dict[str, bool]:
+    steps = {
+        "profile_customized": _customized(CANDIDATE_PROFILE_PATH, "candidate_profile.example.json"),
+        "resume_customized": _customized(MASTER_RESUME_PATH, "master_resume.example.json"),
+        "ai_connected": bool(ai_client._has_configured_provider()),
+        "search_configured": _customized(SEARCH_CONFIG_PATH, "search_config.example.json"),
+        "has_jobs": bool(db.has_real_jobs()),
+    }
+    return {
+        **steps,
+        "complete": all(steps.values()),
+        "dismissed": db.get_meta(_ONBOARDING_DISMISSED_KEY) == "1",
+    }
+
+
+@app.get("/api/onboarding/status")
+async def api_onboarding_status() -> dict[str, bool]:
+    """First-run checklist state for the UI."""
+    return _onboarding_status()
+
+
+@app.post("/api/onboarding/dismiss")
+async def api_onboarding_dismiss() -> dict[str, bool]:
+    """Hide the onboarding checklist. Returns the updated status."""
+    db.set_meta(_ONBOARDING_DISMISSED_KEY, "1")
+    return _onboarding_status()
+
+
+@app.post("/api/onboarding/reset")
+async def api_onboarding_reset() -> dict[str, bool]:
+    """Show the onboarding checklist again. Returns the updated status."""
+    db.set_meta(_ONBOARDING_DISMISSED_KEY, None)
+    return _onboarding_status()
 
 # --- Settings Endpoints ---
 

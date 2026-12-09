@@ -288,6 +288,45 @@ def _has_configured_provider() -> bool:
     return bool(config.anthropic_available() or config.GOOGLE_API_KEY or config.OPENAI_API_KEY)
 
 
+_MODEL_CONFIG_ATTR = {
+    "anthropic": "CLAUDE_MODEL",
+    "gemini": "GEMINI_MODEL",
+    "openai": "GPT_MODEL",
+    "ollama": "OLLAMA_MODEL",
+}
+
+
+def active_model() -> tuple[str, str]:
+    """(provider name, model id) the next ``call_ai`` would try first.
+
+    That is the first available provider in the fallback chain. Returns
+    ``("", "")`` when no provider is available.
+    """
+    import config
+    for provider in _build_provider_chain():
+        if provider.is_available():
+            return provider.name, str(getattr(config, _MODEL_CONFIG_ATTR.get(provider.name, ""), "") or "")
+    return "", ""
+
+
+# Rough list prices in USD per 1M tokens (input, output), Anthropic models only.
+# Used for a pre-run cost ESTIMATE; not a billing source of truth.
+ANTHROPIC_PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
+    "claude-opus-5-5": (4.0, 20.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-fable-5-2": (8.0, 40.0),
+}
+
+
+def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """Estimated USD cost for a token count, or None when the model has no price entry."""
+    price = ANTHROPIC_PRICES_PER_MTOK.get(model)
+    if price is None:
+        return None
+    return round((input_tokens * price[0] + output_tokens * price[1]) / 1_000_000, 4)
+
+
 # ---------------------------------------------------------------------------
 # Public API (unchanged signatures)
 # ---------------------------------------------------------------------------
