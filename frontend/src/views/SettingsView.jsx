@@ -7,6 +7,7 @@ import SearchFields from '../components/settings/SearchFields';
 import ProviderConnection, { KeyField, KeyTest } from '../components/settings/AiProviderFields';
 import RescorePanel from '../components/settings/RescorePanel';
 import ResumeEditor, { ResumeSummary, ResumeUpload } from '../components/ResumeForm';
+import ResumeAtsCard from '../components/resume/ResumeAtsCard';
 import { Group, TextField } from '../components/settings/Fields';
 import useKeyTests from '../components/settings/useKeyTests';
 import {
@@ -285,6 +286,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
           onChange={(resume) => setForm((f) => ({ ...f, resume }))}
           onValidityChange={setResumeValid}
         />
+        <ResumeAtsCard />
       </div>
 
       <div role="tabpanel" id="settings-panel-scoring" aria-labelledby="settings-tab-scoring" hidden={tab !== 'scoring'} tabIndex={0} className={`rounded-lg space-y-8 ${FOCUS_RING}`}>

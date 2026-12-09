@@ -9,6 +9,7 @@ import DateField from '../components/job/DateField';
 import FollowUpPopover from '../components/job/FollowUpPopover';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
+import AtsPanel from '../components/resume/AtsPanel';
 
 const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
   const [job, setJob] = useState(initialJob);
@@ -178,7 +179,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
     primaryAction !== 'tailor' && { key: 'tailor', label: tailoring ? 'Tailoring…' : 'Tailor Resume', icon: FileText, busy: tailoring, onSelect: handleTailor },
     { key: 'cover', label: generatingCover ? 'Generating…' : 'Cover Letter', icon: FileText, busy: generatingCover, onSelect: handleCoverLetter },
     primaryAction !== 'prep' && { key: 'prep', label: 'Interview Prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
-    job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/resume.docx`, download: true },
+    job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
     job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => window.open(job.url, '_blank') },
     { key: 'delete', label: 'Delete', icon: Trash2, destructive: true, separated: true, onSelect: handleDelete },
@@ -352,7 +353,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
       {/* Content Tabs */}
       <div>
         <div className="flex items-center gap-7 overflow-x-auto mb-8 border-b border-hairline">
-          {['Description', 'Company Intel', 'Contacts', 'Notes', 'Interview Prep', 'Activity'].map((tab) => (
+          {['Description', 'ATS Check', 'Company Intel', 'Contacts', 'Notes', 'Interview Prep', 'Activity'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -369,6 +370,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
         </div>
 
         {/* Tab Content Panels (showing Intel as example) */}
+        {activeTab === 'ATS Check' && <AtsPanel jobId={job.id} onChanged={refreshJob} />}
+
         {activeTab === 'Company Intel' && (
           <div className="text-slate-300 text-sm leading-relaxed space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
             {(() => {

@@ -259,3 +259,33 @@ class TestFilename:
         name = ats.resume_filename({"contact": {"name": "../../etc/passwd\\x"}})
         assert "/" not in name and "\\" not in name and ".." not in name
         assert ats.resume_filename({}) == "Resume.docx"
+
+
+class TestKeywordNoise:
+    JOB = {
+        "title": "Staff Engineer", "company": "Anthropic", "location": "Los Angeles, CA",
+        "description_raw": (
+            "&lt;p&gt;Build agent harnesses in Python and Kubernetes.&amp;nbsp;You will own Terraform modules.&lt;/p&gt;"
+            "&lt;p&gt;Visit anthropic.com to learn more. Kubernetes experience matters.&lt;/p&gt;"
+            "&lt;p&gt;The annual salary range is $300,000 OTE.&lt;/p&gt;"
+            "&lt;p&gt;We consider applicants under the Los Angeles Fair Chance Ordinance. Fair chance hiring.&lt;/p&gt;"
+        ),
+        "score_breakdown": {"role_fit": {"ai_scored": True, "matching_skills": ["Python"],
+                                         "missing_skills": ["Rust", "MCP proficiency (not in profile)",
+                                                            "Large-scale distributed infrastructure operations and on-call"]}},
+    }
+
+    def test_boilerplate_entities_and_domains_are_not_keywords(self):
+        from modules.ats import extract_keywords
+
+        terms = {k["term"].lower() for k in extract_keywords(self.JOB)}
+        for junk in ("nbsp", "anthropic.com", "ote", "fair chance", "chance ordinance", "los angeles", "salary"):
+            assert junk not in terms, junk
+        assert {"python", "kubernetes", "terraform"} <= terms
+
+    def test_ai_analysis_skills_are_used_when_short(self):
+        from modules.ats import extract_keywords
+
+        terms = [k["term"] for k in extract_keywords(self.JOB)]
+        assert "Rust" in terms and "MCP proficiency" in terms
+        assert not any("on-call" in t for t in terms)

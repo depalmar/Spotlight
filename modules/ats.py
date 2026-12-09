@@ -33,6 +33,8 @@ particular employer's system will rank the résumé.
 from __future__ import annotations
 
 import contextlib
+import html
+import json
 import logging
 import re
 import tempfile
@@ -48,6 +50,7 @@ WEIGHTS_NO_JOB: dict[str, float] = {"format": 0.60, "sections": 0.40}
 
 MAX_KEYWORDS = 25
 MAX_FREQUENCY_TERMS = 8
+MIN_SKILLS_BEFORE_TERMS = 6  # with this many skills, skip frequency terms
 
 # A bracketed fill-in such as [X%] or [N users] left by a suggested rewrite.
 PLACEHOLDER_RE = re.compile(r"\[[^\[\]\n]{1,40}\]")
@@ -298,13 +301,58 @@ def resume_text(resume: dict[str, Any]) -> str:
 _TAG_RE = re.compile(r"<[^>]{0,2000}>")
 
 
+# Lines that are about the employer's hiring process, pay or legal notices rather
+# than the role. Their words must not be offered as résumé keywords.
+_BOILERPLATE_RE = re.compile(
+    r"equal opportunity|fair chance|ordinance|accommodat|visa|sponsor|background check|"
+    r"e-?verify|annual (?:base )?salary|salary range|compensation|\bOTE\b|on-target earnings|"
+    r"benefits|equity|401\(?k|parental leave|paid time off|\bPTO\b|recruit(?:er|ing|ment)|"
+    r"apply (?:now|today|here)|how we'?re different|come work with us|privacy (?:policy|notice)|"
+    r"protected (?:class|veteran|characteristic)|regardless of|without regard to|"
+    r"deadline to apply|in[- ]office|office (?:location|policy)|location-based|relocat",
+    re.IGNORECASE,
+)
+# anthropic.com, jobs.example.io, someone@example.com, https://...
+_DOMAIN_RE = re.compile(r"^(?:https?://)?(?:[\w-]+\.)+(?:com|org|net|io|ai|co|dev|edu|gov|jobs|app|us|uk)(?:/.*)?$", re.IGNORECASE)
+
+
 def _strip_html(text: str) -> str:
+    """Plain text from scraped HTML: entities decoded (twice, for double-escaped
+    markup like ``&amp;nbsp;`` / ``&lt;p&gt;``), tags removed, block ends kept as line breaks."""
+    text = html.unescape(html.unescape(text)).replace("\xa0", " ")
+    text = re.sub(r"(?i)</(?:p|li|div|h[1-6]|ul|ol|tr)>|<br\s*/?>", "\n", text)
     return _TAG_RE.sub(" ", text)
+
+
+def _role_text(text: str) -> str:
+    """Drop boilerplate lines (legal notices, pay, benefits, how to apply)."""
+    return "\n".join(line for line in text.splitlines() if not _BOILERPLATE_RE.search(line))
+
+
+def _analysis_skills(job: dict[str, Any]) -> list[str]:
+    """Short skill names from the stored AI role-fit analysis (matched and missing)."""
+    breakdown = job.get("score_breakdown")
+    if isinstance(breakdown, str):
+        try:
+            breakdown = json.loads(breakdown)
+        except ValueError:
+            return []
+    role_fit = breakdown.get("role_fit") if isinstance(breakdown, dict) else None
+    if not isinstance(role_fit, dict) or role_fit.get("ai_scored") is False:
+        return []
+    out: list[str] = []
+    for key in ("matching_skills", "missing_skills"):
+        for item in _as_list(role_fit.get(key)):
+            if isinstance(item, str):
+                name = re.sub(r"\s*\([^)]*\)", "", item).strip()  # drop "(not explicitly in profile)"
+                if name and len(name.split()) <= 3:
+                    out.append(name)
+    return out
 
 
 def _is_tech_shaped(tok: str) -> bool:
     """Acronyms and tokens with internal punctuation, digits or camel case."""
-    if tok.isdigit() or len(tok) < 2:
+    if tok.isdigit() or len(tok) < 2 or _DOMAIN_RE.match(tok):
         return False
     if tok.isupper() and tok.isalpha():
         return 2 <= len(tok) <= 6 and tok not in _ACRONYM_STOP
@@ -349,8 +397,14 @@ def extract_keywords(job: dict[str, Any] | None, limit: int = MAX_KEYWORDS) -> l
             else:
                 free_text.append(item)
 
+    # Skills the AI role-fit analysis already pulled out of this posting are the
+    # cleanest keywords available; whether the résumé has them is still checked
+    # against the résumé text, not taken from the analysis.
+    for item in _analysis_skills(job):
+        add(item, "skill")
+
     description = job.get("description_raw") or job.get("description") or ""
-    text = _strip_html(str(description)) + "\n" + "\n".join(free_text)
+    text = _role_text(_strip_html(str(description))) + "\n" + "\n".join(free_text)
 
     # Words from the employer's name / location / title are not skills.
     exclude = {
@@ -403,6 +457,10 @@ def extract_keywords(job: dict[str, Any] | None, limit: int = MAX_KEYWORDS) -> l
             terms.append((n, low))
     added_terms = 0
     phrase_words: set[str] = set()
+    # Repeated ordinary words ("understand", "market") are a poor stand-in for
+    # skills, so they are only a fallback when few real skills were found.
+    if len(order) >= MIN_SKILLS_BEFORE_TERMS:
+        terms = [t for t in terms if " " in t[1]]  # keep repeated two-word phrases
     for _score, phrase in sorted(terms, key=lambda t: (-t[0], " " not in t[1], t[1])):
         if added_terms >= MAX_FREQUENCY_TERMS:
             break

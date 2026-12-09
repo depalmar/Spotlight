@@ -252,3 +252,27 @@ class TestAuth:
             ]:
                 assert getattr(c, method)(path).status_code == 401, path
             assert c.get("/api/resume/ats", headers={"X-API-Secret": "s3cret"}).status_code == 200
+
+
+class TestTailoringFile:
+    def test_structured_tailoring_file_wins_over_notes(self, client, job_id):
+        import api
+
+        api.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        (api.OUTPUT_DIR / f"tailoring_{job_id}.json").write_text(
+            '{"tailored_summary": "Backend engineer building Python microservices with Terraform.", '
+            '"bullets_to_emphasize": ["Designed event-driven architecture reducing latency by 40%."]}',
+            encoding="utf-8",
+        )
+        db.update_job(job_id, tailoring_notes="=== Tailored for: X ===\n\n📋 TAILORED SUMMARY\nSomething older.\n")
+        res = client.get(f"/api/jobs/{job_id}/ats-resume.docx")
+        text = "\n".join(p.text for p in Document(io.BytesIO(res.content)).paragraphs)
+        assert "Backend engineer building Python microservices with Terraform." in text
+        assert "Something older." not in text
+        assert text.index("Designed event-driven") < text.index("Responsible for the backend team")
+
+    def test_tests_never_write_to_the_real_output_folder(self):
+        import api
+        import config
+
+        assert api.OUTPUT_DIR != config.OUTPUT_DIR

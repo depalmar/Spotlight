@@ -111,12 +111,30 @@ def _tailoring_from_notes(notes: str | None) -> tuple[str | None, list[str]]:
     return summary, featured
 
 
+def _tailoring_from_file(job_id: int) -> tuple[str | None, list[str]]:
+    """The structured result the Tailor action saved to ``output/tailoring_<id>.json``."""
+    import api
+
+    try:
+        data = json.loads((api.OUTPUT_DIR / f"tailoring_{int(job_id)}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, []
+    if not isinstance(data, dict):
+        return None, []
+    summary = data.get("tailored_summary")
+    featured = [str(b) for b in data.get("bullets_to_emphasize") or [] if isinstance(b, str)]
+    return (summary.strip() or None) if isinstance(summary, str) else None, featured
+
+
 def _job_resume(job: dict[str, Any], master: dict[str, Any]) -> dict[str, Any]:
     """Master résumé + the job's saved tailoring (summary, bullet order) + accepted rewrites."""
     from modules.tailor import _summary_is_supported, apply_overrides
 
     base = dict(master)
-    summary, featured = _tailoring_from_notes(job.get("tailoring_notes"))
+    summary, featured = _tailoring_from_file(job["id"])
+    if summary is None and not featured:
+        # Jobs tailored before the structured file existed.
+        summary, featured = _tailoring_from_notes(job.get("tailoring_notes"))
     if summary and _summary_is_supported(summary, master, job):
         base["summary"] = summary
     if featured:

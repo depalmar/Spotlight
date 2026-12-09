@@ -95,7 +95,6 @@ Everything under `/api/*` is covered by the `_require_api_secret` middleware. Ag
 - `GET /api/analytics` adds `next_actions`, `confidence`, `role_fit_buckets`, `skills`, `coverage`, `funnel`, `top_matches`; `GET /api/stats` adds `follow_ups_due`.
 - `GET /api/onboarding/status`, `POST /api/onboarding/dismiss|reset` (dismissed flag stored in `schema_meta`).
 - Chat context lists job ids; the system prompt asks for `[Job title](job:ID)` links.
-||||||| parent of bd1f0e3 (feat: ATS resume builder using the vendored ResumeSkills pack)
 
 
 ## ATS Résumé Builder
