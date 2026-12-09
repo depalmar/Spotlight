@@ -259,3 +259,15 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.
+
+## ATS résumé builder
+
+Each job has an ATS check and an optional "stronger bullets" pass.
+
+- **ATS check (no AI).** `GET /api/jobs/{id}/ats` compares the résumé for that job with the posting and returns a 0-100 score, the posting keywords found and not found in the résumé, and pass/fail format and section checks. `GET /api/resume/ats` runs the format and section checks on the master résumé alone.
+- **Score.** `round(0.60 x keyword match + 0.25 x format checks passed + 0.15 x section checks passed)`. With no job description the keyword part is dropped: `round(0.60 x format + 0.40 x sections)`. Keywords come from the job's `tech_stack` and short `requirements` entries plus skill-like and repeated terms in the description; a keyword counts when it (or a known alias such as `k8s` for `Kubernetes`) appears as whole words in the résumé. The score is Spotlight's own checklist, not a prediction of any employer's system. Details: `modules/ats.py`.
+- **.docx output.** The generated résumé is a single column of plain paragraphs: no tables, text boxes, images, page header or footer; contact details in the body; Calibri 10 pt (headings 12 pt, name 16 pt); standard section headings; dates written as `MM/YYYY`. `GET /api/jobs/{id}/ats-resume.docx` downloads it as `First_Last_Resume.docx`.
+- **Stronger bullets (AI, opt-in).** `POST /api/jobs/{id}/resume-suggestions` proposes rewordings of existing bullets. The model may not add facts; a validator drops any suggestion that introduces a number, tool or name that is not already in your résumé. Where a metric would help, the suggestion carries a placeholder such as `[X%]` for you to fill in. Nothing is applied until you accept it; accepted wording is stored per job (`resume_overrides` table, `GET`/`PUT /api/jobs/{id}/resume-overrides`) and never written to `master_resume.json`. Export is blocked while a placeholder remains.
+- **Tailoring** still only rewrites the summary and reorders existing bullets and skills.
+
+ATS guidance adapted from [ResumeSkills](https://github.com/Paramchoudhary/ResumeSkills) (MIT). The skill files are vendored unmodified in `vendor/resume-skills/` at a pinned commit together with their MIT licence, and stay MIT; update them with `python scripts/update_resume_skills.py`. They are used as reference text inside AI system prompts, below which Spotlight's own rules take precedence.

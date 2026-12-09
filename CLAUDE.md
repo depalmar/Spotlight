@@ -95,3 +95,16 @@ Everything under `/api/*` is covered by the `_require_api_secret` middleware. Ag
 - `GET /api/analytics` adds `next_actions`, `confidence`, `role_fit_buckets`, `skills`, `coverage`, `funnel`, `top_matches`; `GET /api/stats` adds `follow_ups_due`.
 - `GET /api/onboarding/status`, `POST /api/onboarding/dismiss|reset` (dismissed flag stored in `schema_meta`).
 - Chat context lists job ids; the system prompt asks for `[Job title](job:ID)` links.
+||||||| parent of bd1f0e3 (feat: ATS resume builder using the vendored ResumeSkills pack)
+
+
+## ATS Résumé Builder
+
+- `vendor/resume-skills/` is a pinned, unmodified copy of github.com/Paramchoudhary/ResumeSkills (MIT; licence file kept alongside; the files stay MIT). Do not edit it; update with `python scripts/update_resume_skills.py` and review the diff, because the text goes into system prompts.
+- `modules/resume_skills.py`: `load_skill(name)` (name must match the directory listing), `list_skills()`, `skill_guidance(*names, max_chars=)` returns a delimited reference block for a SYSTEM prompt; app rules go after it. Agent-only sections, number-estimation advice and unsourced statistics are stripped. Never show such statistics in the UI.
+- `modules/ats.py`: `ats_report(resume, job)` is deterministic (no AI). Score = 0.60 keywords + 0.25 format + 0.15 sections (0.60 format + 0.40 sections without job keywords). It also renders the résumé with `generate_resume_docx` and inspects that file.
+- `modules/tailor.py`: auto-tailoring rewrites the summary and REORDERS bullets and skills only; `_validate_tailored` enforces it (also filters `priority_keywords`, validates `skills_order`, and reverts a summary that adds a number or job skill the master résumé lacks). `generate_resume_docx` must keep passing `ats.inspect_docx` (no tables, headers/footers, images, text boxes; standard fonts).
+- `modules/resume_suggestions.py`: suggestions are never applied automatically. `validate_suggestion` drops anything with a number not in the original bullet (outside a `[placeholder]`), a new capitalised/tech-shaped term, or a job skill the résumé lacks.
+- Accepted rewrites are per job: table `resume_overrides` (functions at the end of `db.py`), applied by `tailor.apply_overrides`; never write them to `master_resume.json`. A remaining `[placeholder]` blocks .docx export (`PlaceholderError` / HTTP 409).
+- Endpoints live in `api_resume.py` (an `APIRouter` included by `api.py`): `/api/jobs/{id}/ats`, `/resume-suggestions`, `/resume-overrides`, `/ats-resume.docx`, `/api/resume/ats`, `/api/resume-skills`.
+- UI: `frontend/src/components/resume/` (`AtsPanel`, `ResumeAtsCard`, pure helpers in `atsHelpers.js`).

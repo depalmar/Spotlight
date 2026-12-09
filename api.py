@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 import db
+from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
 from modules import ai_client
 from modules.ai_client import call_ai, call_ai_json
@@ -59,6 +60,7 @@ _RATE_LIMIT = 30  # max requests
 _RATE_WINDOW = 60  # per seconds
 
 app = FastAPI(title="Spotlight Webhook API")
+app.include_router(resume_router)
 
 app.add_middleware(
     CORSMiddleware,
