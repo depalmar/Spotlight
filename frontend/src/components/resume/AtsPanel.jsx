@@ -83,11 +83,11 @@ export const SuggestionCard = ({ suggestion, onAccept, onDismiss, busy = false }
       <div className="text-xs font-semibold text-ink-2">{bulletLabel(suggestion)}</div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-2">Current bullet</div>
+          <div className="text-xs font-semibold text-ink-2">Current bullet</div>
           <p className="mt-1 text-sm leading-relaxed text-ink break-words">{suggestion.original}</p>
         </div>
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-2">Suggestion</div>
+          <div className="text-xs font-semibold text-ink-2">Suggestion</div>
           <p className="mt-1 text-sm leading-relaxed text-ink break-words">{suggestion.suggestion}</p>
         </div>
       </div>
@@ -332,7 +332,7 @@ const AtsPanel = ({ jobId, onChanged, initialReport = null, initialOverrides = n
           </a>
         )}
         <p className="text-xs text-ink-2">
-          Saved as First_Last_Resume.docx with your accepted wording and the tailored summary, if you ran Tailor Resume.
+          Saved as First_Last_Resume.docx with your accepted wording and the tailored summary, if you ran Tailor résumé.
         </p>
       </section>
 

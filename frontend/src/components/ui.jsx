@@ -9,11 +9,11 @@ import { API_BASE } from '../lib';
 // callers keep their own onClick/value/handlers — these only standardise looks.
 // ===========================================================================
 
-const BTN_SIZES = { md: 'h-9 text-sm', sm: 'h-8 text-[12px]' };
+const BTN_SIZES = { md: 'h-9 text-sm', sm: 'h-8 text-xs' };
 const BTN_VARIANTS = {
   primary: 'px-4 bg-blue-500 hover:bg-blue-600 text-white',
-  secondary: 'px-4 bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-slate-700/60',
-  ghost: 'px-3 text-ink-2 hover:text-white hover:bg-slate-800/60',
+  secondary: 'px-4 bg-surface-3 hover:bg-surface-3 text-ink border border-hairline-strong',
+  ghost: 'px-3 text-ink-2 hover:text-white hover:bg-surface-3',
   danger: 'px-4 text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30',
 };
 
@@ -37,7 +37,7 @@ export const Button = ({
 );
 
 const FIELD_CONTROL =
-  'w-full h-9 px-3 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
+  'w-full h-9 px-3 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
 
 // Labelled control: input (default), textarea, or native select with custom chevron.
 export const Field = ({
@@ -80,7 +80,7 @@ export const Field = ({
   }
   return (
     <div className={containerClassName}>
-      {label && <label className="block text-sm font-medium text-slate-300 mb-1.5">{label}</label>}
+      {label && <label className="block text-sm font-medium text-ink-soft mb-1.5">{label}</label>}
       {control}
       {error ? (
         <p className="text-xs text-rose-400 mt-1.5">{error}</p>
@@ -189,7 +189,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
         className={`flex items-center gap-2 h-9 px-3 text-sm rounded-lg transition-colors cursor-pointer min-w-[130px] justify-between border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
           open || (multiple && selected.length > 0)
             ? 'text-blue-300 border-blue-500/30 bg-blue-500/10'
-            : 'text-slate-300 hover:text-white border-transparent hover:bg-slate-800/50'
+            : 'text-ink-soft hover:text-white border-transparent hover:bg-surface-3'
         }`}
       >
         <span className="truncate">{label}</span>
@@ -219,12 +219,12 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
                 tabIndex={i === active ? 0 : -1}
                 onClick={() => choose(val)}
                 onFocus={() => setActive(i)}
-                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors focus:outline-hidden focus-visible:bg-slate-700/80 ${
-                  isSelected ? 'text-blue-300 bg-blue-500/10' : 'text-slate-300 hover:bg-slate-700/60 hover:text-white'
+                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors focus:outline-hidden focus-visible:bg-hairline-strong ${
+                  isSelected ? 'text-blue-300 bg-blue-500/10' : 'text-ink-soft hover:bg-hairline-strong hover:text-white'
                 }`}
               >
                 {multiple && (
-                  <span aria-hidden="true" className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-500 border-blue-500' : 'border-slate-500'}`}>
+                  <span aria-hidden="true" className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-500 border-blue-500' : 'border-hairline-strong'}`}>
                     {isSelected && <Check size={10} className="text-white" />}
                   </span>
                 )}
@@ -233,7 +233,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
             );
           })}
           {multiple && selected.length > 0 && (
-            <button type="button" onClick={() => { onChange([]); }} className="w-full text-left px-4 py-2 text-xs text-ink-2 hover:text-slate-200 border-t border-hairline mt-1 transition-colors">
+            <button type="button" onClick={() => { onChange([]); }} className="w-full text-left px-4 py-2 text-xs text-ink-2 hover:text-ink border-t border-hairline mt-1 transition-colors">
               Clear all
             </button>
           )}
@@ -261,7 +261,7 @@ export class ErrorBoundary extends React.Component {
       return (
         <div className="p-8 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-200">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><AlertCircle size={24} /> Something went wrong</h2>
-          <pre className="text-sm bg-slate-950/50 p-4 rounded-xl overflow-auto border border-slate-800">
+          <pre className="text-sm bg-canvas p-4 rounded-xl overflow-auto border border-hairline">
             {this.state.error?.toString()}
           </pre>
           <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-rose-500 text-white rounded-lg text-sm font-medium hover:bg-rose-600 transition-colors">
@@ -280,7 +280,7 @@ export class ErrorBoundary extends React.Component {
 
 export const Badge = ({ children, variant = 'default' }) => {
   const variants = {
-    default: 'bg-slate-800/70 text-slate-300 border-slate-700/60',
+    default: 'bg-surface-3 text-ink-soft border-hairline-strong',
     success: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
     warning: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
     primary: 'bg-blue-500/10 text-blue-300 border-blue-500/25',
@@ -290,7 +290,7 @@ export const Badge = ({ children, variant = 'default' }) => {
     interview: 'bg-violet-500/10 text-violet-300 border-violet-500/25',
     offer: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
     rejected: 'bg-rose-500/10 text-rose-300 border-rose-500/25',
-    withdrawn: 'bg-slate-800/40 text-slate-300 border-slate-700/40',
+    withdrawn: 'bg-surface-3 text-ink-soft border-hairline-strong',
   };
   return (
     <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${variants[variant] || variants.default}`}>
@@ -302,7 +302,7 @@ export const Badge = ({ children, variant = 'default' }) => {
 export const ScoreBar = ({ score, scored = true }) => {
   if (!scored) {
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border border-slate-700/60 bg-slate-800/50 text-slate-300">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border border-hairline-strong bg-surface-3 text-ink-soft">
         Not scored
       </span>
     );

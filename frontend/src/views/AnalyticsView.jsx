@@ -114,7 +114,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
 
       {/* AI Insights Widget */}
       <div className="p-6 bg-surface border border-hairline rounded-xl">
-        <h2 className="text-sm font-semibold text-blue-300 mb-4 uppercase tracking-[0.12em] flex items-center gap-2">
+        <h2 className="text-sm font-semibold text-blue-300 mb-4 flex items-center gap-2">
           <Zap size={16} className="text-blue-400" aria-hidden="true" /> AI Pipeline Analysis
         </h2>
         {loadingInsights ? (
@@ -122,7 +122,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
             <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Analyzing your pipeline data...
           </div>
         ) : insights ? (
-          <Markdown className="text-sm text-slate-300">{insights}</Markdown>
+          <Markdown className="text-sm text-ink-soft">{insights}</Markdown>
         ) : enoughData ? (
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-sm text-ink-2">Generate an AI summary of your pipeline (one call, about 45 seconds).</span>

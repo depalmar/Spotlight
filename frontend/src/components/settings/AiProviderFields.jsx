@@ -11,9 +11,9 @@ export function KeyField({ label, envKey, env, setEnv, placeholder, hint, childr
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-1.5">
-        <label htmlFor={id} className="text-sm font-medium text-slate-300">{label}</label>
+        <label htmlFor={id} className="text-sm font-medium text-ink-soft">{label}</label>
         <div className="flex items-center gap-3">
-          <span className={`text-xs px-2 py-0.5 rounded-full border ${isSet ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25' : 'bg-slate-800/60 text-ink-2 border-slate-700/60'}`}>
+          <span className={`text-xs px-2 py-0.5 rounded-full border ${isSet ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25' : 'bg-surface-3 text-ink-2 border-hairline-strong'}`}>
             {isSet ? 'Set' : 'Not set'}
           </span>
           {KEY_LINKS[envKey] && (
@@ -66,7 +66,7 @@ export function KeyTest({ provider, tests, label = 'Test saved key', needsSave =
         type="button"
         onClick={() => tests.run(provider)}
         disabled={busy}
-        className={`inline-flex items-center min-h-9 px-3 bg-slate-800/80 hover:bg-slate-700 disabled:opacity-50 text-slate-200 rounded-lg text-xs font-medium border border-slate-700/60 transition-colors ${FOCUS_RING}`}
+        className={`inline-flex items-center min-h-9 px-3 bg-surface-3 hover:bg-hairline-strong disabled:opacity-50 text-ink rounded-lg text-xs font-medium border border-hairline-strong transition-colors ${FOCUS_RING}`}
       >
         {busy ? 'Testing…' : label}
       </button>
@@ -82,7 +82,7 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
   const id = useId();
   return (
     <fieldset className="space-y-3 min-w-0">
-      <legend className="block text-sm font-medium text-slate-300 mb-2">Anthropic (Claude): how to connect</legend>
+      <legend className="block text-sm font-medium text-ink-soft mb-2">Anthropic (Claude): how to connect</legend>
       <div className="flex flex-wrap gap-2">
         {[
           ['api_key', 'API key'],
@@ -92,7 +92,7 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
           return (
             <label
               key={value}
-              className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-slate-700/60 text-slate-300 hover:bg-slate-800/50'}`}
+              className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
             >
               <input
                 type="radio"
@@ -119,16 +119,16 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
             {env.ANTHROPIC_CONSOLE_SIGNED_IN === 'true' ? (
               <>
                 <CheckCircle2 size={16} className="text-emerald-400 shrink-0" aria-hidden="true" />
-                <span className="text-slate-200">Sign-in found (profile <code className="font-mono text-xs">{profile}</code>)</span>
+                <span className="text-ink">Sign-in found (profile <code className="font-mono text-xs">{profile}</code>)</span>
               </>
             ) : (
               <>
                 <AlertCircle size={16} className="text-amber-400 shrink-0" aria-hidden="true" />
-                <span className="text-slate-200">No sign-in found (profile <code className="font-mono text-xs">{profile}</code>)</span>
+                <span className="text-ink">No sign-in found (profile <code className="font-mono text-xs">{profile}</code>)</span>
               </>
             )}
           </div>
-          <ol className="list-decimal ml-5 text-sm text-slate-300 space-y-1">
+          <ol className="list-decimal ml-5 text-sm text-ink-soft space-y-1">
             <li>
               Install Anthropic&apos;s <code className="font-mono text-xs">ant</code> CLI (Windows: a zip from{' '}
               <a className={`text-blue-300 hover:text-blue-200 underline rounded-sm ${FOCUS_RING}`} href="https://github.com/anthropics/anthropic-cli/releases" target="_blank" rel="noreferrer">its releases page</a>; macOS: <code className="font-mono text-xs">brew install anthropics/tap/ant</code>).
@@ -181,8 +181,8 @@ export default function ProviderConnection({ provider, env, setEnv, tests = null
   }
   if (provider === 'ollama') {
     return (
-      <div className="rounded-lg border border-hairline bg-surface-2 p-4 text-sm text-slate-300 space-y-2">
-        <p className="font-medium text-slate-200">Ollama runs models on this computer. No key, no billing.</p>
+      <div className="rounded-lg border border-hairline bg-surface-2 p-4 text-sm text-ink-soft space-y-2">
+        <p className="font-medium text-ink">Ollama runs models on this computer. No key, no billing.</p>
         <p>
           Install Ollama, pull a model (<code className="font-mono text-xs">ollama pull llama3.1</code>) and keep it running. Spotlight uses{' '}
           <code className="font-mono text-xs">OLLAMA_BASE_URL</code> and <code className="font-mono text-xs">OLLAMA_MODEL</code> from your <code className="font-mono text-xs">.env</code> file

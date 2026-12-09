@@ -847,35 +847,35 @@ def api_tailor_resume(job_id: int) -> dict[str, Any]:
             )
 
         sections = []
-        sections.append(f"=== Tailored for: {job.get('title', '')} at {job.get('company', '')} ===")
+        sections.append(f"## Tailored for: {job.get('title', '')} at {job.get('company', '')}")
 
         if result.get('tailored_summary'):
-            sections.append(f"\n📋 TAILORED SUMMARY\n{result['tailored_summary']}")
+            sections.append(f"\n### Tailored summary\n{result['tailored_summary']}")
 
         skills = result.get('priority_skills', [])
         if skills:
-            sections.append(f"\n🎯 PRIORITY SKILLS ({len(skills)})\n" + ', '.join(str(s) for s in skills))
+            sections.append(f"\n### Priority skills ({len(skills)})\n" + ', '.join(str(s) for s in skills))
 
         points = result.get('talking_points', [])
         if points:
-            sections.append("\n💬 TALKING POINTS")
+            sections.append("\n### Talking points")
             for i, p in enumerate(points, 1):
-                sections.append(f"  {i}. {p}")
+                sections.append(f"{i}. {p}")
 
         bullets = result.get('bullets_to_emphasize', [])
         if bullets:
-            sections.append("\n📌 BULLETS TO FEATURE")
+            sections.append("\n### Bullets to feature")
             for b in bullets:
-                sections.append(f"  → {b}")
+                sections.append(f"- {b}")
 
         gaps = result.get('gaps_to_address', [])
         if gaps:
-            sections.append("\n⚠️ GAPS TO PREPARE FOR")
+            sections.append("\n### Gaps to prepare for")
             for g in gaps:
-                sections.append(f"  • {g}")
+                sections.append(f"- {g}")
 
         if result.get('application_strategy'):
-            sections.append(f"\n🎯 APPLICATION STRATEGY\n{result['application_strategy']}")
+            sections.append(f"\n### Application strategy\n{result['application_strategy']}")
 
         notes = '\n'.join(sections)
         existing = job.get("tailoring_notes") or ""

@@ -248,7 +248,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
                   aria-current={active ? 'step' : undefined}
                   aria-label={`Step ${i + 1}: ${s.title} (${done && active ? 'done, current' : state})`}
                   className={`w-full min-h-14 px-1.5 py-2 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
-                    active ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline bg-surface text-ink-2 hover:text-slate-200 hover:border-hairline-strong'
+                    active ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline bg-surface text-ink-2 hover:text-ink hover:border-hairline-strong'
                   }`}
                 >
                   <span
@@ -314,17 +314,17 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
         {current.id === 'ai' && (
           <>
             <p className="text-sm text-ink-2">Spotlight uses an AI model to read job posts, score them and write tailored documents. Pick one provider to start; you can add more in Settings.</p>
-            <p className="text-sm text-slate-200 p-3 rounded-lg bg-surface-2 border border-hairline">{BILLING_NOTE}</p>
+            <p className="text-sm text-ink p-3 rounded-lg bg-surface-2 border border-hairline">{BILLING_NOTE}</p>
             {loadWarning('env', 'your current AI settings')}
             <fieldset>
-              <legend className="block text-sm font-medium text-slate-300 mb-2">Provider</legend>
+              <legend className="block text-sm font-medium text-ink-soft mb-2">Provider</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {AI_PROVIDERS.map((p) => {
                   const selected = provider === p.value;
                   return (
                     <label
                       key={p.value}
-                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-slate-700/60 text-slate-300 hover:bg-slate-800/50'}`}
+                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
                     >
                       <input type="radio" name={`${headingId}-provider`} value={p.value} checked={selected} onChange={() => chooseProvider(p.value)} className="accent-blue-500" />
                       {p.label}
@@ -371,13 +371,13 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
               </Button>
             </div>
             <div role="status" className="text-sm">
-              {search.detail && <p className={search.phase === 'done' ? 'text-emerald-300' : 'text-slate-200'}>{search.detail}</p>}
+              {search.detail && <p className={search.phase === 'done' ? 'text-emerald-300' : 'text-ink'}>{search.detail}</p>}
               {search.phase === 'done' && search.total != null && (
-                <p className="text-slate-200 mt-1">You now have {search.total} job{search.total === 1 ? '' : 's'} tracked.</p>
+                <p className="text-ink mt-1">You now have {search.total} job{search.total === 1 ? '' : 's'} tracked.</p>
               )}
             </div>
-            <div className="p-3 rounded-lg bg-surface-2 border border-hairline text-sm text-slate-300">
-              <p className="font-medium text-slate-200">Load demo jobs instead</p>
+            <div className="p-3 rounded-lg bg-surface-2 border border-hairline text-sm text-ink-soft">
+              <p className="font-medium text-ink">Load demo jobs instead</p>
               <p className="mt-1">
                 To try the app with sample data, run <code className="font-mono text-xs px-1 bg-black/30 rounded-sm">python seed_demo.py</code> in the Spotlight folder, then refresh. Remove them later with <code className="font-mono text-xs px-1 bg-black/30 rounded-sm">python seed_demo.py --clear</code>.
               </p>
@@ -387,7 +387,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
               const pending = STEPS.filter((s) => s.id !== 'jobs' && status && !status[s.flag]).map((s) => s.title.toLowerCase());
               if (pending.length === 0) return null;
               return (
-                <p className="p-3 rounded-lg bg-surface-2 border border-hairline text-sm text-slate-200">
+                <p className="p-3 rounded-lg bg-surface-2 border border-hairline text-sm text-ink">
                   You can finish now. Still using example data: {pending.join(', ')}. Scores and generated documents will be based on it until you change it in Settings.
                 </p>
               );

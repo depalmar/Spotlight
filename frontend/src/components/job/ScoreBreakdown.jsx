@@ -38,7 +38,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
             value=""
             disabled={savingRemote}
             onChange={(e) => { if (e.target.value) onSetRemote(e.target.value); }}
-            className={`w-full h-11 px-2 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 disabled:opacity-60 ${FOCUS}`}
+            className={`w-full h-11 px-2 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink disabled:opacity-60 ${FOCUS}`}
           >
             <option value="">{savingRemote ? 'Saving…' : 'Choose…'}</option>
             <option value="remote">Remote</option>
@@ -49,7 +49,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
       ),
     },
     {
-      key: 'role_fit', label: 'Role Fit', weight: '30%', score: job.score_role_fit,
+      key: 'role_fit', label: 'Role fit', weight: '30%', score: job.score_role_fit,
       tip: 'AI match of this role to your profile (skills, target titles) — see the analysis below.',
       missing: roleMissing,
       missingLabel: 'Not scored',
@@ -76,10 +76,10 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
       {factors.map((f) => {
         const score = Math.round(Number(f.score) || 0);
         return (
-          <div key={f.key} className="flex flex-col group bg-slate-900/40 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
+          <div key={f.key} className="flex flex-col group bg-surface-2 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
             <span className="text-xs mb-2 flex items-center justify-between gap-2">
-              <span className="font-medium text-slate-300 group-hover:text-white transition-colors">{f.label} <span className="text-ink-muted font-normal">({f.weight})</span></span>
-              <span title={f.tip} aria-label={`About the ${f.label} score: ${f.tip}`} role="img" className="w-4 h-4 shrink-0 rounded-full bg-slate-800/80 border border-slate-600 flex items-center justify-center text-[9px] text-ink-2 cursor-help">?</span>
+              <span className="font-medium text-ink-soft group-hover:text-white transition-colors">{f.label} <span className="text-ink-muted font-normal">({f.weight})</span></span>
+              <span title={f.tip} aria-label={`About the ${f.label} score: ${f.tip}`} role="img" className="w-4 h-4 shrink-0 rounded-full bg-surface-3 border border-hairline-strong flex items-center justify-center text-xs text-ink-2 cursor-help">?</span>
             </span>
             {f.missing ? (
               <>

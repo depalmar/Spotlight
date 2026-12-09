@@ -18,7 +18,7 @@ function EstimateLine({ estimate }) {
   const parts = [jobsWord(Number(estimate.jobs)), estimate.model ? `model ${estimate.model}` : null, cost].filter(Boolean);
   return (
     <div className="text-sm">
-      <p className="text-slate-100 font-medium">{parts.join(' · ')}</p>
+      <p className="text-ink font-medium">{parts.join(' · ')}</p>
       {(estimate.note || !cost) && (
         <p className="text-ink-2 mt-0.5">{estimate.note || 'No cost estimate is available for this model.'}</p>
       )}
@@ -92,7 +92,7 @@ export default function RescorePanel({ dirty = false }) {
   return (
     <div className="p-4 bg-surface-2 border border-hairline rounded-lg space-y-3">
       <div>
-        <h3 className="text-sm font-medium text-slate-200">Re-score existing jobs</h3>
+        <h3 className="text-sm font-medium text-ink">Re-score existing jobs</h3>
         <p className="text-sm text-ink-2 mt-1">
           Changing weights, compensation targets or your profile doesn&apos;t change scores you already have. Re-scoring runs the AI role-fit analysis again, one call per job.
         </p>
@@ -111,7 +111,7 @@ export default function RescorePanel({ dirty = false }) {
         <div className="space-y-3">
           {haveEstimate ? (
             <fieldset>
-              <legend className="text-sm font-medium text-slate-300 mb-2">Which jobs?</legend>
+              <legend className="text-sm font-medium text-ink-soft mb-2">Which jobs?</legend>
               <div className="flex flex-col sm:flex-row gap-2">
                 {options.map(([value, label, est]) => {
                   const disabled = !est || (value === 'unscored' && Number(est.jobs) === 0);
@@ -119,7 +119,7 @@ export default function RescorePanel({ dirty = false }) {
                   return (
                     <label
                       key={value}
-                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${disabled ? 'opacity-60 cursor-not-allowed border-slate-700/60 text-ink-2' : checked ? 'cursor-pointer border-blue-500/50 bg-blue-500/10 text-white' : 'cursor-pointer border-slate-700/60 text-slate-300 hover:bg-slate-800/50'}`}
+                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${disabled ? 'opacity-60 cursor-not-allowed border-hairline-strong text-ink-2' : checked ? 'cursor-pointer border-blue-500/50 bg-blue-500/10 text-white' : 'cursor-pointer border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
                     >
                       <input type="radio" name={`${id}-scope`} value={value} checked={checked} disabled={disabled} onChange={() => setScope(value)} className="accent-blue-500" />
                       {label}{est ? ` (${est.jobs})` : ''}
@@ -142,7 +142,7 @@ export default function RescorePanel({ dirty = false }) {
 
       {phase === 'running' && (
         <div role="status" className="space-y-2">
-          <p className="flex items-center gap-2 text-sm text-slate-200">
+          <p className="flex items-center gap-2 text-sm text-ink">
             <Loader2 size={15} className="animate-spin" aria-hidden="true" />
             {progress ? `Re-scoring ${progress.rescored} of ${progress.total}…` : 'Starting…'}
           </p>

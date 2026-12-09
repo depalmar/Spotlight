@@ -276,3 +276,15 @@ class TestTailoringFile:
         import config
 
         assert api.OUTPUT_DIR != config.OUTPUT_DIR
+
+
+def test_tailoring_notes_parser_reads_both_formats():
+    from api_resume import _tailoring_from_notes
+
+    old = ("=== Tailored for: X at Y ===\n\n📋 TAILORED SUMMARY\nOld summary here.\n\n"
+           "📌 BULLETS TO FEATURE\n  → First bullet.\n  → Second bullet.\n")
+    new = ("## Tailored for: X at Y\n\n### Tailored summary\nNew summary here.\n\n### Priority skills (1)\nPython\n\n"
+           "### Bullets to feature\n- First bullet.\n- Second bullet.\n\n### Gaps to prepare for\n- A gap, not a bullet.\n")
+    assert _tailoring_from_notes(old) == ("Old summary here.", ["First bullet.", "Second bullet."])
+    assert _tailoring_from_notes(new) == ("New summary here.", ["First bullet.", "Second bullet."])
+    assert _tailoring_from_notes("") == (None, [])

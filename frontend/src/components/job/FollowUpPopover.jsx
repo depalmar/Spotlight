@@ -54,14 +54,14 @@ const FollowUpPopover = ({ value, defaultDate, saving = false, onSave }) => {
           className="absolute left-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] p-4 space-y-3 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
         >
           <div>
-            <label htmlFor={inputId} className="block text-sm font-medium text-slate-300 mb-1.5">Follow-up date</label>
+            <label htmlFor={inputId} className="block text-sm font-medium text-ink-soft mb-1.5">Follow-up date</label>
             <input
               ref={inputRef}
               id={inputId}
               type="date"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              className="w-full h-11 px-3 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70"
+              className="w-full h-11 px-3 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70"
             />
             <p className="text-xs text-ink-2 mt-1.5">
               {current ? `Currently ${formatDay(current)}.` : 'No follow-up set yet.'}

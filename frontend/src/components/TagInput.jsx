@@ -25,12 +25,12 @@ export default function TagInput({ label, hint, values, onChange, placeholder = 
 
   return (
     <div>
-      <label htmlFor={id} className={labelHidden ? 'sr-only' : 'block text-sm font-medium text-slate-300 mb-1.5'}>{label}</label>
-      <div className="flex flex-wrap items-center gap-1.5 min-h-11 p-1.5 rounded-lg bg-slate-900/60 border border-slate-700/60 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/70 transition">
+      <label htmlFor={id} className={labelHidden ? 'sr-only' : 'block text-sm font-medium text-ink-soft mb-1.5'}>{label}</label>
+      <div className="flex flex-wrap items-center gap-1.5 min-h-11 p-1.5 rounded-lg bg-surface-2 border border-hairline-strong focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/70 transition">
         {tags.length > 0 && (
           <ul aria-label={`${label}: ${tags.length} added`} className="contents">
             {tags.map((tag, i) => (
-              <li key={`${tag}-${i}`} className="inline-flex items-center max-w-full rounded-md bg-surface-2 border border-hairline-strong text-sm text-slate-200">
+              <li key={`${tag}-${i}`} className="inline-flex items-center max-w-full rounded-md bg-surface-2 border border-hairline-strong text-sm text-ink">
                 <span className="pl-2 py-1 break-words min-w-0">{tag}</span>
                 <button
                   type="button"
@@ -50,7 +50,7 @@ export default function TagInput({ label, hint, values, onChange, placeholder = 
           value={text}
           placeholder={placeholder}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className="flex-1 min-w-[9rem] h-8 px-1.5 bg-transparent text-sm text-slate-100 placeholder:text-ink-muted focus:outline-hidden"
+          className="flex-1 min-w-[9rem] h-8 px-1.5 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-hidden"
           onChange={(e) => {
             const v = e.target.value;
             // A typed or mobile-keyboard comma commits the tag.
