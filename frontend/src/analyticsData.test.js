@@ -1,0 +1,245 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  describeEstimate,
+  formatDays,
+  num,
+  percent,
+  ratePercent,
+  remoteLabel,
+  shapeBars,
+  shapeBuckets,
+  shapeConfidence,
+  shapeCoverage,
+  shapeFunnel,
+  shapeHeader,
+  shapeNextActions,
+  shapeScatter,
+  shapeSkills,
+  shapeTimeline,
+  shapeTopMatches,
+} from './analyticsData';
+
+describe('num / percent', () => {
+  it('coerces junk to 0', () => {
+    expect(num(undefined)).toBe(0);
+    expect(num(null)).toBe(0);
+    expect(num('abc')).toBe(0);
+    expect(num(-3)).toBe(0);
+    expect(num('7')).toBe(7);
+  });
+
+  it('rounds percentages and survives a zero total', () => {
+    expect(percent(1, 3)).toBe(33);
+    expect(percent(2, 3)).toBe(67);
+    expect(percent(5, 5)).toBe(100);
+    expect(percent(5, 0)).toBe(0);
+    expect(percent(undefined, undefined)).toBe(0);
+  });
+});
+
+describe('missing fields (older backend)', () => {
+  it.each([undefined, null, {}])('returns empty shapes for analytics=%s', (a) => {
+    expect(shapeNextActions(a)).toBeNull();
+    expect(shapeConfidence(a)).toBeNull();
+    expect(shapeBuckets(a?.role_fit_buckets)).toBeNull();
+    expect(shapeSkills(a)).toBeNull();
+    expect(shapeFunnel(a)).toBeNull();
+    expect(shapeCoverage(a)).toBeNull();
+    expect(shapeTopMatches(a)).toEqual([]);
+    expect(shapeHeader(a, undefined)).toEqual({ total: 0, scored: null });
+  });
+
+  it('tolerates wrong types', () => {
+    const a = { next_actions: [], confidence: 'x', skills: 3, funnel: { stages: 'no' }, coverage: [], top_matches: {} };
+    expect(shapeNextActions(a)).toBeNull();
+    expect(shapeConfidence(a)).toBeNull();
+    expect(shapeSkills(a)).toBeNull();
+    expect(shapeFunnel(a)).toBeNull();
+    expect(shapeCoverage(a)).toBeNull();
+    expect(shapeTopMatches(a)).toEqual([]);
+    expect(shapeTimeline(null)).toEqual([]);
+    expect(shapeScatter(undefined)).toEqual([]);
+  });
+});
+
+describe('shapeHeader', () => {
+  it('prefers confidence.scored, then total - unscored, then stats', () => {
+    expect(shapeHeader({ total: 10, unscored: 4, confidence: { scored: 7 } }, {})).toEqual({ total: 10, scored: 7 });
+    expect(shapeHeader({ total: 10, unscored: 4 }, { scored: 1 })).toEqual({ total: 10, scored: 6 });
+    expect(shapeHeader({}, { total: 5, scored: 2 })).toEqual({ total: 5, scored: 2 });
+    expect(shapeHeader({ total: 2, unscored: 9 }, {})).toEqual({ total: 2, scored: 0 });
+  });
+});
+
+describe('shapeNextActions', () => {
+  it('maps counts and defaults absent ones to 0', () => {
+    expect(shapeNextActions({ next_actions: { strong_unapplied: 3, unknown_remote: '2' } })).toEqual({
+      strongUnapplied: 3, followUpsDue: 0, unscored: 0, unknownRemote: 2,
+    });
+  });
+});
+
+describe('shapeConfidence', () => {
+  it('computes the real share per factor, zero totals included', () => {
+    const rows = shapeConfidence({ confidence: { scored: 4, role_fit: { real: 3, placeholder: 1 }, comp: { real: 0, placeholder: 0 } } });
+    expect(rows.map((r) => r.label)).toEqual(['Role fit 30%', 'Remote 40%', 'Company 20%', 'Pay 10%']);
+    expect(rows[0]).toMatchObject({ real: 3, placeholder: 1, total: 4, realPct: 75 });
+    expect(rows[1]).toMatchObject({ real: 0, placeholder: 0, total: 0, realPct: 0 });
+    expect(rows[3]).toMatchObject({ total: 0, realPct: 0 });
+  });
+});
+
+describe('shapeBuckets', () => {
+  it('keeps bucket order, scales to the tallest, and gives zero counts zero height', () => {
+    const out = shapeBuckets({ '80-100': 2, '60-79': 4, '0-19': 0 });
+    expect(out.bars.map((b) => b.bucket)).toEqual(['0-19', '20-39', '40-59', '60-79', '80-100']);
+    expect(out.bars.map((b) => b.heightPct)).toEqual([0, 0, 0, 100, 50]);
+    expect(out.total).toBe(6);
+  });
+
+  it('handles all-zero buckets', () => {
+    const out = shapeBuckets({});
+    expect(out.total).toBe(0);
+    expect(out.bars.every((b) => b.heightPct === 0)).toBe(true);
+  });
+});
+
+describe('shapeBars / shapeSkills', () => {
+  it('sorts, drops junk and zero counts, and caps at the limit', () => {
+    const list = [
+      { skill: 'python', count: 2 }, { skill: 'dfir', count: 8 }, { skill: '', count: 9 },
+      { skill: 'zero', count: 0 }, null, { skill: 'splunk', count: 4 },
+    ];
+    expect(shapeBars(list, 'skill', 2)).toEqual([
+      { label: 'dfir', count: 8, pct: 100 },
+      { label: 'splunk', count: 4, pct: 50 },
+    ]);
+    expect(shapeBars(Array.from({ length: 12 }, (_, i) => ({ skill: `s${i}`, count: i + 1 })), 'skill')).toHaveLength(8);
+  });
+
+  it('shapes partial skills objects', () => {
+    expect(shapeSkills({ skills: { gaps: [{ skill: 'kql', count: 3 }] } })).toEqual({
+      matched: [], gaps: [{ label: 'kql', count: 3, pct: 100 }], distinctGapPhrases: null,
+    });
+  });
+});
+
+describe('shapeFunnel', () => {
+  it('orders stages and keeps null medians and rates as null', () => {
+    const out = shapeFunnel({
+      funnel: {
+        stages: [
+          { stage: 'applied', count: 2, median_days: 3.5, reached: 5 },
+          { stage: 'saved', count: 10, median_days: null, reached: 15 },
+        ],
+        exits: { rejected: 1 },
+        response_rate: null,
+      },
+    });
+    expect(out.stages.map((s) => s.stage)).toEqual(['saved', 'applied', 'screen', 'interview', 'offer']);
+    expect(out.stages[0]).toMatchObject({ label: 'Saved', count: 10, reached: 15, medianDays: null, pct: 100 });
+    expect(out.stages[1]).toMatchObject({ count: 2, medianDays: 3.5, pct: 20 });
+    expect(out.stages[2]).toMatchObject({ count: 0, reached: null, medianDays: null, pct: 0 });
+    expect(out.exits).toEqual({ rejected: 1, withdrawn: 0 });
+    expect(out.responseRate).toBeNull();
+  });
+
+  it('falls back to legacy status_counts', () => {
+    const out = shapeFunnel({ status_counts: { saved: 4, applied: 1, rejected: 2 } });
+    expect(out.stages.map((s) => s.count)).toEqual([4, 1, 0, 0, 0]);
+    expect(out.stages.every((s) => s.reached === null && s.medianDays === null)).toBe(true);
+    expect(out.exits).toEqual({ rejected: 2, withdrawn: 0 });
+  });
+
+  it('reads response rate as a fraction or a percent', () => {
+    expect(ratePercent(0.25)).toBe(25);
+    expect(ratePercent(0)).toBe(0);
+    expect(ratePercent(1)).toBe(100);
+    expect(ratePercent(40)).toBe(40);
+    expect(ratePercent(null)).toBeNull();
+    expect(ratePercent(undefined)).toBeNull();
+    expect(ratePercent('n/a')).toBeNull();
+  });
+
+  it('formats days', () => {
+    expect(formatDays(null)).toBe('—');
+    expect(formatDays(undefined)).toBe('—');
+    expect(formatDays(1)).toBe('1 day');
+    expect(formatDays(0)).toBe('0 days');
+    expect(formatDays(3.46)).toBe('3.5 days');
+  });
+});
+
+describe('shapeCoverage', () => {
+  it('warns when the top two companies exceed 80% of jobs', () => {
+    const out = shapeCoverage({
+      total: 10,
+      coverage: { companies: [{ company: 'A', count: 6 }, { company: 'B', count: 3 }, { company: 'C', count: 1 }], remote: { remote: 2, unknown: 8 } },
+    });
+    expect(out.concentration).toEqual({ pct: 90, names: ['A', 'B'], warn: true });
+    expect(out.remote).toEqual([
+      { key: 'remote', label: 'Remote', count: 2 },
+      { key: 'hybrid', label: 'Hybrid', count: 0 },
+      { key: 'onsite', label: 'On-site', count: 0 },
+      { key: 'unknown', label: 'Unknown', count: 8 },
+    ]);
+  });
+
+  it('does not warn at exactly 80% and uses the listed sum when total is missing', () => {
+    const out = shapeCoverage({ coverage: { companies: [{ company: 'A', count: 5 }, { company: 'B', count: 3 }, { company: 'C', count: 2 }] } });
+    expect(out.concentration).toMatchObject({ pct: 80, warn: false });
+    expect(out.remote).toBeNull();
+  });
+
+  it('has no concentration figure without companies', () => {
+    expect(shapeCoverage({ total: 0, coverage: {} })).toEqual({ companies: [], remote: null, concentration: null });
+  });
+});
+
+describe('shapeTopMatches', () => {
+  it('rounds scores and flags unknown remote policy', () => {
+    const out = shapeTopMatches({
+      top_matches: [
+        { id: 1, title: 'IR Lead', company: 'Acme', score_role_fit: 82.4, score_total: 77.6, remote_policy: 'remote', status: 'saved' },
+        { id: 2, title: '', company: null, score_role_fit: null, remote_policy: null },
+        { title: 'no id' },
+      ],
+    });
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ roleFit: 82, total: 78, remote: 'Remote', remoteUnknown: false });
+    expect(out[1]).toMatchObject({ title: 'Untitled role', company: '', roleFit: null, total: null, remote: 'Unknown', remoteUnknown: true });
+    expect(remoteLabel('onsite')).toBe('On-site');
+    expect(remoteLabel('UNKNOWN')).toBe('Unknown');
+  });
+});
+
+describe('jobs-derived charts', () => {
+  it('counts jobs per day in date order', () => {
+    const jobs = [{ created_at: '2026-12-02T10:00:00' }, { created_at: '2026-12-01 09:00' }, { created_at: '2026-12-02T11:00:00' }, {}];
+    expect(shapeTimeline(jobs)).toEqual([{ date: '2026-12-01', count: 1 }, { date: '2026-12-02', count: 2 }]);
+  });
+
+  it('keeps only scored jobs with pay data', () => {
+    const scored = { score_breakdown: { role_fit: { ai_scored: true } } };
+    const jobs = [
+      { ...scored, title: 'A', company: 'X', score_total: 71.6, salary_posted_min: 100000, salary_posted_max: 140000 },
+      { ...scored, title: 'B', company: 'Y', score_total: 60 },
+      { title: 'C', score_total: 50, salary_estimated_tc: 200000, score_breakdown: { role_fit: { ai_scored: false } } },
+    ];
+    expect(shapeScatter(jobs)).toEqual([{ title: 'A', company: 'X', score: 72, comp: 120 }]);
+  });
+});
+
+describe('describeEstimate', () => {
+  it('describes cost, a null cost, and a missing estimate', () => {
+    expect(describeEstimate({ jobs: 12, model: 'm-1', cost_usd_est: 0.5, note: 'Rough.' })).toBe(
+      'This sends 12 jobs to m-1 for scoring. Estimated cost: about $0.50. Rough.',
+    );
+    expect(describeEstimate({ jobs: 1, model: 'm-1', cost_usd_est: null })).toBe(
+      'This sends 1 job to m-1 for scoring. No cost estimate is available.',
+    );
+    expect(describeEstimate({ jobs: 3, cost_usd_est: 0.004 })).toContain('under $0.01');
+    expect(describeEstimate(null, 4)).toBe('This sends 4 jobs to your AI model for scoring. No cost estimate is available.');
+  });
+});
