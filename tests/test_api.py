@@ -430,14 +430,25 @@ class TestSuggestEndpoints:
 
 
 class TestSalaryBackfill:
-    def test_backfill_extracts_salary(self, client):
-        job_with_salary = {**SAMPLE_JOB, "description_raw": "Annual Salary: $300,000\u2014$405,000 USD", "salary_posted_min": None, "salary_posted_max": None}
-        with patch("api.db") as mock_db:
-            mock_db.get_all_jobs.return_value = [job_with_salary]
-            response = client.post("/api/jobs/backfill-salary")
-            assert response.status_code == 200
-            data = response.json()
-            assert data["updated"] >= 0
+    def test_backfill_stores_salary_and_rescores_pay_without_ai(self, client):
+        import db
+
+        job_id = db.create_job(
+            title="Engineer", company="Acme", url="https://example.com/salary-1", source="manual",
+            description_raw="&lt;p&gt;Annual Salary:&lt;/p&gt;&lt;span&gt;$300,000&lt;/span&gt;&amp;mdash;&lt;span&gt;$405,000 USD&lt;/span&gt;",
+            remote_policy="remote", score_total=60.0, score_remote=100.0, score_role_fit=40.0,
+            score_company=50.0, score_comp=50.0,
+        )
+        untouched = db.create_job(title="No pay", company="Acme", url="https://example.com/salary-2",
+                                  source="manual", description_raw="Great team.")
+        with patch("modules.ai_client.call_ai_json", side_effect=AssertionError("no AI call expected")):
+            data = client.post("/api/jobs/backfill-salary").json()
+        assert data["updated"] == 1
+        job = db.get_job(job_id)
+        assert (job["salary_posted_min"], job["salary_posted_max"]) == (300000, 405000)
+        assert job["score_comp"] != 50.0
+        assert job["score_role_fit"] == 40.0
+        assert db.get_job(untouched)["salary_posted_min"] is None
 
 
 class TestApiAuth:

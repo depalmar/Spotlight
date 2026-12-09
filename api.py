@@ -204,6 +204,9 @@ def _process_job(url: str, title: str | None, html: str | None) -> None:
 
         # Rule-based fallback when the AI extractor left remote policy unknown.
         apply_remote_detection(extracted)
+        # Same for a posted salary the extractor missed.
+        from modules.salary import apply_salary
+        apply_salary(extracted)
 
         scores = score_job(extracted)
         db.create_job(
@@ -1005,35 +1008,9 @@ def api_download_cover_letter(job_id: int) -> FileResponse:
 
 
 def _extract_salary_from_text(text: str) -> dict[str, Any]:
-    """Extract salary range from job description text using regex patterns."""
-    import re
-    if not text:
-        return {}
-
-    cleaned = re.sub(r'<[^>]+>', ' ', text)
-    cleaned = cleaned.replace('&mdash;', '—').replace('&ndash;', '–').replace('&#8212;', '—')
-
-    patterns = [
-        r'\$\s*([\d,]+(?:\.\d+)?)\s*[k]?\s*[-–—]+\s*\$?\s*([\d,]+(?:\.\d+)?)\s*[k]?\s*(?:USD|usd|per year|annually|/yr|/year)?',
-        r'(?:salary|compensation|pay|range)[:\s]*\$\s*([\d,]+(?:\.\d+)?)\s*[-–—to]+\s*\$?\s*([\d,]+(?:\.\d+)?)',
-        r'(?:Annual Salary)[:\s]*\$\s*([\d,]+(?:\.\d+)?)\s*[-–—]+\s*\$?\s*([\d,]+(?:\.\d+)?)',
-    ]
-
-    for pattern in patterns:
-        matches = re.findall(pattern, cleaned, re.IGNORECASE)
-        for m in matches:
-            try:
-                lo = int(m[0].replace(',', '').replace('.00', '').split('.')[0])
-                hi = int(m[1].replace(',', '').replace('.00', '').split('.')[0])
-                if lo < 1000:
-                    lo *= 1000
-                if hi < 1000:
-                    hi *= 1000
-                if 30000 <= lo <= 900000 and 30000 <= hi <= 900000 and hi >= lo:
-                    return {"salary_posted_min": lo, "salary_posted_max": hi}
-            except (ValueError, IndexError):
-                continue
-    return {}
+    """Posted annual salary range from description text (see modules/salary.py)."""
+    from modules.salary import extract_salary
+    return extract_salary(text)
 
 
 @app.post("/api/settings/suggest-queries")
@@ -1152,6 +1129,11 @@ async def api_backfill_salary() -> dict[str, Any]:
         salary = _extract_salary_from_text(desc)
         if salary:
             db.update_job(j["id"], **salary)
+            # The pay part of the score now has real data; no AI call needed.
+            fresh = db.get_job(j["id"])
+            if fresh:
+                from modules.scorer import rescore_without_ai
+                db.update_job(j["id"], **rescore_without_ai(fresh))
             updated += 1
     return {"status": "ok", "updated": updated, "total": len(jobs)}
 
