@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in Spotlight isn't working as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't paste API keys, your résumé, or other personal data. For security problems, use
+        **Security > Report a vulnerability** instead of opening an issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Shown at the bottom of the sidebar, or the output of `git rev-parse --short HEAD`.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Setup, Dashboard, Job page, ATS check, Analytics, Chat, Settings, Job polling, Chrome extension, Other]
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Windows 11, Python 3.12, Node 22, AI provider (Anthropic / Gemini / OpenAI / Ollama)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Output of `python doctor.py` helps. Remove anything private first.
+      render: text
