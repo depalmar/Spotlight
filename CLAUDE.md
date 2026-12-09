@@ -80,3 +80,18 @@ bash scripts/start.sh           # Windows: powershell -ExecutionPolicy Bypass -F
 - Company: Glassdoor rating, headcount trend, funding, risk flags (neutral 50 without data)
 - Comp: salary vs `TARGET_COMP_FLOOR`/`TARGET_COMP_CEILING` (neutral 50 without data)
 - `score_breakdown.role_fit.ai_scored == false` means role fit is a placeholder (no JD or AI call failed); a 50.0 total usually means every factor fell back to neutral.
+- `scorer.score_confidence(job)` => `{remote, role_fit, company, comp}` booleans: real data vs neutral fallback, derived from the job's data (never from "score == 50"). `scorer.rescore_without_ai(job)` recomputes remote/company/comp + total and reuses the stored role fit.
+
+## API Notes (insights)
+
+Everything under `/api/*` is covered by the `_require_api_secret` middleware. Aggregation logic lives in pure modules (`modules/insights.py`, `skills.py`, `dedupe.py`, `remote_detect.py`), not in `api.py`.
+
+- Job objects (`GET /api/jobs`, `GET /api/jobs/{id}`, and the responses of `PATCH /api/jobs/{id}` and `POST /api/jobs/{id}/rescore`) carry `status_changed_at` and `score_confidence`.
+- `PATCH /api/jobs/{id}` returns the full updated job. `applied_date` / `follow_up_date` take an ISO date; explicit `null` clears them (omitted = untouched). `remote_policy` (remote|hybrid|onsite|unknown) triggers a no-AI rescore when it changes.
+- Status history: `db.update_job` is the single place that writes `status_history` rows and auto-sets `applied_date` (local date) on `applied`. Schema changes go in `db._migrate` and bump `SCHEMA_VERSION`.
+- `POST /api/jobs/{id}/rescore` (sync; 502 + fallback saved when all providers fail), `POST /api/rescore-all` (optional `{"only_unscored": true}`), `GET /api/rescore-all/estimate` (chars/4 estimate; cost only for Anthropic models, table in `ai_client.ANTHROPIC_PRICES_PER_MTOK`).
+- `POST /api/jobs/detect-remote`: regex-only remote detection for unknown policies; never overrides a known value. Also applied on ingest/poll.
+- `GET /api/jobs/duplicates`, `POST /api/jobs/dedupe` (archives, so the URL stays known and polls don't re-add). Ingest/poll skip a job whose normalised (company, title) and normalised URL both match an existing row.
+- `GET /api/analytics` adds `next_actions`, `confidence`, `role_fit_buckets`, `skills`, `coverage`, `funnel`, `top_matches`; `GET /api/stats` adds `follow_ups_due`.
+- `GET /api/onboarding/status`, `POST /api/onboarding/dismiss|reset` (dismissed flag stored in `schema_meta`).
+- Chat context lists job ids; the system prompt asks for `[Job title](job:ID)` links.

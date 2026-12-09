@@ -173,6 +173,12 @@ Jobs are scored 0-100 with configurable weights:
 
 Weights are configurable via `SCORING_WEIGHTS` in `.env` or Settings. Role fit is an AI score weighed by the `role_fit_criteria` list in `candidate_profile.json` (editable under **Settings → Profile & Role Preferences → Role Fit Criteria**): each entry is a criterion plus a weight, and weights are scaled to sum to 100. Without that field the generic default is core skills 50%, title/seniority 25%, leadership/scope 25%. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
 
+Each job returned by the API also carries `score_confidence` (`remote`, `role_fit`, `company`, `comp`): `true` when that factor was computed from real data, `false` when it is the neutral fallback. To fill gaps without spending AI tokens, `POST /api/jobs/detect-remote` classifies unknown remote policies from the location and description text with conservative rules. `POST /api/jobs/{id}/rescore` re-scores one job, `POST /api/rescore-all` accepts `{"only_unscored": true}`, and `GET /api/rescore-all/estimate` gives a rough token and cost estimate first (cost for Anthropic models only; it is an estimate, not a quote).
+
+### Pipeline insights
+
+`GET /api/analytics` reports next actions, score confidence, role-fit distribution, top matched skills and skill gaps (similar phrasings are grouped), coverage by company, source and remote policy, a status funnel built from recorded status changes, and top matches. `GET /api/jobs/duplicates` lists jobs sharing a company and title, and `POST /api/jobs/dedupe` archives the ones you pick. `GET /api/onboarding/status` drives the first-run checklist.
+
 ## Project Structure
 
 ```

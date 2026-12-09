@@ -4,7 +4,7 @@ import json
 import logging
 import sqlite3
 from contextlib import contextmanager, suppress
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from config import DB_PATH
@@ -12,12 +12,20 @@ from config import DB_PATH
 logger = logging.getLogger(__name__)
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _now_iso() -> str:
     """Current time as a UTC ISO-8601 string (e.g. 2026-06-10T03:25:00.123456Z)."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def today_iso() -> str:
+    """Today's date (YYYY-MM-DD) in the machine's local timezone.
+
+    Local, not UTC: applied/follow-up dates are calendar days the user picks.
+    """
+    return date.today().isoformat()
 
 VALID_COLUMNS: frozenset[str] = frozenset({
     "title", "company", "location", "remote_policy", "url", "source",
@@ -139,6 +147,17 @@ def _migrate(conn: sqlite3.Connection) -> None:
         if col not in existing:
             conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} {col_type}")
             logger.info("Migrated: added column jobs.%s", col)
+
+    # v3: one row per status transition (funnel analytics, status_changed_at).
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS status_history ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "job_id INTEGER NOT NULL REFERENCES jobs(id), "
+        "from_status TEXT, "
+        "to_status TEXT NOT NULL, "
+        "changed_at TEXT NOT NULL)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_status_history_job ON status_history(job_id)")
 
     # Normalize legacy space-separated UTC timestamps ("2026-06-10 02:41:27")
     # to ISO-8601 ("2026-06-10T02:41:27Z"). Idempotent: only old-format rows
@@ -268,22 +287,89 @@ def update_job(job_id: int, **kwargs: Any) -> None:
 
     set_clause = ", ".join(f"{k} = ?" for k in updates)
     with get_db() as conn:
+        previous = None
+        if "status" in updates:
+            previous = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
+
         conn.execute(
             f"UPDATE jobs SET {set_clause} WHERE id = ?",
             [*updates.values(), job_id],
         )
 
-        # Auto-set applied_date when status changes to applied
-        if kwargs.get("status") == "applied":
+        if "status" not in updates:
+            return
+
+        new_status = updates["status"]
+        # Every status change goes through here, so this is the one place
+        # that records history (PATCH /api/jobs/{id}, Streamlit, scripts).
+        if previous is not None and (previous["status"] or "saved") != new_status:
             conn.execute(
-                "UPDATE jobs SET applied_date = ? WHERE id = ? AND applied_date IS NULL",
-                (_now_iso(), job_id),
+                "INSERT INTO status_history (job_id, from_status, to_status, changed_at) "
+                "VALUES (?, ?, ?, ?)",
+                (job_id, previous["status"] or "saved", new_status, _now_iso()),
             )
-            log_activity(job_id, "status_changed", "Status changed to applied", conn=conn)
-        elif "status" in kwargs:
-            log_activity(
-                job_id, "status_changed", f"Status changed to {kwargs['status']}", conn=conn
+
+        # Auto-set applied_date (ISO date) when a job becomes applied without one.
+        if new_status == "applied":
+            conn.execute(
+                "UPDATE jobs SET applied_date = ? WHERE id = ? "
+                "AND (applied_date IS NULL OR applied_date = '')",
+                (today_iso(), job_id),
             )
+        log_activity(job_id, "status_changed", f"Status changed to {new_status}", conn=conn)
+
+
+def get_status_history(job_id: int | None = None) -> list[dict]:
+    """Status transitions, oldest first (optionally for one job)."""
+    query = "SELECT id, job_id, from_status, to_status, changed_at FROM status_history"
+    params: list[Any] = []
+    if job_id is not None:
+        query += " WHERE job_id = ?"
+        params.append(job_id)
+    query += " ORDER BY changed_at, id"
+    ensure_initialized()
+    with get_db() as conn:
+        return [dict(row) for row in conn.execute(query, params).fetchall()]
+
+
+def get_status_changed_map() -> dict[int, str]:
+    """Latest status-change timestamp per job id (jobs with no history are absent)."""
+    ensure_initialized()
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT job_id, MAX(changed_at) FROM status_history GROUP BY job_id"
+        ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
+
+def get_meta(key: str) -> str | None:
+    """Read a value from the schema_meta key-value table."""
+    ensure_initialized()
+    with get_db() as conn:
+        row = conn.execute("SELECT value FROM schema_meta WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+
+def set_meta(key: str, value: str | None) -> None:
+    """Write (or with ``None`` delete) a schema_meta key."""
+    ensure_initialized()
+    with get_db() as conn:
+        if value is None:
+            conn.execute("DELETE FROM schema_meta WHERE key = ?", (key,))
+        else:
+            conn.execute(
+                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)", (key, value)
+            )
+
+
+def has_real_jobs(demo_source: str = "demo_seed") -> bool:
+    """True when at least one job did not come from the demo seeder."""
+    ensure_initialized()
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM jobs WHERE source IS NULL OR source != ? LIMIT 1", (demo_source,)
+        ).fetchone()
+        return row is not None
 
 
 def job_exists_by_url(url: str) -> bool:
@@ -291,6 +377,30 @@ def job_exists_by_url(url: str) -> bool:
     with get_db() as conn:
         row = conn.execute("SELECT id FROM jobs WHERE url = ?", (url,)).fetchone()
         return row is not None
+
+
+def find_duplicate_job(company: str | None, title: str | None, url: str | None) -> int | None:
+    """Id of an existing job that is the same posting under a URL variant.
+
+    Matches when the normalised (company, title) AND the normalised URL
+    (tracking params, scheme, ``www.`` and trailing slash ignored) both match.
+    The same title at the same company under a genuinely different URL is NOT a
+    match: that is often a separate opening (another team or location).
+    Archived rows count, so a de-duplicated job is not re-added by the poller.
+    """
+    from modules.dedupe import normalize_key, normalize_url
+
+    key = normalize_key(company, title)
+    target = normalize_url(url)
+    if not key[0] or not key[1] or not target:
+        return None
+    ensure_initialized()
+    with get_db() as conn:
+        rows = conn.execute("SELECT id, company, title, url FROM jobs").fetchall()
+    for row in rows:
+        if normalize_key(row["company"], row["title"]) == key and normalize_url(row["url"]) == target:
+            return row["id"]
+    return None
 
 
 def log_activity(
@@ -332,6 +442,7 @@ def delete_job(job_id: int) -> None:
     """Permanently delete a job and its activity log."""
     with get_db() as conn:
         conn.execute("DELETE FROM activity_log WHERE job_id = ?", (job_id,))
+        conn.execute("DELETE FROM status_history WHERE job_id = ?", (job_id,))
         conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
 
 
@@ -368,7 +479,7 @@ def get_job_stats() -> dict[str, int]:
             "SELECT COUNT(*) FROM jobs WHERE status IN ('applied', 'screen', 'interview') "
             "AND (archived = 0 OR archived IS NULL)"
         ).fetchone()[0]
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today = today_iso()
         follow_ups = conn.execute(
             "SELECT COUNT(*) FROM jobs WHERE follow_up_date IS NOT NULL "
             "AND substr(follow_up_date, 1, 10) <= ? AND (archived = 0 OR archived IS NULL)",

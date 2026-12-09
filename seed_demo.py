@@ -83,6 +83,7 @@ def clear() -> int:
     db.ensure_initialized()
     with db.get_db() as conn:
         conn.execute("DELETE FROM activity_log WHERE job_id IN (SELECT id FROM jobs WHERE source = ?)", (DEMO_SOURCE,))
+        conn.execute("DELETE FROM status_history WHERE job_id IN (SELECT id FROM jobs WHERE source = ?)", (DEMO_SOURCE,))
         cur = conn.execute("DELETE FROM jobs WHERE source = ?", (DEMO_SOURCE,))
         removed = cur.rowcount
     print(f"Removed {removed} demo job(s).")

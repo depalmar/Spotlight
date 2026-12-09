@@ -12,6 +12,7 @@ import db
 from config import POLLING_ENABLED, POLLING_INTERVAL_HOURS, SEARCH_CONFIG_PATH
 from modules.ai_client import call_ai_json, sanitize_prompt_input
 from modules.ats_adapters import get_adapter
+from modules.remote_detect import apply_remote_detection
 from modules.scorer import score_job
 from modules.search import brave_search as _brave_search_shared
 
@@ -168,7 +169,12 @@ def _poll_all(search_queries: list[str]) -> dict[str, Any]:
                     if not url or db.job_exists_by_url(url):
                         total_skipped += 1
                         continue
+                    # Same posting already saved under a URL variant.
+                    if db.find_duplicate_job(job.get("company"), job.get("title"), url) is not None:
+                        total_skipped += 1
+                        continue
 
+                    apply_remote_detection(job)
                     scores = score_job(job)
                     job_id = db.create_job(
                         title=job.get("title", "Unknown Title"),
@@ -309,8 +315,12 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
         if not job_url or db.job_exists_by_url(job_url):
             skipped += 1
             continue
+        if db.find_duplicate_job(company, job.get("title"), job_url) is not None:
+            skipped += 1
+            continue
 
         try:
+            apply_remote_detection(job)
             scores = score_job(job)
             job_id = db.create_job(
                 title=job["title"],
