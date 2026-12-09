@@ -1,0 +1,105 @@
+import { useId } from 'react';
+import { Loader2, Zap } from 'lucide-react';
+import { isScored } from '../../lib';
+
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
+const ACTION =
+  `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/25 transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`;
+
+const barColor = (s) => (s >= 60 ? 'bg-emerald-400' : s >= 40 ? 'bg-amber-400' : 'bg-rose-400');
+
+const ActionButton = ({ busy, busyLabel, children, onClick }) => (
+  <button type="button" disabled={busy} onClick={onClick} className={ACTION}>
+    {busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Zap size={13} aria-hidden="true" />}
+    {busy ? busyLabel : children}
+  </button>
+);
+
+// The four score factors. A factor whose score_confidence is false is a
+// neutral placeholder: show "No data" and how to fix it instead of a fake 50.
+const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, onScoreNow, scoring }) => {
+  const remoteSelectId = useId();
+  const conf = job.score_confidence && typeof job.score_confidence === 'object' ? job.score_confidence : {};
+  const noSalary = !job.salary_estimated_tc && !job.salary_posted_min && !job.salary_posted_max;
+  // Older rows have no score_confidence; role fit then falls back to isScored().
+  const roleMissing = conf.role_fit === false || (conf.role_fit === undefined && !isScored(job));
+
+  const factors = [
+    {
+      key: 'remote', label: 'Remote', weight: '40%', score: job.score_remote,
+      tip: '100 = fully remote, 60 = hybrid, lower = onsite outside your preferred regions.',
+      missing: conf.remote === false,
+      missingText: 'The posting does not say whether this role is remote.',
+      action: onSetRemote && (
+        <div>
+          <label htmlFor={remoteSelectId} className="block text-xs text-ink-2 mb-1">Set remote policy</label>
+          <select
+            id={remoteSelectId}
+            value=""
+            disabled={savingRemote}
+            onChange={(e) => { if (e.target.value) onSetRemote(e.target.value); }}
+            className={`w-full h-11 px-2 rounded-lg bg-slate-900/60 border border-slate-700/60 text-sm text-slate-100 disabled:opacity-60 ${FOCUS}`}
+          >
+            <option value="">{savingRemote ? 'Saving…' : 'Choose…'}</option>
+            <option value="remote">Remote</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="onsite">Onsite</option>
+          </select>
+        </div>
+      ),
+    },
+    {
+      key: 'role_fit', label: 'Role Fit', weight: '30%', score: job.score_role_fit,
+      tip: 'AI match of this role to your profile (skills, target titles) — see the analysis below.',
+      missing: roleMissing,
+      missingLabel: 'Not scored',
+      missingText: 'The AI role-fit score has not run for this job yet.',
+      action: onScoreNow && <ActionButton busy={scoring} busyLabel="Scoring…" onClick={onScoreNow}>Score now</ActionButton>,
+    },
+    {
+      key: 'company', label: 'Company', weight: '20%', score: job.score_company,
+      tip: 'Stability from headcount trend, layoffs and funding (improves after enrichment).',
+      missing: conf.company === false,
+      missingText: 'No company data yet (rating, headcount, funding).',
+      action: onEnrich && <ActionButton busy={enriching} busyLabel="Getting data…" onClick={onEnrich}>Get company data</ActionButton>,
+    },
+    {
+      key: 'comp', label: 'Comp', weight: '10%', score: job.score_comp,
+      tip: noSalary ? 'No salary data on this posting, so pay is not counted for or against it.' : 'Total comp vs your target band: 100 at/above ceiling, 60 at the floor.',
+      missing: conf.comp === false,
+      missingText: 'No salary on this posting.',
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-4">
+      {factors.map((f) => {
+        const score = Math.round(Number(f.score) || 0);
+        return (
+          <div key={f.key} className="flex flex-col group bg-slate-900/40 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
+            <span className="text-xs mb-2 flex items-center justify-between gap-2">
+              <span className="font-medium text-slate-300 group-hover:text-white transition-colors">{f.label} <span className="text-ink-muted font-normal">({f.weight})</span></span>
+              <span title={f.tip} aria-label={`About the ${f.label} score: ${f.tip}`} role="img" className="w-4 h-4 shrink-0 rounded-full bg-slate-800/80 border border-slate-600 flex items-center justify-center text-[9px] text-ink-2 cursor-help">?</span>
+            </span>
+            {f.missing ? (
+              <>
+                <span className="text-xl font-semibold text-ink-muted mb-2">{f.missingLabel || 'No data'}</span>
+                <p className="text-xs text-ink-2 leading-relaxed mb-3">{f.missingText}</p>
+                {f.action && <div className="mt-auto">{f.action}</div>}
+              </>
+            ) : (
+              <>
+                <span className="text-3xl font-semibold text-white mb-3 tabular-nums">{score}<span className="text-sm text-ink-muted font-medium ml-1">/100</span></span>
+                <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden mt-auto" aria-hidden="true">
+                  <div className={`h-full ${barColor(score)} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+export default ScoreBreakdown;
