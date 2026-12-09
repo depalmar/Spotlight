@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 import db
 from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
-from modules import ai_client
+from modules import ai_client, request_guard
 from modules.ai_client import call_ai, call_ai_json
 from modules.dedupe import find_duplicate_groups
 from modules.extractor import extract_job, extract_job_from_html
@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 API_SECRET = os.getenv("SPOTLIGHT_API_SECRET", "")
 
-_ALLOWED_ORIGINS = [
+_DEFAULT_ORIGINS = [
     "http://localhost:8501",
     "http://127.0.0.1:8501",
     "http://localhost:5173",
@@ -53,6 +53,10 @@ _ALLOWED_ORIGINS = [
     # chrome-extension origins are matched via allow_origin_regex below
     # (exact-string wildcards don't work in allow_origins).
 ]
+# Extra UI origins for a deliberately exposed setup (SPOTLIGHT_ALLOWED_ORIGINS).
+_ALLOWED_ORIGINS = request_guard.load_allowed_origins(_DEFAULT_ORIGINS)
+# Host headers the API answers to: loopback names plus SPOTLIGHT_ALLOWED_HOSTS.
+_ALLOWED_HOSTS = request_guard.load_allowed_hosts()
 
 # Simple in-memory rate limiter: IP -> list of timestamps
 _rate_store: dict[str, list[float]] = defaultdict(list)
@@ -95,9 +99,41 @@ async def _require_api_secret(request: Request, call_next):
         API_SECRET
         and request.method != "OPTIONS"
         and request.url.path.startswith("/api/")
-        and request.headers.get("X-API-Secret") != API_SECRET
+        and not request_guard.secret_matches(request.headers.get("X-API-Secret"), API_SECRET)
     ):
         return JSONResponse(status_code=401, content={"detail": "Invalid or missing API secret"})
+    return await call_next(request)
+
+
+# Registered last, so it is the outermost middleware and runs before anything else.
+@app.middleware("http")
+async def _guard_host_and_origin(request: Request, call_next):
+    """Refuse requests for an unknown Host (DNS rebinding) or from a foreign Origin (CSRF).
+
+    The reasoning for each case is in ``modules/request_guard.py``. A request
+    with a valid X-API-Secret is exempt from the Origin check (not the Host
+    check): the secret already proves the caller is trusted.
+    """
+    host = request.headers.get("host")
+    if not request_guard.host_allowed(host, _ALLOWED_HOSTS):
+        return JSONResponse(
+            status_code=400,
+            content={"detail": "Invalid Host header. Add this host to SPOTLIGHT_ALLOWED_HOSTS to allow it."},
+        )
+    if not request_guard.secret_matches(request.headers.get("X-API-Secret"), API_SECRET):
+        refusal = request_guard.origin_verdict(
+            method=request.method,
+            path=request.url.path,
+            origin=request.headers.get("origin"),
+            host_header=host,
+            scheme=request.url.scheme,
+            allowed_origins=frozenset(_ALLOWED_ORIGINS),
+            sec_fetch_site=request.headers.get("sec-fetch-site"),
+        )
+        if refusal:
+            logger.warning("Refused %s %s: %s (Origin: %r)", request.method, request.url.path, refusal,
+                           request.headers.get("origin"))
+            return JSONResponse(status_code=403, content={"detail": "Cross-origin request refused"})
     return await call_next(request)
 
 
@@ -124,7 +160,7 @@ def _check_rate_limit(client_ip: str) -> None:
 
 def _check_auth(request: Request) -> None:
     """Validate API secret if one is configured."""
-    if API_SECRET and request.headers.get("X-API-Secret") != API_SECRET:
+    if API_SECRET and not request_guard.secret_matches(request.headers.get("X-API-Secret"), API_SECRET):
         raise HTTPException(status_code=401, detail="Invalid or missing API secret")
 
 
@@ -133,6 +169,20 @@ class IngestRequest(BaseModel):
     url: str = Field(max_length=4096)
     title: str | None = Field(default=None, max_length=2048)
     html: str | None = Field(default=None, max_length=3_000_000)
+
+    @field_validator("url")
+    @classmethod
+    def _http_url(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = value.strip()
+        try:
+            parts = urlsplit(value)
+        except ValueError:
+            raise ValueError("must be an http(s) URL") from None
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+            raise ValueError("must be an http(s) URL")
+        return value
 
 
 class IngestResponse(BaseModel):
@@ -230,16 +280,17 @@ def _process_job(url: str, title: str | None, html: str | None) -> None:
     except Exception as e:
         logger.error("Failed to process job from %s: %s", url, e)
         with contextlib.suppress(Exception):
+            # The activity feed is served to the UI: keep the exception text in the log only.
             db.log_activity(
                 None, "ingest_failed",
-                f"Failed to process {url}: {e}",
+                f"Failed to process {url}. See the server log for details.",
             )
 
 
 class JobUpdateRequest(BaseModel):
     """Fields that can be updated from the frontend."""
 
-    status: str | None = None
+    status: Literal["saved", "applied", "screen", "interview", "offer", "rejected", "withdrawn"] | None = None
     # ISO date (YYYY-MM-DD); an explicit null clears the stored date.
     applied_date: str | None = None
     follow_up_date: str | None = None
@@ -630,6 +681,10 @@ async def api_poll_now() -> dict[str, Any]:
                 "message": "No job source configured. Add a search API key "
                 "(Brave/Tavily/Serper) or direct ATS feeds in search_config.json.",
             }
+        # Single flight: a second click (or a replayed request) reports the run
+        # in progress instead of starting another round of searches and AI calls.
+        if _last_poll_result.get("status") == "running":
+            return {"status": "running"}
         _last_poll_result = {"status": "running", "added": 0, "skipped": 0, "queries_run": 0}
         def _run_poll():
             global _last_poll_result
@@ -637,8 +692,8 @@ async def api_poll_now() -> dict[str, Any]:
                 result = poll_now()
                 _last_poll_result = {**result, "status": "complete"}
             except Exception as e:
-                logger.error("Poll failed: %s", e)
-                _last_poll_result = {"status": "error", "message": str(e)}
+                logger.exception("Poll failed: %s", e)
+                _last_poll_result = {"status": "error", "message": "The search failed. See the server log for details."}
         thread = threading.Thread(target=_run_poll, daemon=True)
         thread.start()
         return {"status": "started"}
@@ -736,6 +791,9 @@ async def api_rescore_all(payload: RescoreAllRequest | None = None) -> dict[str,
     ``{"only_unscored": true}`` limits the run to jobs without a real AI score.
     """
     global _rescore_state
+    # Single flight: every job is a paid AI call, so never run two at once.
+    if _rescore_state.get("status") == "running":
+        return {"status": "running", **{k: _rescore_state.get(k, 0) for k in ("rescored", "total")}}
     # Ensure scoring uses the latest saved profile.
     with contextlib.suppress(Exception):
         from modules.scorer import _load_candidate_profile
@@ -746,14 +804,17 @@ async def api_rescore_all(payload: RescoreAllRequest | None = None) -> dict[str,
     def _run_rescore() -> None:
         global _rescore_state
         done = 0
-        for job in jobs:
-            try:
-                db.update_job(job["id"], **score_job(job))
-            except Exception as e:
-                logger.warning("Re-score failed for job %s: %s", job.get("id"), e)
-            done += 1
-            _rescore_state = {"status": "running", "rescored": done, "total": len(jobs)}
-        _rescore_state = {"status": "complete", "rescored": done, "total": len(jobs)}
+        try:
+            for job in jobs:
+                try:
+                    db.update_job(job["id"], **score_job(job))
+                except Exception as e:
+                    logger.warning("Re-score failed for job %s: %s", job.get("id"), e)
+                done += 1
+                _rescore_state = {"status": "running", "rescored": done, "total": len(jobs)}
+        finally:
+            # Always leave "running", or the single-flight guard would block every later run.
+            _rescore_state = {"status": "complete", "rescored": done, "total": len(jobs)}
 
     threading.Thread(target=_run_rescore, daemon=True).start()
     return {"status": "started", "total": len(jobs)}
@@ -889,10 +950,15 @@ def api_tailor_resume(job_id: int) -> dict[str, Any]:
         # uses the tailored summary. Honors the "reorder, don't modify" rule.
         resume_path = None
         with contextlib.suppress(Exception):
-            from modules.tailor import generate_resume_docx
+            from modules.tailor import _summary_is_supported, generate_resume_docx
             tailored = dict(resume)
-            if result.get("tailored_summary"):
-                tailored["summary"] = result["tailored_summary"]
+            # Same check as api_resume._job_resume: a summary that adds a number or a
+            # job skill the master resume lacks is not written; the master summary stays.
+            ai_summary = result.get("tailored_summary")
+            if isinstance(ai_summary, str) and ai_summary.strip() and _summary_is_supported(ai_summary, resume, job):
+                tailored["summary"] = ai_summary.strip()
+            elif ai_summary:
+                logger.warning("Tailored summary for job %s is not supported by the master resume; keeping the master summary", job_id)
             emphasize = {str(b) for b in result.get("bullets_to_emphasize", [])}
             tailored["experience"] = [
                 {**exp, "bullets": (
@@ -1438,7 +1504,9 @@ class ProfileRequest(BaseModel):
     role_fit_criteria: list[RoleFitCriterion] | None = Field(default=None, max_length=12)
 
 
-@app.get("/api/analytics/insights")
+# POST, not GET: this makes a paid AI call, so it must not be triggerable by a
+# link, an <img> tag or a prefetch.
+@app.post("/api/analytics/insights")
 def api_analytics_insights() -> dict[str, str]:
     """Generate an AI summary of the user's pipeline."""
     try:
@@ -1460,7 +1528,8 @@ def api_analytics_insights() -> dict[str, str]:
         reply = call_ai(prompt, max_tokens=4096, provider_name=config.CHAT_AI_PROVIDER)
         return {"insights": reply}
     except Exception as e:
-        return {"insights": f"Insight generation failed: {e}"}
+        logger.exception("Insight generation failed: %s", e)
+        return {"insights": "Insight generation failed. Check your AI provider in Settings and try again."}
 
 
 _SECRET_KEYS = {
@@ -1514,6 +1583,14 @@ async def api_get_env() -> dict[str, str]:
         "POLLING_INTERVAL_HOURS": os.getenv("POLLING_INTERVAL_HOURS", "6"),
     }
 
+_AI_PROVIDER_CHOICES = frozenset({"anthropic", "gemini", "openai", "ollama"})
+_ENV_CHOICES: dict[str, frozenset[str]] = {
+    "AI_PROVIDER": _AI_PROVIDER_CHOICES,
+    "CHAT_AI_PROVIDER": _AI_PROVIDER_CHOICES,
+    "SEARCH_PROVIDER": frozenset({"brave", "tavily", "serper"}),
+}
+
+
 class EnvRequest(BaseModel):
     AI_PROVIDER: str
     CHAT_AI_PROVIDER: str
@@ -1547,6 +1624,21 @@ async def api_get_models() -> dict[str, Any]:
 async def api_put_env(payload: EnvRequest):
     from config import is_placeholder_key, resolve_model, valid_profile_name
     env_path = BASE_DIR / ".env"
+
+    # A line break in a value would add or override other lines in .env.
+    for name, value in payload.model_dump().items():
+        if isinstance(value, str) and ("\r" in value or "\n" in value):
+            raise HTTPException(status_code=422, detail=f"{name} must not contain line breaks.")
+    for name, allowed in _ENV_CHOICES.items():
+        value = getattr(payload, name).strip().lower()
+        # Blank means "default" in .env: chat follows the main provider, search uses Brave.
+        if not value and name == "CHAT_AI_PROVIDER":
+            value = payload.AI_PROVIDER
+        elif not value and name == "SEARCH_PROVIDER":
+            value = "brave"
+        if value not in allowed:
+            raise HTTPException(status_code=422, detail=f"{name} must be one of: {', '.join(sorted(allowed))}.")
+        setattr(payload, name, value)
 
     def _should_save_key(new_val: str) -> bool:
         """Only save a key if the user provided a real value, not the mask or a placeholder."""
@@ -1714,6 +1806,8 @@ def api_test_key(payload: TestKeyRequest) -> dict[str, Any]:
                 "The Claude Console sign-in is incomplete or has expired. Run `ant auth login` again, "
                 f"then test again. ({type(e).__name__}: {e})"
             )
+        # Deliberate: the provider's own error text is the result of this test
+        # ("invalid x-api-key", "model not found"); it is what the user needs to see.
         return _err(f"{type(e).__name__}: {e}")
 
 
@@ -1789,6 +1883,28 @@ async def api_put_resume(payload: dict):
         json.dump(payload, f, indent=2)
     return {"status": "ok"}
 
+_DOCX_MAX_UNCOMPRESSED = 20 * 1024 * 1024
+_DOCX_MAX_ENTRIES = 2000
+
+
+def _check_docx_archive(data: bytes) -> None:
+    """Reject a zip bomb before python-docx inflates it (a .docx is a zip archive).
+
+    Sizes come from the archive's own directory, so nothing is decompressed here.
+    """
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            entries = archive.infolist()
+    except (zipfile.BadZipFile, ValueError, OSError):
+        raise HTTPException(status_code=422, detail="That file is not a valid .docx document.") from None
+    if len(entries) > _DOCX_MAX_ENTRIES:
+        raise HTTPException(status_code=413, detail="That .docx has too many parts to import.")
+    if sum(entry.file_size for entry in entries) > _DOCX_MAX_UNCOMPRESSED:
+        raise HTTPException(status_code=413, detail="That .docx is too large to import.")
+
+
 class DocxUploadRequest(BaseModel):
     base64_data: str = Field(max_length=15_000_000)
 
@@ -1796,6 +1912,7 @@ class DocxUploadRequest(BaseModel):
 def api_upload_docx(payload: DocxUploadRequest):
     try:
         data = base64.b64decode(payload.base64_data)
+        _check_docx_archive(data)
         doc = docx.Document(io.BytesIO(data))
         text = "\n".join(para.text for para in doc.paragraphs)
 
@@ -1814,6 +1931,8 @@ Resume text:
         with open(MASTER_RESUME_PATH, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=2)
         return {"status": "ok", "resume": out}
+    except HTTPException:
+        raise
     except Exception as e:
         raise _server_error(e) from e
 

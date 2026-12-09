@@ -11,11 +11,11 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **Resume Tailoring** -- AI generates tailored summaries, priority skills, talking points, and application strategy per job
 - **Cover Letter Generation** -- AI-written cover letters personalized to each role and company
 - **Interview Prep** -- AI-generated behavioral, technical, and company-fit questions based on the JD and your resume
-- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions
+- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions, with a library of saved prompts
 - **Automated Polling** -- Scheduled job discovery via pluggable web search (Brave / Tavily / Serper) and direct ATS feeds (Greenhouse, Lever, Ashby, Workday)
 - **AI-Powered Settings** -- Suggest target companies and search queries based on your profile
 - **Chrome Extension** -- One-click job capture from any job posting page
-- **Analytics** -- What to do next, how much of each score is real data, skills and gaps across all jobs, pipeline with time in stage, search coverage
+- **Analytics** -- What to do next, an interactive pay vs. match score chart (filter, then click a dot to see its jobs), how much of each score is real data, skills and gaps across all jobs, pipeline with time in stage, search coverage
 - **Multiple AI Providers** -- Anthropic Claude, Google Gemini, OpenAI GPT, Ollama (local)
 - **Setup Wizard** -- Five guided steps (profile, résumé, AI connection, where to look, first search); Settings in tabs afterwards
 - **ATS Check** -- Keyword coverage and format checks per job with no AI, plus suggested bullet rewrites you accept one at a time (guidance from the MIT-licensed ResumeSkills pack)
@@ -119,7 +119,7 @@ The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Stre
 docker compose up --build
 ```
 
-The dashboard will be available at `http://localhost:8501` and the webhook at `http://localhost:8001`.
+The dashboard will be available at `http://localhost:8501` and the webhook at `http://localhost:8001`. Both ports are published on `127.0.0.1` only, and the container runs as an unprivileged user (uid 1000; build with `--build-arg APP_UID=$(id -u)` if your user id differs and `./data` is not writable).
 
 ## Configuration
 
@@ -167,8 +167,27 @@ Your resume in structured JSON. Used for tailoring and cover letter generation. 
 
 Configures automated job discovery:
 - `search_queries` -- web search queries for job discovery (uses `SEARCH_PROVIDER`)
-- `direct_career_apis` -- Direct ATS API endpoints (Greenhouse, Lever, Ashby, Workday)
+- `direct_career_apis` -- Direct ATS API endpoints (Greenhouse, Lever, Ashby, Workday). URLs must be `https` on the vendor's own host (`boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`, `*.myworkdayjobs.com`); add others with `SPOTLIGHT_ATS_EXTRA_HOSTS`
 - `role_keywords` / `level_keywords` -- Filters for relevant roles
+
+## Security
+
+Spotlight is a single-user local app with no login. The short version:
+
+- **It listens on localhost only.** The API, the React dev server, Streamlit and the Docker port mappings all bind to `127.0.0.1`. The API also rejects requests with an unknown `Host` header (HTTP 400) and cross-site browser requests (HTTP 403), so a web page you visit cannot drive it.
+- **Before exposing it to other machines**, set `SPOTLIGHT_API_SECRET` (required as the `X-API-Secret` header on `/api/*`) and `SPOTLIGHT_ALLOWED_HOSTS` (the name or IP used to reach it), then change the listen address. Put TLS in front. Do not expose the Streamlit port.
+- **Job pages are untrusted input.** They are fetched only from public http(s) addresses, never from your own network or the app's own ports, and their HTML is stripped to plain formatting before display. Treat AI summaries of a posting with the same care as the posting.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `SPOTLIGHT_API_SECRET` | unset | Shared secret for `/api/*` (`X-API-Secret` header). The React UI sends `VITE_API_SECRET`. |
+| `SPOTLIGHT_ALLOWED_HOSTS` | unset | Extra `Host` names the API answers to, comma-separated. `localhost`, `127.0.0.1` and `[::1]` are always allowed. |
+| `SPOTLIGHT_ALLOWED_ORIGINS` | unset | Extra browser origins allowed to call the API, comma-separated. |
+| `SPOTLIGHT_ATS_EXTRA_HOSTS` | unset | Extra hosts for ATS feed URLs. Feeds must be `https` on the vendor's host; others are skipped with a log line. |
+| `API_HOST` / `STREAMLIT_HOST` | `127.0.0.1` | Listen address for `run.py` (Streamlit also in the start scripts). The Docker image sets `0.0.0.0` inside the container. |
+| `SPOTLIGHT_CHROMIUM_SANDBOX` | `1` | `0` launches the headless browser without Chromium's sandbox. |
+
+Details, the threat model and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Chrome Extension
 
@@ -214,6 +233,11 @@ Spotlight/
 |   |-- poller.py          # Automated job discovery
 |   |-- search.py          # Pluggable search backend
 |   |-- ats_adapters.py    # ATS platform adapters (Greenhouse, Lever, Ashby, Workday)
+|   |-- ats.py             # ATS keyword and format checks (no AI)
+|   |-- insights.py        # Analytics: next actions, funnel, coverage
+|   |-- salary.py          # Posted salary ranges from description text
+|   |-- request_guard.py   # Host and Origin checks for the local API
+|   |-- net_guard.py       # Outbound fetch rules (public addresses only)
 |-- frontend/              # React + Vite + Tailwind frontend
 |   |-- src/App.jsx        # Main application component
 |   |-- package.json       # Node dependencies
@@ -269,14 +293,6 @@ Then add entries to `search_config.json`:
 { "company": "Acme", "url": "https://api.lever.co/v0/postings/acme", "type": "lever" }
 ```
 
-## Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## License
-
-[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.
-
 ## ATS résumé builder
 
 Each job has an ATS check and an optional "stronger bullets" pass.
@@ -288,3 +304,11 @@ Each job has an ATS check and an optional "stronger bullets" pass.
 - **Tailoring** still only rewrites the summary and reorders existing bullets and skills.
 
 ATS guidance adapted from [ResumeSkills](https://github.com/Paramchoudhary/ResumeSkills) (MIT). The skill files are vendored unmodified in `vendor/resume-skills/` at a pinned commit together with their MIT licence, and stay MIT; update them with `python scripts/update_resume_skills.py`. They are used as reference text inside AI system prompts, below which Spotlight's own rules take precedence.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.

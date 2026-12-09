@@ -46,6 +46,9 @@ def main() -> None:
                 sys.executable, "-m", "streamlit",
                 "run", "app.py",
                 "--server.port", str(STREAMLIT_PORT),
+                # Loopback by default, like the API above. STREAMLIT_HOST=0.0.0.0
+                # is for containers (the Dockerfile sets it); see SECURITY.md.
+                "--server.address", os.getenv("STREAMLIT_HOST", "127.0.0.1"),
                 "--server.headless", "true",
             ],
             cwd=os.path.dirname(os.path.abspath(__file__)),

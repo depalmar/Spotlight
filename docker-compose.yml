@@ -1,11 +1,22 @@
 services:
   spotlight:
     build: .
+    # Published on the host's loopback interface only: Spotlight has no login.
+    # Inside the container the servers listen on 0.0.0.0 (set in the Dockerfile)
+    # so this mapping can reach them. To expose the app to other machines on
+    # purpose, change 127.0.0.1 here AND set SPOTLIGHT_API_SECRET and
+    # SPOTLIGHT_ALLOWED_HOSTS in .env. Read SECURITY.md first.
     ports:
-      - "${STREAMLIT_PORT:-8501}:8501"
-      - "${WEBHOOK_PORT:-8001}:8001"
+      - "127.0.0.1:${STREAMLIT_PORT:-8501}:8501"
+      - "127.0.0.1:${WEBHOOK_PORT:-8001}:8001"
     env_file:
       - .env
+    environment:
+      # Host headers the API answers to. Through the mapping above a browser on
+      # this machine sends "localhost:8001" or "127.0.0.1:8001", which are always
+      # allowed; "spotlight" lets other containers on the compose network reach
+      # it by service name. Add your LAN name or IP here when exposing it.
+      SPOTLIGHT_ALLOWED_HOSTS: "${SPOTLIGHT_ALLOWED_HOSTS:-localhost,127.0.0.1,spotlight}"
     volumes:
       - ./data:/app/data
       - ./output:/app/output

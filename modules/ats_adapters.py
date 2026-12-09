@@ -5,14 +5,55 @@ and normalizes them into a common dict format.
 """
 
 import logging
+import os
 from abc import ABC, abstractmethod
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
+
+# Feed URLs come from search_config.json, which the API can rewrite, so a feed
+# may only point at the vendor's own API host over https. A leading "." matches
+# any subdomain (Workday tenants live at <tenant>.wdN.myworkdayjobs.com).
+ATS_FEED_HOSTS: dict[str, tuple[str, ...]] = {
+    "greenhouse": ("boards-api.greenhouse.io", "api.greenhouse.io"),
+    "lever": ("api.lever.co", "api.eu.lever.co"),
+    "ashby": ("api.ashbyhq.com", "jobs.ashbyhq.com"),
+    "workday": (".myworkdayjobs.com",),
+}
+
+
+def _extra_feed_hosts() -> tuple[str, ...]:
+    """Extra hosts from SPOTLIGHT_ATS_EXTRA_HOSTS (comma-separated; ".example.com" = any subdomain)."""
+    raw = os.getenv("SPOTLIGHT_ATS_EXTRA_HOSTS", "")
+    return tuple(h.strip().lower() for h in raw.split(",") if h.strip())
+
+
+def feed_url_problem(api_type: str, url: Any) -> str | None:
+    """Why this feed URL must not be fetched, or None when it is acceptable."""
+    if not isinstance(url, str) or not url.strip():
+        return "missing URL"
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").lower().rstrip(".")
+        _ = parts.port  # raises ValueError on a malformed port
+    except ValueError:
+        return "malformed URL"
+    if parts.scheme.lower() != "https":
+        return "feed URLs must use https"
+    if parts.username or parts.password:
+        return "feed URLs must not contain credentials"
+    allowed = ATS_FEED_HOSTS.get(str(api_type).lower(), ()) + _extra_feed_hosts()
+    for entry in allowed:
+        if entry.startswith("."):
+            if host.endswith(entry) and host != entry[1:]:
+                return None
+        elif host == entry:
+            return None
+    return f"host {host or '(none)'!r} is not an allowed {api_type} feed host"
 
 
 class ATSAdapter(ABC):

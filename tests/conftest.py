@@ -1,4 +1,5 @@
 """Shared pytest fixtures."""
+import os
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -6,6 +7,12 @@ from unittest.mock import patch
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# Starlette's TestClient sends "Host: testserver". The API only answers to
+# loopback names by default, so the test host is allowed here, through the same
+# setting a real deployment uses, before api.py is imported and reads it.
+os.environ["SPOTLIGHT_ALLOWED_HOSTS"] = "testserver"
+os.environ.pop("SPOTLIGHT_ALLOWED_ORIGINS", None)
 
 _job_counter = 0
 
@@ -21,6 +28,16 @@ def tmp_db(tmp_path):
         db._initialized = False
         db.ensure_initialized()
         yield db_path
+
+
+@pytest.fixture(autouse=True)
+def _reset_background_runs():
+    """The single-flight guards read module state; start every test with no run in progress."""
+    import api
+    api._rescore_state = {}
+    api._last_poll_result = {}
+    api._enrich_state = {}
+    yield
 
 
 @pytest.fixture

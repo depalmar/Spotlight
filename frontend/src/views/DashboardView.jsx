@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, Plus, MoreVertical, Briefcase, MapPin, Clock, ExternalLink, Filter, Trash2, Zap, Loader2, Check, X, List, Columns3 } from 'lucide-react';
 import { Dropdown, Badge, ScoreBar, Button } from '../components/ui';
-import { api, toast, formatRelative, formatLocal, isScored } from '../lib';
+import { api, toast, formatRelative, formatLocal, isScored, openExternal } from '../lib';
 import {
   SAVED_VIEWS, SORT_OPTIONS, STAGE_LABELS,
   companyOptions as buildCompanyOptions, filterJobs, isLowData, isSavedView,
@@ -427,7 +427,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     {job.url && (
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); window.open(job.url, '_blank'); }}
+                        onClick={(e) => { e.stopPropagation(); openExternal(job.url); }}
                         className={`text-ink-2 hover:text-blue-400 p-1 rounded-sm transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 ${FOCUS}`}
                         title="Open original job posting"
                         aria-label="Open original job posting"
@@ -517,7 +517,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     </button>
                     <div role="menu" className={`${openMenuId === job.id ? '' : 'hidden'} absolute right-0 top-full mt-1 w-44 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] z-50 py-1.5 text-sm`}>
                       {job.url && (
-                        <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); window.open(job.url, '_blank'); }} className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-white focus:outline-hidden focus-visible:bg-hairline-strong flex items-center gap-2">
+                        <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); openExternal(job.url); }} className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-white focus:outline-hidden focus-visible:bg-hairline-strong flex items-center gap-2">
                           <ExternalLink size={14} aria-hidden="true" /> Open Posting
                         </button>
                       )}

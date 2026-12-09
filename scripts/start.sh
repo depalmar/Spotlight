@@ -29,7 +29,7 @@ if [ -d frontend/node_modules ]; then
 else
   echo "frontend/node_modules not found — run 'cd frontend && npm install' to use the React UI."
   echo "→ Dashboard: http://localhost:8501  (Streamlit fallback)"
-  "$PY" -m streamlit run app.py --server.port 8501 --server.headless true &
+  "$PY" -m streamlit run app.py --server.port 8501 --server.address "${STREAMLIT_HOST:-127.0.0.1}" --server.headless true &
 fi
 
 echo "(Ctrl+C to stop)"

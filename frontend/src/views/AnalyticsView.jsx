@@ -50,7 +50,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
     setLoadingInsights(true);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 45000);
-    fetch(`${API_BASE}/api/analytics/insights`, { signal: controller.signal, headers: authHeaders() })
+    fetch(`${API_BASE}/api/analytics/insights`, { method: 'POST', signal: controller.signal, headers: authHeaders() })
       .then(r => r.json())
       .then(res => setInsights(res?.insights || 'No insights returned.'))
       .catch(() => setInsights('Insight generation timed out — try again.'))

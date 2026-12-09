@@ -11,7 +11,7 @@ import config
 import db
 from config import POLLING_ENABLED, POLLING_INTERVAL_HOURS, SEARCH_CONFIG_PATH
 from modules.ai_client import call_ai_json, sanitize_prompt_input
-from modules.ats_adapters import get_adapter
+from modules.ats_adapters import feed_url_problem, get_adapter
 from modules.remote_detect import apply_remote_detection
 from modules.salary import apply_salary
 from modules.scorer import score_job
@@ -289,6 +289,14 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
     adapter = get_adapter(api_type)
     if adapter is None:
         logger.warning("Unknown ATS type: %s. Register an adapter via ats_adapters.register_adapter().", api_type)
+        return 0, 0
+
+    problem = feed_url_problem(api_type, url)
+    if problem:
+        logger.warning(
+            "Skipping %s feed for %s: %s. Add the host to SPOTLIGHT_ATS_EXTRA_HOSTS if you trust it.",
+            api_type, company, problem,
+        )
         return 0, 0
 
     jobs = adapter.fetch_jobs(url, company)

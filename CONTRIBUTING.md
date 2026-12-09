@@ -88,7 +88,7 @@ When opening an issue, please include:
 
 ## Code of Conduct
 
-Be respectful and constructive. We follow the [Contributor Covenant](https://www.contributor-covenant.org/) — harassment and discrimination are not tolerated.
+Be respectful and constructive. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
