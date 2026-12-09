@@ -17,8 +17,9 @@ const NOT_AVAILABLE = 'Not available yet. Update and restart the backend to see 
 export const HBarList = ({ rows, barClass = 'bg-blue-500', unit = 'job', listLabel }) => (
   <ul className="space-y-3" aria-label={listLabel}>
     {rows.map((r) => (
-      <li key={r.label} className="grid grid-cols-[minmax(0,10rem)_1fr_2.5rem] items-center gap-3">
-        <span className="text-sm text-ink truncate" title={r.label}>{r.label}</span>
+      <li key={r.label} className="grid grid-cols-[minmax(0,13rem)_1fr_2.5rem] items-center gap-3">
+        {/* Long skill names wrap onto a second line instead of being cut off. */}
+        <span className="text-sm text-ink leading-snug break-words">{r.label}</span>
         <div
           role="img"
           aria-label={`${r.label}: ${r.count} ${plural(r.count, unit)}`}

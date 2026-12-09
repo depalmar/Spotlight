@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ScatterChart, Scatter, ZAxis } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Zap, Loader2 } from 'lucide-react';
 import { Button, Markdown } from '../components/ui';
 import NextActions from '../components/analytics/NextActions';
 import CompanyDataAction from '../components/analytics/CompanyDataAction';
+import PayScoreChart from '../components/analytics/PayScoreChart';
 import {
   ConfidencePanel,
   CoveragePanel,
@@ -75,6 +76,15 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       </div>
 
       <NextActions actions={shapeNextActions(data)} onNavigate={onNavigate} onRefresh={onRefresh} />
+
+      {/* One of the most useful views, so it sits near the top at full width. */}
+      <Panel title="Pay vs. match score" hint="Which jobs pay best for how well they fit. Filter, then click a dot to see the jobs behind it.">
+        {scatterData.length < MIN_CHART_POINTS ? (
+          <EmptyNote>This chart appears once at least {MIN_CHART_POINTS} scored jobs have pay information.</EmptyNote>
+        ) : (
+          <PayScoreChart points={scatterData} onOpenJob={onOpenJob} />
+        )}
+      </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <ConfidencePanel
@@ -155,28 +165,6 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Area type="monotone" dataKey="count" name="Jobs added" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorCount)" />
                 </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </Panel>
-
-        <Panel title="Pay vs. match score">
-          {scatterData.length < MIN_CHART_POINTS ? (
-            <EmptyNote>This chart appears once at least {MIN_CHART_POINTS} scored jobs have pay information.</EmptyNote>
-          ) : (
-            <div
-              role="img"
-              aria-label={`Pay in thousands of dollars against match score for ${scatterData.length} scored jobs`}
-              style={{ width: '100%', height: 220 }}
-            >
-              <ResponsiveContainer width="100%" height={220}>
-                <ScatterChart margin={{ top: 10, right: 10, bottom: 0, left: -20 }}>
-                  <XAxis type="number" dataKey="score" name="Match score" domain={[0, 100]} {...AXIS} />
-                  <YAxis type="number" dataKey="comp" name="Pay ($K)" unit="k" {...AXIS} />
-                  <ZAxis type="category" dataKey="company" name="Company" />
-                  <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={TOOLTIP_STYLE} />
-                  <Scatter name="Jobs" data={scatterData} fill="#3b82f6" shape="circle" />
-                </ScatterChart>
               </ResponsiveContainer>
             </div>
           )}

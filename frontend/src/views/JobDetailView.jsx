@@ -10,6 +10,7 @@ import FollowUpPopover from '../components/job/FollowUpPopover';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
 import AtsPanel from '../components/resume/AtsPanel';
+import { notesToMarkdown } from '../notesFormat';
 
 const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
   const [job, setJob] = useState(initialJob);
@@ -25,6 +26,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
   const [savingFields, setSavingFields] = useState(false);
   const [showFollowUpPrompt, setShowFollowUpPrompt] = useState(false);
 
+  const [editingNotes, setEditingNotes] = useState(false);
   const refreshJob = async () => {
     try {
       const fresh = await api('/api/jobs/' + job.id);
@@ -598,20 +600,40 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                 <h3 className="text-xs font-semibold text-blue-300 mb-4 flex items-center gap-2">
                   <FileText size={14} /> Tailored Resume Strategy
                 </h3>
-                <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline">{job.tailoring_notes}</Markdown>
+                <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline">{notesToMarkdown(job.tailoring_notes)}</Markdown>
               </div>
             )}
             <div className="bg-surface-2 p-6 rounded-xl border border-hairline">
-              <div className="flex justify-between items-center mb-4">
-                 <h3 className="text-xs font-semibold text-ink-muted">Interview notes and cover letters</h3>
+              <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+                <h3 className="text-xs font-semibold text-ink-muted">Interview notes and cover letters</h3>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-11"
+                  onClick={() => setEditingNotes((v) => !v)}
+                  aria-pressed={editingNotes}
+                >
+                  {editingNotes ? 'Done' : (job.interview_notes ? 'Edit notes' : 'Add notes')}
+                </Button>
               </div>
-              <textarea 
-                key={job.interview_notes}
-                className="w-full h-64 bg-surface-2 border border-hairline-strong rounded-xl p-4 text-ink focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition"
-                defaultValue={job.interview_notes || ''}
-                onBlur={(e) => api(`/api/jobs/${job.id}`, { method: 'PATCH', body: JSON.stringify({ interview_notes: e.target.value }) }).then(() => refreshJob())}
-                placeholder="Type your notes here... (auto-saves when you click outside)"
-              />
+              {editingNotes ? (
+                <>
+                  <label htmlFor="interview-notes" className="sr-only">Interview notes and cover letters</label>
+                  <textarea
+                    id="interview-notes"
+                    key={job.interview_notes}
+                    className="w-full h-80 bg-surface-2 border border-hairline-strong rounded-xl p-4 text-ink font-mono text-sm focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70"
+                    defaultValue={notesToMarkdown(job.interview_notes)}
+                    onBlur={(e) => api(`/api/jobs/${job.id}`, { method: 'PATCH', body: JSON.stringify({ interview_notes: e.target.value }) }).then(() => refreshJob())}
+                    placeholder="Type your notes here. Markdown works: ## heading, - bullet, **bold**."
+                  />
+                  <p className="mt-2 text-xs text-ink-2">Saves when you click outside the box. Markdown is supported.</p>
+                </>
+              ) : job.interview_notes ? (
+                <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline">{notesToMarkdown(job.interview_notes)}</Markdown>
+              ) : (
+                <p className="text-sm text-ink-2">No notes yet. Generated cover letters and interview prep are saved here, and you can add your own.</p>
+              )}
             </div>
           </div>
         )}
@@ -631,7 +653,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                </div>
                
                {job.interview_notes ? (
-                 <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline">{job.interview_notes}</Markdown>
+                 <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline">{notesToMarkdown(job.interview_notes)}</Markdown>
                ) : (
                  <div className="p-8 text-center text-ink-muted border border-dashed border-hairline rounded-xl leading-relaxed">
                    Click <strong className="text-ink-soft">Generate questions</strong> to create 10-12 targeted interview questions based on this job and your resume.
