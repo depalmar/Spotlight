@@ -30,7 +30,7 @@ export function TextField({ label, hint, error, as = 'input', className = '', co
 export function Group({ legend, hint, children, className = '' }) {
   return (
     <fieldset className={`min-w-0 ${className}`}>
-      <legend className="text-sm font-semibold text-slate-200 uppercase tracking-wider pb-2 mb-4 border-b border-hairline w-full">{legend}</legend>
+      <legend className="text-sm font-semibold text-ink pb-2 mb-4 border-b border-hairline w-full">{legend}</legend>
       {hint && <p className="text-sm text-ink-2 -mt-2 mb-4">{hint}</p>}
       {children}
     </fieldset>

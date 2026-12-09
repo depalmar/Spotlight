@@ -23,7 +23,7 @@ const readLayout = () => {
 
 const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView }) => {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All Statuses');
+  const [statusFilter, setStatusFilter] = useState('All statuses');
   const [companyFilter, setCompanyFilter] = useState([]);
   const [sortBy, setSortBy] = useState(initialView === 'top-matches' ? 'Role fit' : 'Score');
   const [sortSalary, setSortSalary] = useState(false);
@@ -192,33 +192,33 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
   };
 
   const clearFilters = () => {
-    setSearch(''); setCompanyFilter([]); setRemoteOnly(false); setStatusFilter('All Statuses'); setView('all');
+    setSearch(''); setCompanyFilter([]); setRemoteOnly(false); setStatusFilter('All statuses'); setView('all');
   };
 
   return (
   <div className="space-y-6 animate-in fade-in duration-500">
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
-        <h1 className="text-3xl font-semibold text-white tracking-tight">Job Dashboard</h1>
+        <h1 className="text-3xl font-semibold text-white tracking-tight">Job dashboard</h1>
         <p className="text-sm text-ink-2 mt-1">Manage and track your highest-matching opportunities.</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={handlePollNow} disabled={polling} loading={polling}>
-          {polling ? 'Searching for jobs…' : 'Poll Now'}
+          {polling ? 'Searching for jobs…' : 'Poll now'}
         </Button>
         {layout === 'list' && (
           <button
             type="button"
             aria-pressed={selectMode}
             onClick={() => { setSelectMode(!selectMode); setSelectedJobs(new Set()); }}
-            className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium transition-colors border ${FOCUS} ${selectMode ? 'bg-amber-500/10 text-amber-300 border-amber-500/25' : 'bg-slate-800/60 hover:bg-slate-800 text-slate-200 border-slate-700/60'}`}
+            className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium transition-colors border ${FOCUS} ${selectMode ? 'bg-amber-500/10 text-amber-300 border-amber-500/25' : 'bg-surface-3 hover:bg-surface-3 text-ink border-hairline-strong'}`}
           >
             {selectMode ? <X size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
             {selectMode ? 'Cancel' : 'Select'}
           </button>
         )}
         <Button className="min-h-11 sm:min-h-0" onClick={() => setShowAddJob(!showAddJob)}>
-          <Plus size={16} aria-hidden="true" /> Add Job
+          <Plus size={16} aria-hidden="true" /> Add job
         </Button>
       </div>
     </div>
@@ -245,7 +245,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     {/* Add Job Panel */}
     {showAddJob && (
       <div className="p-5 bg-surface border border-hairline rounded-xl space-y-4 animate-in slide-in-from-top-4 duration-300">
-        <h3 className="text-sm font-semibold text-white flex items-center gap-2"><Plus size={16} className="text-blue-400" aria-hidden="true" /> Add Job by URL</h3>
+        <h3 className="text-sm font-semibold text-white flex items-center gap-2"><Plus size={16} className="text-blue-400" aria-hidden="true" /> Add job by URL</h3>
         <div className="flex flex-wrap gap-3">
           <input
             type="text"
@@ -254,7 +254,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
             value={addJobUrl}
             onChange={e => setAddJobUrl(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleAddJobByUrl(); }}
-            className="flex-1 min-w-0 basis-48 h-9 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 text-sm text-slate-100 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
+            className="flex-1 min-w-0 basis-48 h-9 bg-surface-2 border border-hairline-strong rounded-lg px-3 text-sm text-ink focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
           />
           <Button onClick={handleAddJobByUrl} disabled={addingJob || !addJobUrl.trim()} loading={addingJob}>
             {!addingJob && <Zap size={14} aria-hidden="true" />}
@@ -275,22 +275,22 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           placeholder="Search title or company..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          className="w-full bg-transparent text-slate-200 rounded-lg pl-11 pr-4 py-2.5 text-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500/40 transition placeholder:text-ink-muted"
+          className="w-full bg-transparent text-ink rounded-lg pl-11 pr-4 py-2.5 text-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500/40 transition placeholder:text-ink-muted"
         />
       </div>
       <div className="w-px h-6 bg-hairline hidden sm:block"></div>
       <Dropdown
         value={statusFilter}
-        options={['All Statuses', 'Saved', 'Applied', 'Screen', 'Interview', 'Offer', 'Rejected', 'Withdrawn']}
+        options={['All statuses', 'Saved', 'Applied', 'Screen', 'Interview', 'Offer', 'Rejected', 'Withdrawn']}
         onChange={setStatusFilter}
-        placeholder="All Statuses"
+        placeholder="All statuses"
         label="Status filter"
       />
       <Dropdown
         value={companyFilter}
         options={companyOptions}
         onChange={setCompanyFilter}
-        placeholder="All Companies"
+        placeholder="All companies"
         label="Company filter"
         multiple
       />
@@ -305,17 +305,17 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
         type="button"
         aria-pressed={sortSalary}
         onClick={() => setSortSalary(s => !s)}
-        className={`px-3 py-2 text-sm rounded-lg transition-colors border flex items-center gap-1.5 ${FOCUS} ${sortSalary ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' : 'text-ink-2 border-transparent hover:text-slate-200 hover:bg-slate-800/50'}`}
+        className={`px-3 py-2 text-sm rounded-lg transition-colors border flex items-center gap-1.5 ${FOCUS} ${sortSalary ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' : 'text-ink-2 border-transparent hover:text-ink hover:bg-surface-3'}`}
       >
         $&thinsp;Salary {sortSalary ? '↓' : ''}
       </button>
       <div className="w-px h-6 bg-hairline hidden sm:block"></div>
-      <label className="flex items-center gap-2 px-4 py-2 text-sm text-slate-300 cursor-pointer hover:text-white transition-colors hover:bg-slate-800/50 rounded-lg">
-        <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-slate-600 bg-slate-800/50 text-blue-500 focus:ring-blue-500/50 w-4 h-4 transition-all" />
-        Remote Only
+      <label className="flex items-center gap-2 px-4 py-2 text-sm text-ink-soft cursor-pointer hover:text-white transition-colors hover:bg-surface-3 rounded-lg">
+        <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-hairline-strong bg-surface-3 text-blue-500 focus:ring-blue-500/50 w-4 h-4 transition-all" />
+        Remote only
       </label>
       <div className="flex-1 flex justify-end pr-4">
-        <span className="text-xs text-ink-muted font-medium tracking-wide">{filteredJobs.length} JOBS</span>
+        <span className="text-xs text-ink-muted font-medium">{filteredJobs.length} JOBS</span>
       </div>
     </div>
 
@@ -330,7 +330,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
               type="button"
               aria-pressed={active}
               onClick={() => selectView(v.id)}
-              className={`inline-flex items-center gap-2 h-11 sm:h-9 px-3 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${active ? 'text-blue-200 border-blue-500/40 bg-blue-500/15' : 'text-slate-300 border-hairline bg-surface hover:text-white hover:border-hairline-strong'}`}
+              className={`inline-flex items-center gap-2 h-11 sm:h-9 px-3 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${active ? 'text-blue-200 border-blue-500/40 bg-blue-500/15' : 'text-ink-soft border-hairline bg-surface hover:text-white hover:border-hairline-strong'}`}
             >
               {v.label}
               <span className={`tabular-nums text-xs ${active ? 'text-blue-200' : 'text-ink-2'}`}>{counts[v.id] ?? 0}</span>
@@ -347,7 +347,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
             type="button"
             aria-pressed={layout === id}
             onClick={() => chooseLayout(id)}
-            className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-slate-800 text-white' : 'text-ink-2 hover:text-white'}`}
+            className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-white' : 'text-ink-2 hover:text-white'}`}
           >
             <Icon size={14} aria-hidden="true" /> {label}
           </button>
@@ -369,9 +369,9 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-hairline text-xs uppercase tracking-widest text-ink-2 bg-slate-900/40">
-              <th className="px-4 sm:px-6 py-4 font-semibold">Title & Company</th>
-              <th className="px-4 sm:px-6 py-4 font-semibold">Match Score</th>
+            <tr className="border-b border-hairline text-xs text-ink-2 bg-surface-2">
+              <th className="px-4 sm:px-6 py-4 font-semibold">Title and company</th>
+              <th className="px-4 sm:px-6 py-4 font-semibold">Match score</th>
               <th className="px-6 py-4 font-semibold hidden lg:table-cell">Role fit</th>
               <th className="px-6 py-4 font-semibold hidden md:table-cell">Salary</th>
               <th className="px-4 sm:px-6 py-4 font-semibold">Status</th>
@@ -388,15 +388,15 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     <Briefcase size={32} className="text-ink-muted" aria-hidden="true" />
                     <p className="text-sm">No jobs yet — add your first one to see it scored.</p>
                     <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => setShowAddJob(true)} className={`min-h-11 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Add Job by URL</button>
-                      <button type="button" onClick={handlePollNow} className={`min-h-11 px-4 bg-slate-700/60 hover:bg-slate-700 text-slate-200 rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Poll for jobs</button>
+                      <button type="button" onClick={() => setShowAddJob(true)} className={`min-h-11 px-4 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Add job by URL</button>
+                      <button type="button" onClick={handlePollNow} className={`min-h-11 px-4 bg-hairline-strong hover:bg-hairline-strong text-ink rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Poll for jobs</button>
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-3 text-ink-2">
                     <Filter size={28} className="text-ink-muted" aria-hidden="true" />
                     <p className="text-sm">No jobs match the current filters.</p>
-                    <button type="button" onClick={clearFilters} className={`min-h-11 px-4 bg-slate-700/60 hover:bg-slate-700 text-slate-200 rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Clear filters</button>
+                    <button type="button" onClick={clearFilters} className={`min-h-11 px-4 bg-hairline-strong hover:bg-hairline-strong text-ink rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Clear filters</button>
                   </div>
                 )}
               </td></tr>
@@ -413,17 +413,17 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                 tabIndex={0}
                 onClick={() => { if (selectMode) { setSelectedJobs(prev => { const next = new Set(prev); next.has(job.id) ? next.delete(job.id) : next.add(job.id); return next; }); } else { onViewJob(job); } }}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!selectMode) onViewJob(job); } }}
-                className={`hover:bg-slate-800/40 transition-all duration-200 cursor-pointer group relative focus:outline-hidden focus-visible:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${selectedJobs.has(job.id) ? 'bg-blue-500/10' : ''}`}
+                className={`hover:bg-surface-3 transition-all duration-200 cursor-pointer group relative focus:outline-hidden focus-visible:bg-surface-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${selectedJobs.has(job.id) ? 'bg-blue-500/10' : ''}`}
               >
                 <td className="px-4 sm:px-6 py-5">
                   <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                   <div className="flex items-center gap-2">
                     {selectMode && (
-                      <span className={`w-5 h-5 rounded-sm border flex items-center justify-center shrink-0 transition-all ${selectedJobs.has(job.id) ? 'bg-blue-500 border-blue-500' : 'border-slate-600 bg-slate-800/50'}`}>
+                      <span className={`w-5 h-5 rounded-sm border flex items-center justify-center shrink-0 transition-all ${selectedJobs.has(job.id) ? 'bg-blue-500 border-blue-500' : 'border-hairline-strong bg-surface-3'}`}>
                         {selectedJobs.has(job.id) && <Check size={12} className="text-white" />}
                       </span>
                     )}
-                    <div className="font-semibold text-slate-200 group-hover:text-blue-400 transition-colors text-base">{job.title}</div>
+                    <div className="font-semibold text-ink group-hover:text-blue-400 transition-colors text-base">{job.title}</div>
                     {job.url && (
                       <button
                         type="button"
@@ -447,7 +447,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                       {isLowData(job) && (
                         <span
                           title={`Low data: no ${missing.map(f => FACTOR_NAMES[f]).join(' or ')} information for this job, so those parts of the score are a neutral placeholder.`}
-                          className="px-2 py-0.5 rounded-full text-[11px] font-medium border border-amber-500/25 bg-amber-500/10 text-amber-300 cursor-help"
+                          className="px-2 py-0.5 rounded-full text-xs font-medium border border-amber-500/25 bg-amber-500/10 text-amber-300 cursor-help"
                         >
                           Low data
                         </span>
@@ -471,7 +471,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                 <td className="px-6 py-5 hidden lg:table-cell text-sm tabular-nums">
                   {roleFit == null
                     ? <span className="text-ink-2" aria-label="No role fit score">—</span>
-                    : <span className="text-slate-200 font-medium">{Math.round(roleFit)}</span>}
+                    : <span className="text-ink font-medium">{Math.round(roleFit)}</span>}
                 </td>
                 <td className="px-6 py-5 hidden md:table-cell">
                   {(() => {
@@ -479,20 +479,20 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     const lo = job.salary_posted_min;
                     const hi = job.salary_posted_max;
                     if (tc) return <span className="text-sm text-emerald-400 font-medium">${Math.round(tc/1000)}k</span>;
-                    if (lo && hi) return <span className="text-sm text-slate-300">${Math.round(lo/1000)}k–${Math.round(hi/1000)}k</span>;
-                    if (hi) return <span className="text-sm text-slate-300">${Math.round(hi/1000)}k</span>;
-                    if (lo) return <span className="text-sm text-slate-300">${Math.round(lo/1000)}k+</span>;
+                    if (lo && hi) return <span className="text-sm text-ink-soft">${Math.round(lo/1000)}k–${Math.round(hi/1000)}k</span>;
+                    if (hi) return <span className="text-sm text-ink-soft">${Math.round(hi/1000)}k</span>;
+                    if (lo) return <span className="text-sm text-ink-soft">${Math.round(lo/1000)}k+</span>;
                     return <span className="text-sm text-ink-2">—</span>;
                   })()}
                 </td>
                 <td className="px-4 sm:px-6 py-5">
                   <Badge variant={{ saved: 'default', applied: 'applied', screen: 'screen', interview: 'interview', offer: 'offer', rejected: 'rejected', withdrawn: 'withdrawn' }[status] || 'default'}>
-                    {status.toUpperCase()}
+                    {status.charAt(0).toUpperCase() + status.slice(1)}
                   </Badge>
                 </td>
                 <td className="px-6 py-5 hidden lg:table-cell">
                   {job.remote_policy && job.remote_policy !== 'unknown' ? (
-                    <div className="text-sm text-slate-300 flex items-center gap-1.5 bg-slate-800/40 px-2.5 py-1 rounded-md w-fit border border-hairline capitalize">
+                    <div className="text-sm text-ink-soft flex items-center gap-1.5 bg-surface-3 px-2.5 py-1 rounded-md w-fit border border-hairline capitalize">
                       <MapPin size={14} aria-hidden="true" className={(job.remote_policy === 'remote' || job.remote_policy === 'hybrid') ? 'text-blue-400' : 'text-ink-2'} />
                       {job.remote_policy}
                     </div>
@@ -508,7 +508,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === job.id ? null : job.id); }}
-                      className={`text-ink-2 hover:text-white hover:bg-slate-700/50 p-2 rounded-lg transition-all sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 ${FOCUS}`}
+                      className={`text-ink-2 hover:text-white hover:bg-hairline-strong p-2 rounded-lg transition-all sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 ${FOCUS}`}
                       aria-label={`More actions for ${job.title || 'job'}`}
                       aria-haspopup="menu"
                       aria-expanded={openMenuId === job.id}
@@ -517,20 +517,20 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     </button>
                     <div role="menu" className={`${openMenuId === job.id ? '' : 'hidden'} absolute right-0 top-full mt-1 w-44 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] z-50 py-1.5 text-sm`}>
                       {job.url && (
-                        <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); window.open(job.url, '_blank'); }} className="w-full text-left px-4 py-2 text-slate-300 hover:bg-slate-700/60 hover:text-white focus:outline-hidden focus-visible:bg-slate-700/80 flex items-center gap-2">
+                        <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); window.open(job.url, '_blank'); }} className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-white focus:outline-hidden focus-visible:bg-hairline-strong flex items-center gap-2">
                           <ExternalLink size={14} aria-hidden="true" /> Open Posting
                         </button>
                       )}
                       {['applied','screen','interview'].map(s => (
                         status !== s && (
                           <button key={s} type="button" role="menuitem" onClick={() => { setOpenMenuId(null); handleMove(job, s); }}
-                            className="w-full text-left px-4 py-2 text-slate-300 hover:bg-slate-700/60 hover:text-white focus:outline-hidden focus-visible:bg-slate-700/80 capitalize flex items-center gap-2">
+                            className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-white focus:outline-hidden focus-visible:bg-hairline-strong capitalize flex items-center gap-2">
                             <Clock size={14} aria-hidden="true" /> Mark {s}
                           </button>
                         )
                       ))}
                       <button type="button" role="menuitem" onClick={async () => { setOpenMenuId(null); if (confirm('Delete this job? This cannot be undone.')) { try { await api(`/api/jobs/${job.id}`, { method: 'DELETE' }); onRefresh?.(); } catch (e) { toast('Delete failed: ' + (e.message || e)); } } }}
-                        className="w-full text-left px-4 py-2 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 focus:outline-hidden focus-visible:bg-rose-500/15 flex items-center gap-2 border-t border-slate-700 mt-1">
+                        className="w-full text-left px-4 py-2 text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 focus:outline-hidden focus-visible:bg-rose-500/15 flex items-center gap-2 border-t border-hairline-strong mt-1">
                         <Trash2 size={14} aria-hidden="true" /> Delete
                       </button>
                     </div>
@@ -544,11 +544,11 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
       </div>
 
       {/* Pagination */}
-      <div className="px-4 sm:px-6 py-4 border-t border-hairline flex items-center justify-between gap-3 bg-slate-900/40">
+      <div className="px-4 sm:px-6 py-4 border-t border-hairline flex items-center justify-between gap-3 bg-surface-2">
         <span className="text-sm text-ink-muted font-medium">Page {page} of {totalPages}</span>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className={`h-9 px-4 border border-slate-700/60 rounded-lg bg-slate-800/60 text-slate-300 text-sm disabled:opacity-50 disabled:text-ink-muted font-medium hover:bg-slate-800 transition-colors ${FOCUS}`}>Prev</button>
-          <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className={`h-9 px-4 border border-slate-700/60 rounded-lg bg-slate-800/60 text-slate-200 hover:bg-slate-800 hover:text-white text-sm transition-colors font-medium disabled:opacity-50 disabled:text-ink-muted ${FOCUS}`}>Next</button>
+          <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className={`h-9 px-4 border border-hairline-strong rounded-lg bg-surface-3 text-ink-soft text-sm disabled:opacity-50 disabled:text-ink-muted font-medium hover:bg-surface-3 transition-colors ${FOCUS}`}>Prev</button>
+          <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className={`h-9 px-4 border border-hairline-strong rounded-lg bg-surface-3 text-ink hover:bg-surface-3 hover:text-white text-sm transition-colors font-medium disabled:opacity-50 disabled:text-ink-muted ${FOCUS}`}>Next</button>
         </div>
       </div>
     </div>
@@ -557,12 +557,12 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     {/* Bulk Delete Action Bar */}
     {selectMode && selectedJobs.size > 0 && (
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] bg-surface-2 border border-hairline-strong rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.5)] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        <span className="text-sm text-slate-300 font-medium">{selectedJobs.size} job{selectedJobs.size > 1 ? 's' : ''} selected</span>
+        <span className="text-sm text-ink-soft font-medium">{selectedJobs.size} job{selectedJobs.size > 1 ? 's' : ''} selected</span>
         <button
           type="button"
           onClick={() => { const all = new Set(paginatedJobs.map(j => j.id)); setSelectedJobs(all); }}
           className={`px-3 py-1.5 rounded-lg text-xs text-ink-2 hover:text-white transition-colors ${FOCUS}`}
-        >Select Page</button>
+        >Select page</button>
         <button
           type="button"
           onClick={async () => {

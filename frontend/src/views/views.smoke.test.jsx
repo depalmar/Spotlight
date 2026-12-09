@@ -36,7 +36,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('DashboardView smoke', () => {
   it('renders with no jobs and while loading', () => {
-    expect(renderToString(<DashboardView onViewJob={noop} jobs={[]} loading onRefresh={noop} />)).toContain('Job Dashboard');
+    expect(renderToString(<DashboardView onViewJob={noop} jobs={[]} loading onRefresh={noop} />)).toContain('Job dashboard');
     expect(renderToString(<DashboardView onViewJob={noop} />)).toContain('No jobs yet');
   });
 
@@ -93,10 +93,10 @@ describe('BoardView smoke', () => {
 });
 
 describe('JobDetailView smoke', () => {
-  it('renders a legacy job: Tailor Resume primary, real scores', () => {
+  it('renders a legacy job: Tailor résumé primary, real scores', () => {
     const html = renderToString(<JobDetailView job={LEGACY_JOBS[0]} onBack={noop} />);
     expect(html).toContain('Staff Engineer');
-    expect(html).toContain('Tailor Resume');
+    expect(html).toContain('Tailor résumé');
     expect(html).toContain('More');
     expect(html).toContain('Applied date');
     expect(html).toContain('Follow-up date');
@@ -126,17 +126,17 @@ describe('JobDetailView smoke', () => {
     expect(html).toContain('value="2026-12-01"');
     expect(html).toContain('value="2026-12-02"');
     expect(html).toContain('In this stage since');
-    expect(html).not.toContain('Tailor Resume'); // lives in the closed More menu
+    expect(html).not.toContain('Tailor résumé'); // lives in the closed More menu
   });
 
-  it('interview stage: Interview Prep is the primary action', () => {
+  it('interview stage: Interview prep is the primary action', () => {
     const html = renderToString(<JobDetailView job={NEW_JOBS[3]} onBack={noop} onRefresh={noop} />);
-    expect(html).toMatch(/<button[^>]*min-h-11[^>]*>.*?Interview Prep<\/button>/s);
+    expect(html).toMatch(/<button[^>]*min-h-11[^>]*>.*?Interview prep<\/button>/s);
   });
 
   it('closed stages have no primary action', () => {
     const html = renderToString(<JobDetailView job={NEW_JOBS[4]} onBack={noop} onRefresh={noop} />);
-    expect(html).not.toContain('Tailor Resume');
+    expect(html).not.toContain('Tailor résumé');
     expect(html).not.toContain('Set follow-up');
     expect(html).toContain('More');
   });

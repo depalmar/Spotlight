@@ -206,7 +206,7 @@ export default function App() {
                 <Icon size={18} aria-hidden="true" className={isActive ? 'text-blue-400' : ''} />
                 <span className="hidden sm:inline">{item.label}</span>
                 {item.badge > 0 && (
-                  <span aria-hidden="true" className="absolute top-1 right-0.5 sm:static min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] leading-4 font-bold text-center tabular-nums">{item.badge}</span>
+                  <span aria-hidden="true" className="absolute top-1 right-0.5 sm:static min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-xs leading-4 font-bold text-center tabular-nums">{item.badge}</span>
                 )}
                 {item.hint && <span aria-hidden="true" className="text-xs tabular-nums">{item.hint}</span>}
               </button>
@@ -224,7 +224,7 @@ export default function App() {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-[15px] font-semibold tracking-tight text-white">Spotlight</span>
-            <span className="text-[10px] text-ink-2 uppercase tracking-[0.2em] font-semibold">Intel</span>
+            <span className="text-xs text-ink-2 font-semibold">Intel</span>
           </div>
         </div>
 
@@ -241,7 +241,7 @@ export default function App() {
                 className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
                   isActive
                     ? 'bg-blue-500/10 text-white border border-blue-500/20'
-                    : 'text-ink-2 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
+                    : 'text-ink-2 hover:text-ink hover:bg-surface-3 border border-transparent'
                 }`}
               >
                 <Icon size={17} aria-hidden="true" className={isActive ? 'text-blue-400' : 'text-ink-2'} />
@@ -257,19 +257,19 @@ export default function App() {
 
         {/* Quick Stats Sidebar */}
         <div className="px-4 py-5 border-t border-hairline">
-          <h3 className="text-xs font-semibold text-ink-2 uppercase tracking-[0.14em] mb-3">Quick Stats</h3>
+          <h3 className="text-xs font-semibold text-ink-2 mb-3">Quick stats</h3>
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-              <div className="text-xs text-ink-2 font-medium uppercase mb-1">Tracked</div>
-              <div className="text-xl font-semibold text-slate-200 tabular-nums">{stats.total ?? jobs.length}</div>
+              <div className="text-xs text-ink-2 font-medium mb-1">Tracked</div>
+              <div className="text-xl font-semibold text-ink tabular-nums">{stats.total ?? jobs.length}</div>
             </div>
             <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-              <div className="text-xs text-blue-400 font-medium uppercase mb-1">Active</div>
+              <div className="text-xs text-blue-400 font-medium mb-1">Active</div>
               <div className="text-xl font-semibold text-white tabular-nums">{stats.active ?? 0}</div>
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between">
-            <div className="text-xs font-medium text-ink-2 tracking-widest">v{pkg.version}</div>
+            <div className="text-xs font-medium text-ink-2">v{pkg.version}</div>
             <div className="flex items-center gap-1.5 text-xs text-ink-2">
               <span className={`w-2 h-2 rounded-full ${connectionDown ? 'bg-rose-500' : 'bg-emerald-500'}`} aria-hidden="true"></span>
               {connectionDown ? 'Offline' : 'Connected'}

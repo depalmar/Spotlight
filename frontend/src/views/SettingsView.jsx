@@ -245,7 +245,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
               aria-controls={`settings-panel-${t.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(t.id)}
-              className={`relative shrink-0 min-h-11 px-2 sm:px-4 text-sm font-medium whitespace-nowrap rounded-t-lg border-b-2 -mb-px transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/70 ${selected ? 'border-blue-500 text-white' : 'border-transparent text-ink-2 hover:text-slate-200'}`}
+              className={`relative shrink-0 min-h-11 px-2 sm:px-4 text-sm font-medium whitespace-nowrap rounded-t-lg border-b-2 -mb-px transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/70 ${selected ? 'border-blue-500 text-white' : 'border-transparent text-ink-2 hover:text-ink'}`}
             >
               {t.label}
               {tabDirty[t.id] && (
@@ -271,7 +271,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
       </div>
 
       <div role="tabpanel" id="settings-panel-resume" aria-labelledby="settings-tab-resume" hidden={tab !== 'resume'} tabIndex={0} className={`rounded-lg space-y-5 ${FOCUS_RING}`}>
-        <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider border-b border-hairline pb-2">Master résumé</h2>
+        <h2 className="text-sm font-semibold text-ink border-b border-hairline pb-2">Master résumé</h2>
         <p className="text-sm text-ink-2">The source for every tailored résumé and cover letter.</p>
         <ResumeUpload onParsed={onResumeUploaded} />
         {uploaded && (
@@ -320,7 +320,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
             />
           </div>
           <details className="mt-4 text-sm text-ink-2">
-            <summary className={`cursor-pointer hover:text-slate-200 rounded-sm py-1 ${FOCUS_RING}`}>How scoring works</summary>
+            <summary className={`cursor-pointer hover:text-ink rounded-sm py-1 ${FOCUS_RING}`}>How scoring works</summary>
             <ul className="mt-2 space-y-1 list-disc ml-5">
               <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10.</li>
               <li><b>Role fit</b>: AI compares the job to your profile, weighing your <b>role-fit criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
@@ -354,7 +354,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
                 className={`mt-0.5 w-5 h-5 rounded-sm accent-blue-500 ${FOCUS_RING}`}
               />
               <span>
-                <span className="block text-sm font-medium text-slate-300">Enable automated polling</span>
+                <span className="block text-sm font-medium text-ink-soft">Enable automated polling</span>
                 <span className="block text-xs text-ink-2">Automatically search for new jobs on a schedule.</span>
               </span>
             </label>

@@ -9,7 +9,7 @@ export function CriteriaEditor({ criteria, onChange }) {
   const update = (id, patch) => onChange(rows.map((r) => (r._id === id ? { ...r, ...patch } : r)));
   return (
     <fieldset className="min-w-0">
-      <legend className="block text-sm font-medium text-slate-300 mb-1.5">Role-fit criteria</legend>
+      <legend className="block text-sm font-medium text-ink-soft mb-1.5">Role-fit criteria</legend>
       <p className="text-xs text-ink-2 mb-2">
         What the AI weighs when scoring how well a job fits you. Weights are relative; they&apos;re scaled to 100 when scoring.
         {!rows.length && ' None set, so the default is used: core skills 50, title/seniority 25, leadership/scope 25.'}

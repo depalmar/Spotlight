@@ -28,7 +28,7 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
       <button
         type="button"
         onClick={() => onViewJob?.(job)}
-        className={`block w-full text-left text-sm font-semibold text-slate-200 hover:text-blue-300 rounded-sm break-words ${FOCUS}`}
+        className={`block w-full text-left text-sm font-semibold text-ink hover:text-blue-300 rounded-sm break-words ${FOCUS}`}
       >
         {job.title || 'Untitled job'}
       </button>
@@ -40,7 +40,7 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         {total == null ? (
           <span className="text-ink-2">Not scored</span>
         ) : (
-          <span className="text-slate-300 tabular-nums">
+          <span className="text-ink-soft tabular-nums">
             <span className="text-ink-2">Fit</span> {rf == null ? '—' : Math.round(rf)}
             <span className="text-ink-muted"> · </span>
             <span className="text-ink-2">Total</span> {Math.round(total)}
@@ -59,7 +59,7 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         disabled={busy}
         aria-label={`Move ${job.title || 'job'} to another stage`}
         onChange={(e) => { if (e.target.value) onMove(job, e.target.value); }}
-        className={`w-full h-11 sm:h-8 px-2 rounded-md bg-slate-900/60 border border-slate-700/60 text-xs text-slate-200 disabled:opacity-50 ${FOCUS}`}
+        className={`w-full h-11 sm:h-8 px-2 rounded-md bg-surface-2 border border-hairline-strong text-xs text-ink disabled:opacity-50 ${FOCUS}`}
       >
         <option value="">Move to…</option>
         {ALL_STAGES.filter((s) => s !== status).map((s) => (
@@ -108,7 +108,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
               onDrop={dropOn(stage)}
               className={`w-64 shrink-0 rounded-xl border bg-surface p-2 transition-colors ${overCol === stage ? 'border-blue-500/60 bg-blue-500/5' : 'border-hairline'}`}
             >
-              <h2 id={headingId} className="flex items-center justify-between px-2 py-2 text-xs font-semibold uppercase tracking-widest text-ink-2">
+              <h2 id={headingId} className="flex items-center justify-between px-2 py-2 text-xs font-semibold text-ink-2">
                 {STAGE_LABELS[stage]}
                 <span className="tabular-nums text-ink-2 font-medium">{all.length}</span>
               </h2>
@@ -123,7 +123,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
                 <button
                   type="button"
                   onClick={() => setShowAllSaved((v) => !v)}
-                  className={`mt-2 w-full min-h-11 px-3 rounded-lg text-xs font-medium text-slate-200 bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 ${FOCUS}`}
+                  className={`mt-2 w-full min-h-11 px-3 rounded-lg text-xs font-medium text-ink bg-surface-3 hover:bg-surface-3 border border-hairline-strong ${FOCUS}`}
                 >
                   {showAllSaved ? `Show top ${BOARD_SAVED_LIMIT}` : `Show all ${all.length}`}
                 </button>
@@ -140,7 +140,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
             type="button"
             aria-expanded={closedOpen}
             onClick={() => setClosedOpen((v) => !v)}
-            className={`w-full min-h-11 flex items-center justify-between gap-2 px-2 rounded-lg text-xs font-semibold uppercase tracking-widest text-ink-2 hover:text-white ${FOCUS}`}
+            className={`w-full min-h-11 flex items-center justify-between gap-2 px-2 rounded-lg text-xs font-semibold text-ink-2 hover:text-white ${FOCUS}`}
           >
             <span className="flex items-center gap-1">
               {closedOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
@@ -160,7 +160,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
             )
           )}
           {!closedOpen && (
-            <p className="px-2 pb-1 text-[11px] text-ink-muted">Rejected and withdrawn</p>
+            <p className="px-2 pb-1 text-xs text-ink-muted">Rejected and withdrawn</p>
           )}
         </section>
       </div>

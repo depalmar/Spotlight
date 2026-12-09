@@ -45,7 +45,7 @@ export function ResumeUpload({ onParsed }) {
 
   return (
     <div className="p-4 bg-surface-2 border border-hairline rounded-lg">
-      <p className="text-sm font-medium text-slate-200">Upload a Word résumé</p>
+      <p className="text-sm font-medium text-ink">Upload a Word résumé</p>
       <p className="text-xs text-ink-2 mt-1 mb-3">
         Spotlight reads the .docx with your AI provider and fills in the form below. This needs a connected AI provider and replaces the saved résumé.
       </p>
@@ -131,7 +131,7 @@ function FormSections({ form, setForm }) {
               <fieldset className="p-4 bg-surface border border-hairline rounded-lg min-w-0">
                 <legend className="sr-only">Role {i + 1}{role.title ? `: ${role.title}` : ''}</legend>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-sm font-medium text-slate-200 truncate" aria-hidden="true">
+                  <span className="text-sm font-medium text-ink truncate" aria-hidden="true">
                     Role {i + 1}{role.title ? ` · ${role.title}` : ''}
                   </span>
                   <RowActions
@@ -206,7 +206,7 @@ function FormSections({ form, setForm }) {
               <fieldset className="p-4 bg-surface border border-hairline rounded-lg min-w-0">
                 <legend className="sr-only">Education {i + 1}{ed.degree ? `: ${ed.degree}` : ''}</legend>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-sm font-medium text-slate-200" aria-hidden="true">Education {i + 1}</span>
+                  <span className="text-sm font-medium text-ink" aria-hidden="true">Education {i + 1}</span>
                   <RowActions
                     what="education entry" index={i} count={form.education.length}
                     onMove={(d) => set('education', moveItem(form.education, i, d))}
@@ -288,7 +288,7 @@ export default function ResumeEditor({ state, onChange, onValidityChange }) {
 
       {mode === 'json' ? (
         <div>
-          <label htmlFor={`${id}-json`} className="block text-sm font-medium text-slate-300 mb-1.5">Résumé JSON</label>
+          <label htmlFor={`${id}-json`} className="block text-sm font-medium text-ink-soft mb-1.5">Résumé JSON</label>
           <textarea
             id={`${id}-json`}
             spellCheck={false}

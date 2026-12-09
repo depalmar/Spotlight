@@ -100,14 +100,19 @@ def _tailoring_from_notes(notes: str | None) -> tuple[str | None, list[str]]:
     ``tailoring_notes``; this reads the most recent block back so the export
     here matches it. Returns ``(None, [])`` when nothing can be read.
     """
-    if not notes or "=== Tailored for:" not in notes:
+    if not notes or "Tailored for:" not in notes:
         return None, []
-    block = notes.rsplit("=== Tailored for:", 1)[1]
+    # Handles both note formats: the current Markdown headings and the older
+    # "=== Tailored for ===" / "TAILORED SUMMARY" / "→ bullet" layout.
+    block = notes.rsplit("Tailored for:", 1)[1]
     summary: str | None = None
-    m = re.search(r"TAILORED SUMMARY\n(.+?)(?:\n\s*\n|\Z)", block, flags=re.DOTALL)
+    m = re.search(r"(?i)tailored summary[ \t]*\n+(.+?)(?:\n\s*\n|\n#|\Z)", block, flags=re.DOTALL)
     if m:
         summary = " ".join(m.group(1).split()) or None
     featured = [line.strip()[1:].strip() for line in block.splitlines() if line.strip().startswith("→")]
+    section = re.search(r"(?i)#+\s*bullets to feature[ \t]*\n(.+?)(?:\n#|\Z)", block, flags=re.DOTALL)
+    if section:
+        featured += [ln.strip()[2:].strip() for ln in section.group(1).splitlines() if ln.strip().startswith("- ")]
     return summary, featured
 
 

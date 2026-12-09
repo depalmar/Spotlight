@@ -14,7 +14,7 @@ export default function ListEditor({
   const Control = multiline ? 'textarea' : 'input';
   return (
     <fieldset className="min-w-0">
-      <legend className="block text-sm font-medium text-slate-300 mb-1.5">{legend}</legend>
+      <legend className="block text-sm font-medium text-ink-soft mb-1.5">{legend}</legend>
       {hint && <p className="text-xs text-ink-2 mb-2">{hint}</p>}
       {rows.length === 0 && <p className="text-sm text-ink-2 mb-2">{emptyText}</p>}
       <ol className="space-y-2">

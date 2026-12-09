@@ -51,7 +51,7 @@ const DuplicatesDialog = ({ groups, total, removing, onRemove, onClose }) => {
             type="button"
             onClick={onClose}
             aria-label="Close duplicates dialog"
-            className={`w-11 h-11 -mr-2 inline-flex items-center justify-center rounded-lg text-ink-2 hover:text-white hover:bg-slate-800/60 ${FOCUS}`}
+            className={`w-11 h-11 -mr-2 inline-flex items-center justify-center rounded-lg text-ink-2 hover:text-white hover:bg-surface-3 ${FOCUS}`}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -63,7 +63,7 @@ const DuplicatesDialog = ({ groups, total, removing, onRemove, onClose }) => {
           {groups.map((g, i) => (
             <li key={g.keep_id ?? i} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface border border-hairline">
               <span className="min-w-0">
-                <span className="block text-sm font-medium text-slate-200 break-words">{g.title || 'Untitled job'}</span>
+                <span className="block text-sm font-medium text-ink break-words">{g.title || 'Untitled job'}</span>
                 <span className="block text-xs text-ink-2 truncate">{g.company || 'Unknown company'}</span>
               </span>
               <span className="shrink-0 text-xs text-ink-2 tabular-nums">{(g.duplicate_ids?.length || 0) + 1} copies</span>
@@ -141,7 +141,7 @@ const DuplicatesBanner = ({ onRefresh }) => {
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Dismiss duplicates notice"
-            className={`w-11 h-11 inline-flex items-center justify-center rounded-lg text-amber-100 hover:text-white hover:bg-slate-800/60 ${FOCUS}`}
+            className={`w-11 h-11 inline-flex items-center justify-center rounded-lg text-amber-100 hover:text-white hover:bg-surface-3 ${FOCUS}`}
           >
             <X size={16} aria-hidden="true" />
           </button>

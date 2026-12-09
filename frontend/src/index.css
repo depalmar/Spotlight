@@ -13,11 +13,13 @@
 
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
 
   --color-hairline: var(--border);
   --color-hairline-strong: var(--border-strong);
 
   --color-ink: var(--text);
+  --color-ink-soft: var(--text-soft);
   --color-ink-2: var(--text-2);
   --color-ink-muted: var(--text-muted);
 
@@ -161,9 +163,11 @@
   --bg: #07090e; /* app background */
   --surface: #0d111a; /* cards / panels */
   --surface-2: #131927; /* inputs / raised wells */
+  --surface-3: #1a2231; /* hover / raised controls on a surface */
   --border: #1c2333; /* hairline divider */
   --border-strong: #2a3344; /* hover / focus border */
   --text: #eceff6; /* primary text */
+  --text-soft: #c9d1de; /* body copy on surfaces (10.6:1) */
   --text-2: #9aa5b8; /* secondary text */
   --text-muted: #7d8aa0; /* captions / placeholders (4.9:1 on surface) */
   --accent: #3b82f6; /* brand blue (blue-500) */

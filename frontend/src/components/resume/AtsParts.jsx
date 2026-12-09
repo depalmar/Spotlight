@@ -14,7 +14,7 @@ const TONE_TEXT = {
 export const ATTRIBUTION_URL = 'https://github.com/Paramchoudhary/ResumeSkills';
 
 export const SectionHeading = ({ children, id }) => (
-  <h4 id={id} className="text-xs font-semibold uppercase tracking-wider text-ink-2">{children}</h4>
+  <h4 id={id} className="text-xs font-semibold text-ink-2">{children}</h4>
 );
 
 export const ScoreSummary = ({ report, title = 'ATS score' }) => {
@@ -22,7 +22,7 @@ export const ScoreSummary = ({ report, title = 'ATS score' }) => {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-5">
       <div className="shrink-0">
-        <div className="text-xs font-semibold uppercase tracking-wider text-ink-2">{title}</div>
+        <div className="text-xs font-semibold text-ink-2">{title}</div>
         <div className="mt-1 flex items-baseline gap-2">
           <span className="text-4xl font-semibold tabular-nums text-ink">{report?.score ?? '–'}</span>
           <span className="text-sm text-ink-2">out of 100</span>

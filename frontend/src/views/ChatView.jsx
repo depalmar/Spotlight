@@ -134,7 +134,7 @@ const ChatView = ({ onOpenJob }) => {
     <div className="space-y-6 h-full flex flex-col">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold text-white tracking-tight">Pipeline Chat</h1>
+          <h1 className="text-3xl font-semibold text-white tracking-tight">Pipeline chat</h1>
           <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
         </div>
         <Button variant="secondary" onClick={newChat} disabled={!messages.length && !sending} className="min-h-11 shrink-0">
@@ -154,14 +154,14 @@ const ChatView = ({ onOpenJob }) => {
         >
           {!messages.length && !sending && (
             <div className="space-y-3">
-              <h2 className="text-xs font-semibold text-ink-muted uppercase tracking-wider px-1">Ask about your pipeline</h2>
+              <h2 className="text-xs font-semibold text-ink-muted px-1">Ask about your pipeline</h2>
               <div className="grid sm:grid-cols-2 gap-2">
                 {STARTER_PROMPTS.map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => ask(q)}
-                    className={`min-h-11 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-slate-200 border border-hairline hover:border-hairline-strong hover:text-white transition-colors ${FOCUS_RING}`}
+                    className={`min-h-11 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong hover:text-white transition-colors ${FOCUS_RING}`}
                   >
                     {q}
                   </button>
@@ -176,11 +176,11 @@ const ChatView = ({ onOpenJob }) => {
               className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-blue-500/10 border-blue-500/25 ml-10' : 'bg-surface-2 border-hairline mr-4'}`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="text-[10px] uppercase tracking-widest text-ink-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
+                <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
                 {m.role === 'assistant' && <CopyButton text={m.content} />}
               </div>
               {m.role === 'user' ? (
-                <div className="text-sm text-slate-200 whitespace-pre-wrap break-words">{m.content}</div>
+                <div className="text-sm text-ink whitespace-pre-wrap break-words">{m.content}</div>
               ) : (
                 <Markdown className="text-sm" onOpenJob={onOpenJob}>{m.content}</Markdown>
               )}
@@ -224,7 +224,7 @@ const ChatView = ({ onOpenJob }) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input); }
             }}
             placeholder="Ask about your pipeline, strategy, specific companies..."
-            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-slate-100 placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
+            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
           />
           <Button type="submit" disabled={sending || !input.trim()} loading={sending} className="min-h-11 min-w-20">
             {!sending && 'Send'}

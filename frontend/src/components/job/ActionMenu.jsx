@@ -51,7 +51,7 @@ const ActionMenu = ({ label = 'More', items = [] }) => {
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}
-        className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-slate-700/60 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+        className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-surface-3 hover:bg-surface-3 text-ink border border-hairline-strong transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
         {label}
         <ChevronDown size={14} aria-hidden="true" className={`text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -69,7 +69,7 @@ const ActionMenu = ({ label = 'More', items = [] }) => {
             const Icon = item.busy ? Loader2 : item.icon;
             const tone = item.destructive
               ? 'text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 focus-visible:bg-rose-500/15'
-              : 'text-slate-200 hover:bg-slate-700/60 hover:text-white focus-visible:bg-slate-700/80';
+              : 'text-ink hover:bg-hairline-strong hover:text-white focus-visible:bg-hairline-strong';
             const cls = `${ITEM} ${tone} ${item.separated ? 'border-t border-hairline-strong mt-1' : ''}`;
             const body = (
               <>

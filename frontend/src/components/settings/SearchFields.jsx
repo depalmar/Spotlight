@@ -53,7 +53,7 @@ export function CompaniesField({ companies, onChange }) {
         {suggestions && suggestions.length > 0 && (
           <div className="mt-3 p-3 bg-surface-2 border border-hairline rounded-lg space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-slate-200">{suggestions.length} suggested</span>
+              <span className="text-sm font-medium text-ink">{suggestions.length} suggested</span>
               <div className="flex gap-2">
                 <button type="button" className={SMALL_BTN_CLS} onClick={() => { add(suggestions.map((s) => s.name)); setSuggestions(null); }}>Add all</button>
                 <button type="button" className={`${SMALL_BTN_CLS} !border-transparent !bg-transparent !text-ink-2 hover:!text-white`} onClick={() => setSuggestions(null)}>Dismiss</button>
@@ -70,7 +70,7 @@ export function CompaniesField({ companies, onChange }) {
                   >
                     <Plus size={13} aria-hidden="true" /> Add
                   </button>
-                  <span className="text-sm text-slate-200 pt-1.5 min-w-0">
+                  <span className="text-sm text-ink pt-1.5 min-w-0">
                     {s.name}{s.reason && <span className="text-ink-2"> · {s.reason}</span>}
                   </span>
                 </li>

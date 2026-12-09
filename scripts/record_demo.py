@@ -186,7 +186,7 @@ def clip_job(d: Demo) -> None:
     d.click(d.button("Top matches", exact=False))
     d.click(d.page.locator("tbody tr").first, after=1800)
     d.scroll(330, after=1700)
-    d.click(d.button("ATS Check"), after=2200)
+    d.click(d.button("ATS check"), after=2200)
     d.scroll(760, after=1900)
     suggest = d.button("Suggest stronger bullets", exact=False)
     if suggest.count():
