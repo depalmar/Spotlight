@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
-import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle } from 'lucide-react';
-import { ErrorBoundary} from './components/ui';
-import { API_BASE, api} from './lib';
+import { useState, useEffect, useCallback } from 'react';
+import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks } from 'lucide-react';
+import { ErrorBoundary, Button } from './components/ui';
+import { API_BASE, api, toast } from './lib';
+import { onboardingDoneCount, ONBOARDING_FLAGS } from './resumeForm';
 import Toaster from './components/Toaster';
 import pkg from '../package.json';
 import DashboardView from './views/DashboardView';
@@ -9,6 +10,9 @@ import JobDetailView from './views/JobDetailView';
 import AnalyticsView from './views/AnalyticsView';
 import ChatView from './views/ChatView';
 import SettingsView from './views/SettingsView';
+import OnboardingView from './views/OnboardingView';
+
+const SETUP_STEPS = ONBOARDING_FLAGS.length;
 
 export default function App() {
   const [currentView, setCurrentView] = useState('dashboard');
@@ -21,6 +25,12 @@ export default function App() {
   const [error, setError] = useState('');
   const [connectionDown, setConnectionDown] = useState(false);
   const [noKey, setNoKey] = useState(false);
+  // Setup wizard: null until /api/onboarding/status answers (and for good if it
+  // fails, e.g. an older backend) so the app then behaves exactly as before.
+  const [onboarding, setOnboarding] = useState(null);
+  const [dashboardInitialView, setDashboardInitialView] = useState(undefined);
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [pendingNav, setPendingNav] = useState(null);
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -57,33 +67,116 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
-    fetchDashboardData();
+  const fetchOnboarding = useCallback(async () => {
+    try {
+      const st = await api('/api/onboarding/status');
+      if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
+      setOnboarding(st);
+      return st;
+    } catch {
+      return null;  // endpoint missing or backend down: no wizard, no banner
+    }
+  }, []);
+
+  const refreshNoKey = () => {
     api('/api/settings/env')
       .then(env => setNoKey(!(
         env?.ANTHROPIC_API_KEY || env?.GOOGLE_API_KEY || env?.OPENAI_API_KEY ||
-        (env?.ANTHROPIC_AUTH === 'console' && env?.ANTHROPIC_CONSOLE_SIGNED_IN === 'true')
+        (env?.ANTHROPIC_AUTH === 'console' && env?.ANTHROPIC_CONSOLE_SIGNED_IN === 'true') ||
+        env?.AI_PROVIDER === 'ollama'
       )))
       .catch(() => {});  // a down backend is covered by the connection banner
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+    refreshNoKey();
+    fetchOnboarding().then((st) => {
+      // First run: show the wizard instead of the normal view.
+      if (st && !st.complete && !st.dismissed) setCurrentView((v) => (v === 'dashboard' ? 'setup' : v));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
 
-  const handleNavigate = (view) => {
+  // Leaving Settings with unsaved edits asks first (inline banner below, no window.confirm).
+  const guarded = (action) => {
+    if (currentView === 'settings' && settingsDirty) setPendingNav(() => action);
+    else action();
+  };
+
+  const goTo = (view) => {
     setCurrentView(view);
     setSelectedJob(null);
   };
+
+  const handleNavigate = (view) => guarded(() => {
+    setDashboardInitialView(undefined);
+    goTo(view);
+  });
 
   const handleViewJob = (job) => {
     setSelectedJob(job);
     setCurrentView('jobDetail');
   };
 
+  // Open a job by id (from Chat / Analytics); fetch it if it is not in the list.
+  const openJobById = async (id) => {
+    if (id == null) return;
+    let job = jobs.find((j) => String(j.id) === String(id));
+    if (!job) {
+      try {
+        job = await api(`/api/jobs/${encodeURIComponent(id)}`);
+      } catch {
+        job = null;
+      }
+    }
+    if (job && job.id != null) handleViewJob(job);
+    else toast(`Could not open job ${id}. It may have been deleted.`);
+  };
+
+  // onNavigate('dashboard', { view }) from Analytics: switch view and tell the
+  // dashboard which of its views to start on.
+  const navigateFromView = (view, filter) => guarded(() => {
+    setDashboardInitialView(view === 'dashboard' ? filter?.view : undefined);
+    goTo(view);
+  });
+
+  const setupDone = onboardingDoneCount(onboarding);
+  const setupIncomplete = !!onboarding && !onboarding.complete;
+  const inSetup = currentView === 'setup';
+
+  const closeSetup = () => {
+    fetchDashboardData();
+    refreshNoKey();
+    fetchOnboarding();
+    goTo('dashboard');
+  };
+  // "Finish later" and "Finish" both record the dismissal so the wizard does not
+  // reopen on the next load; the banner below still offers it while incomplete.
+  const dismissSetup = async () => {
+    setOnboarding((o) => (o ? { ...o, dismissed: true } : o));
+    await api('/api/onboarding/dismiss', { method: 'POST' }).catch(() => {});
+    closeSetup();
+  };
+  const runSetupAgain = () => guarded(async () => {
+    await api('/api/onboarding/reset', { method: 'POST' }).catch(() => {});
+    await fetchOnboarding();
+    goTo('setup');
+  });
+
+  const followUpsDue = Number(stats.follow_ups_due ?? stats.follow_ups) || 0;
+
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: followUpsDue, badgeLabel: `${followUpsDue} follow-up${followUpsDue === 1 ? '' : 's'} due` },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'chat', label: 'Chat', icon: MessageSquare },
     { id: 'settings', label: 'Settings', icon: Settings },
+    // Only while setup is incomplete (or the wizard is open).
+    ...(setupIncomplete || inSetup
+      ? [{ id: 'setup', label: 'Setup', icon: ListChecks, hint: onboarding ? `${setupDone}/${SETUP_STEPS}` : '', hintLabel: onboarding ? `${setupDone} of ${SETUP_STEPS} steps done` : '' }]
+      : []),
   ];
+  const navName = (item) => [item.label, item.badge > 0 ? item.badgeLabel : '', item.hintLabel].filter(Boolean).join(', ');
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-canvas font-sans overflow-hidden selection:bg-blue-500/30">
@@ -101,11 +194,15 @@ export default function App() {
                 key={item.id}
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                aria-label={item.label}
-                className={`h-11 min-w-11 px-3 flex items-center justify-center gap-2 rounded-lg text-sm font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${isActive ? 'bg-blue-500/10 text-white' : 'text-ink-2'}`}
+                aria-label={navName(item)}
+                className={`relative h-11 min-w-11 px-3 flex items-center justify-center gap-2 rounded-lg text-sm font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/70 ${isActive ? 'bg-blue-500/10 text-white' : 'text-ink-2'}`}
               >
                 <Icon size={18} aria-hidden="true" className={isActive ? 'text-blue-400' : ''} />
                 <span className="hidden sm:inline">{item.label}</span>
+                {item.badge > 0 && (
+                  <span aria-hidden="true" className="absolute top-1 right-0.5 sm:static min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] leading-4 font-bold text-center tabular-nums">{item.badge}</span>
+                )}
+                {item.hint && <span aria-hidden="true" className="text-xs tabular-nums">{item.hint}</span>}
               </button>
             );
           })}
@@ -134,6 +231,7 @@ export default function App() {
                 key={item.id}
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={navName(item)}
                 className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
                   isActive
                     ? 'bg-blue-500/10 text-white border border-blue-500/20'
@@ -142,6 +240,10 @@ export default function App() {
               >
                 <Icon size={17} aria-hidden="true" className={isActive ? 'text-blue-400' : 'text-ink-2'} />
                 <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span aria-hidden="true" title={item.badgeLabel} className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 text-xs leading-5 font-bold text-center tabular-nums">{item.badge}</span>
+                )}
+                {item.hint && <span aria-hidden="true" className="ml-auto text-xs tabular-nums">{item.hint}</span>}
               </button>
             );
           })}
@@ -180,10 +282,38 @@ export default function App() {
               <span>Can&apos;t reach the Spotlight backend at {API_BASE}. Start it with <code className="px-1 bg-black/30 rounded-sm">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
             </div>
           )}
-          {noKey && !connectionDown && (
+          {pendingNav && (
+            <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/8 text-amber-100 text-sm">
+              <span className="flex items-start gap-2.5 min-w-0">
+                <AlertTriangle size={16} className="mt-px shrink-0" aria-hidden="true" />
+                <span>You have unsaved changes in Settings. Leaving now discards them.</span>
+              </span>
+              <span className="flex flex-wrap gap-2 ml-auto">
+                <Button type="button" variant="secondary" className="min-h-11" autoFocus onClick={() => setPendingNav(null)}>Keep editing</Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  className="min-h-11 text-rose-300!"
+                  onClick={() => { const go = pendingNav; setPendingNav(null); setSettingsDirty(false); go(); }}
+                >
+                  Leave without saving
+                </Button>
+              </span>
+            </div>
+          )}
+          {setupIncomplete && !inSetup && !connectionDown && (
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-blue-500/25 bg-blue-500/8 text-blue-100 text-sm">
+              <span className="flex items-start gap-2.5 min-w-0">
+                <ListChecks size={16} className="mt-px shrink-0" aria-hidden="true" />
+                <span>Finish setting up ({setupDone} of {SETUP_STEPS} done). Until then, jobs may be scored against the example profile.</span>
+              </span>
+              <Button type="button" variant="secondary" className="min-h-11 ml-auto" onClick={() => handleNavigate('setup')}>Continue setup</Button>
+            </div>
+          )}
+          {noKey && !connectionDown && !inSetup && (
             <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/8 text-amber-200 text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
-              <span>No AI provider configured — add a key or Claude Console sign-in in <button onClick={() => setCurrentView('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
+              <span>No AI provider configured — add a key or Claude Console sign-in in <button onClick={() => handleNavigate('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
             </div>
           )}
           {error && !connectionDown && (
@@ -192,11 +322,20 @@ export default function App() {
               <span>API error: {error}</span>
             </div>
           )}
-          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} />}
+          {inSetup && (
+            <OnboardingView
+              status={onboarding}
+              onStatusChange={fetchOnboarding}
+              onDismiss={dismissSetup}
+              onFinish={dismissSetup}
+              onRefresh={fetchDashboardData}
+            />
+          )}
+          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} />}
           {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} />}
-          {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} />}
-          {currentView === 'settings' && <SettingsView />}
-          {currentView === 'chat' && <ChatView />}
+          {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
+          {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} />}
+          {currentView === 'chat' && <ChatView onOpenJob={openJobById} />}
         </div>
         </ErrorBoundary>
       </main>
