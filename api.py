@@ -548,9 +548,9 @@ def api_generate_interview_prep(job_id: int) -> dict[str, Any]:
         questions = generate_interview_questions(job)
 
         # Format and append to interview notes
-        formatted = "\n\n=== AI Interview Prep ===\n\n"
+        formatted = "\n\n## Interview prep\n\n"
         for k, v in questions.items():
-            formatted += f"** {k.replace('_', ' ').title()} **\n"
+            formatted += f"### {k.replace('_', ' ').capitalize()}\n"
             for q in v:
                 formatted += f"- {q}\n"
             formatted += "\n"
@@ -972,7 +972,7 @@ def api_generate_cover_letter(job_id: int) -> dict[str, Any]:
 
         existing = job.get("interview_notes") or ""
         full_notes = (
-            existing + f"\n\n=== Cover Letter for {job.get('company', '')} ===\n\n" + letter
+            existing + f"\n\n## Cover letter for {job.get('company', '')}\n\n" + letter
         ).strip()
         db.update_job(job_id, interview_notes=full_notes)
         db.log_activity(job_id, "cover_letter", f"Cover letter generated for {job.get('title', '')} at {job.get('company', '')}")
@@ -1306,7 +1306,7 @@ def api_chat(payload: ChatRequest) -> dict[str, str]:
 
     try:
         import config
-        reply = call_ai(prompt, system=system, max_tokens=1200, provider_name=config.CHAT_AI_PROVIDER)
+        reply = call_ai(prompt, system=system, max_tokens=2500, provider_name=config.CHAT_AI_PROVIDER)
         return {"reply": reply}
     except Exception as e:
         raise _server_error(e, status_code=502, public="The chat provider is currently unavailable.") from e

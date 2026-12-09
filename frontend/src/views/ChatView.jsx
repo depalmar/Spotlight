@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AlertCircle, Check, Copy, Loader2, Plus, RotateCcw } from 'lucide-react';
+import { AlertCircle, Bookmark, BookmarkCheck, Check, Copy, Loader2, Plus, RotateCcw, X } from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
 import { api } from '../lib';
 import { chatErrorMessage, clearChat, loadChat, saveChat } from '../chatStorage';
+import { addPrompt, isSaved, loadPrompts, removePrompt } from '../promptLibrary';
 
 const STARTER_PROMPTS = [
   'Which 5 jobs should I apply to first?',
@@ -54,6 +55,8 @@ const ChatView = ({ onOpenJob }) => {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState(() => loadPrompts());
+  const toggleSaved = (text) => setSaved((list) => (isSaved(list, text) ? removePrompt(list, text) : addPrompt(list, text)));
 
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -154,6 +157,32 @@ const ChatView = ({ onOpenJob }) => {
         >
           {!messages.length && !sending && (
             <div className="space-y-3">
+              {saved.length > 0 && (
+                <>
+                  <h2 className="text-xs font-semibold text-ink-muted px-1">Your saved prompts</h2>
+                  <ul className="grid sm:grid-cols-2 gap-2">
+                    {saved.map((p) => (
+                      <li key={p.text} className="flex items-stretch rounded-lg bg-surface-2 border border-hairline hover:border-hairline-strong transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => ask(p.text)}
+                          className={`flex-1 min-w-0 min-h-11 text-left px-4 py-2.5 rounded-l-lg text-sm text-ink hover:text-white ${FOCUS_RING}`}
+                        >
+                          <span className="line-clamp-2">{p.text}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSaved((list) => removePrompt(list, p.text))}
+                          aria-label={`Remove saved prompt: ${p.text.slice(0, 60)}`}
+                          className={`shrink-0 w-11 flex items-center justify-center rounded-r-lg text-ink-2 hover:text-white ${FOCUS_RING}`}
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <h2 className="text-xs font-semibold text-ink-muted px-1">Ask about your pipeline</h2>
               <div className="grid sm:grid-cols-2 gap-2">
                 {STARTER_PROMPTS.map((q) => (
@@ -178,6 +207,18 @@ const ChatView = ({ onOpenJob }) => {
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
                 {m.role === 'assistant' && <CopyButton text={m.content} />}
+                {m.role === 'user' && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSaved(m.content)}
+                    aria-pressed={isSaved(saved, m.content)}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-white hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
+                  >
+                    {isSaved(saved, m.content)
+                      ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved</>
+                      : <><Bookmark size={14} aria-hidden="true" /> Save prompt</>}
+                  </button>
+                )}
               </div>
               {m.role === 'user' ? (
                 <div className="text-sm text-ink whitespace-pre-wrap break-words">{m.content}</div>
@@ -209,6 +250,27 @@ const ChatView = ({ onOpenJob }) => {
           )}
         </div>
 
+        {saved.length > 0 && messages.length > 0 && (
+          <details className="mt-3 rounded-lg border border-hairline bg-surface-2">
+            <summary className={`min-h-11 px-3 flex items-center gap-2 text-sm text-ink-soft cursor-pointer rounded-lg ${FOCUS_RING}`}>
+              <Bookmark size={14} aria-hidden="true" /> Saved prompts ({saved.length})
+            </summary>
+            <ul className="px-2 pb-2 space-y-1 max-h-48 overflow-y-auto">
+              {saved.map((p) => (
+                <li key={p.text}>
+                  <button
+                    type="button"
+                    onClick={() => { setInput(p.text); inputRef.current?.focus(); }}
+                    className={`w-full min-h-11 text-left px-3 py-2 rounded-md text-sm text-ink hover:bg-surface-3 hover:text-white transition-colors ${FOCUS_RING}`}
+                  >
+                    <span className="line-clamp-2">{p.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         <form
           className="mt-3 flex items-end gap-2"
           onSubmit={(e) => { e.preventDefault(); ask(input); }}
@@ -230,7 +292,20 @@ const ChatView = ({ onOpenJob }) => {
             {!sending && 'Send'}
           </Button>
         </form>
-        <p className="mt-1.5 px-1 text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.</p>
+        <div className="mt-1.5 px-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.</p>
+          <button
+            type="button"
+            onClick={() => toggleSaved(input)}
+            disabled={!input.trim()}
+            aria-pressed={isSaved(saved, input)}
+            className={`inline-flex items-center gap-1.5 min-h-8 px-2 rounded-md text-xs text-ink-2 hover:text-white disabled:opacity-50 disabled:hover:text-ink-2 transition-colors ${FOCUS_RING}`}
+          >
+            {isSaved(saved, input)
+              ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved to your prompts</>
+              : <><Bookmark size={14} aria-hidden="true" /> Save this prompt</>}
+          </button>
+        </div>
       </div>
     </div>
   );

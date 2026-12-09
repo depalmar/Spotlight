@@ -168,6 +168,33 @@ class TestAnthropicProvider:
         with patch.object(config, "ANTHROPIC_AUTH", "api_key"),              patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-refusal-test"),              patch.object(config, "CLAUDE_MODEL", "claude-opus-5-5"),              patch.object(ai_client, "Anthropic", return_value=fake_client),              pytest.raises(RuntimeError, match="refusal"):
             provider.call("hello", None, 100)
 
+    def test_adds_thinking_headroom_to_max_tokens(self):
+        fake_client = MagicMock()
+        fake_client.beta.messages.create.return_value = self._message(self._block("text", "ok"))
+        provider = ai_client.AnthropicProvider()
+        with patch.object(config, "ANTHROPIC_AUTH", "api_key"), \
+             patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-headroom"), \
+             patch.object(config, "CLAUDE_MODEL", "claude-sonnet-5-5"), \
+             patch.object(ai_client, "Anthropic", return_value=fake_client):
+            provider.call("hi", None, 1200)
+            assert fake_client.beta.messages.create.call_args.kwargs["max_tokens"] == 7200
+            provider.call("hi", None, 50000)
+            assert fake_client.beta.messages.create.call_args.kwargs["max_tokens"] == 16000
+
+    def test_cut_off_reply_is_flagged_but_json_is_left_alone(self):
+        fake_client = MagicMock()
+        provider = ai_client.AnthropicProvider()
+        with patch.object(config, "ANTHROPIC_AUTH", "api_key"), \
+             patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-cutoff"), \
+             patch.object(config, "CLAUDE_MODEL", "claude-sonnet-5-5"), \
+             patch.object(ai_client, "Anthropic", return_value=fake_client):
+            fake_client.beta.messages.create.return_value = self._message(
+                self._block("text", "1. First\n2. Convert"), stop_reason="max_tokens")
+            assert "cut off" in provider.call("hi", None, 100)
+            fake_client.beta.messages.create.return_value = self._message(
+                self._block("text", '{"a": [1, 2'), stop_reason="max_tokens")
+            assert provider.call("hi", None, 100) == '{"a": [1, 2'
+
     def test_console_mode_uses_profile_not_key(self):
         fake_client = MagicMock()
         fake_client.beta.messages.create.return_value = self._message(self._block("text", "hi"))

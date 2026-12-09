@@ -244,9 +244,62 @@ export function shapeScatter(jobs) {
       const lo = j.salary_posted_min;
       const hi = j.salary_posted_max;
       const comp = j.salary_estimated_tc || (lo && hi ? Math.round((lo + hi) / 2) : hi || lo || 0);
-      return { title: j.title, company: j.company, score: Math.round(j.score_total || 0), comp: Math.round(comp / 1000) };
+      return {
+        id: j.id, title: j.title, company: j.company,
+        score: Math.round(j.score_total || 0), roleFit: Math.round(j.score_role_fit || 0),
+        comp: Math.round(comp / 1000), remote: String(j.remote_policy || 'unknown').toLowerCase(),
+        status: String(j.status || 'saved').toLowerCase(),
+        lo: lo ? Math.round(lo / 1000) : null, hi: hi ? Math.round(hi / 1000) : null,
+      };
     });
 }
+
+// Many jobs share the same score and pay, so plotting one dot per job hides how
+// many there are. Group identical (score, pay) points into one dot sized by count.
+// -> [{ score, comp, count, lo, hi, jobs: [{ id, title, company }] }], biggest first
+// so small dots draw on top of large ones and stay hoverable.
+// `xKey` picks the horizontal measure: 'score' (total) or 'roleFit'.
+export function groupScatter(points, xKey = 'score') {
+  if (!Array.isArray(points)) return [];
+  const groups = new Map();
+  for (const p of points) {
+    const x = p[xKey] ?? 0;
+    const key = `${x}|${p.comp}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = { key, score: x, comp: p.comp, count: 0, lo: p.lo ?? null, hi: p.hi ?? null, jobs: [] };
+      groups.set(key, g);
+    }
+    g.count += 1;
+    g.jobs.push({ id: p.id, title: p.title, company: p.company, total: p.score, roleFit: p.roleFit, comp: p.comp, lo: p.lo ?? null, hi: p.hi ?? null, remote: p.remote, status: p.status });
+    if (p.lo != null) g.lo = g.lo == null ? p.lo : Math.min(g.lo, p.lo);
+    if (p.hi != null) g.hi = g.hi == null ? p.hi : Math.max(g.hi, p.hi);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+// Filter chart points. Each filter is 'all' or a value; `status` also accepts
+// 'active' (applied, screen, interview, offer).
+const ACTIVE_STATUSES = new Set(['applied', 'screen', 'interview', 'offer']);
+export function filterScatter(points, { company = 'all', remote = 'all', status = 'all' } = {}) {
+  if (!Array.isArray(points)) return [];
+  return points.filter((p) =>
+    (company === 'all' || p.company === company)
+    && (remote === 'all' || p.remote === remote)
+    && (status === 'all' || (status === 'active' ? ACTIVE_STATUSES.has(p.status) : p.status === status)));
+}
+
+// Axis range that fits the data with a little room, snapped to `step`, so the
+// plot is not half empty. Clamped to [floor, ceil] when given.
+export function paddedDomain(values, step, { floor = -Infinity, ceil = Infinity } = {}) {
+  const nums = (values || []).filter((v) => Number.isFinite(v));
+  if (nums.length === 0) return [0, step];
+  const lo = Math.max(floor, Math.floor((Math.min(...nums) - step / 2) / step) * step);
+  const hi = Math.min(ceil, Math.ceil((Math.max(...nums) + step / 2) / step) * step);
+  return lo === hi ? [lo, lo + step] : [lo, hi];
+}
+
+export const formatPayK = (k) => (k >= 1000 ? `$${(k / 1000).toFixed(k % 1000 === 0 ? 0 : 1)}M` : `$${k}k`);
 
 // Confirmation text for the "score unscored jobs" action.
 export function describeEstimate(estimate, fallbackCount = 0) {

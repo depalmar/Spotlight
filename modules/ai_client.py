@@ -96,6 +96,12 @@ _SERVER_FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable
 _SERVER_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
+# Room for thinking on top of the caller's requested answer length, and a cap that
+# keeps non-streaming requests well inside the SDK's HTTP timeout.
+_THINKING_HEADROOM_TOKENS = 6000
+_MAX_NON_STREAMING_TOKENS = 16000
+
+
 class AnthropicProvider(AIProvider):
     name = "anthropic"
 
@@ -130,7 +136,10 @@ class AnthropicProvider(AIProvider):
         client = self._get_client()
         kwargs: dict[str, Any] = {
             "model": config.CLAUDE_MODEL,
-            "max_tokens": max_tokens,
+            # Callers pass the length they want for the visible answer. Current
+            # Claude models think first and that thinking counts against
+            # max_tokens, so without headroom a long answer is cut off mid-way.
+            "max_tokens": min(max_tokens + _THINKING_HEADROOM_TOKENS, _MAX_NON_STREAMING_TOKENS),
             "messages": [{"role": "user", "content": prompt}],
         }
         if system:
@@ -145,7 +154,13 @@ class AnthropicProvider(AIProvider):
             raise RuntimeError("Claude declined this request (refusal).")
         # Current models return thinking blocks before the text, so never assume
         # content[0] is text.
-        return "".join(block.text for block in response.content if block.type == "text")
+        text = "".join(block.text for block in response.content if block.type == "text")
+        if response.stop_reason == "max_tokens":
+            logger.warning("Claude reply hit the %d-token limit and was cut off.", kwargs["max_tokens"])
+            # Tell the reader, unless this is JSON for a parser (a note would not help it).
+            if text.strip() and text.lstrip()[:1] not in "{[" and "```json" not in text[:40]:
+                text = text.rstrip() + "\n\n*This reply reached the length limit and was cut off. Ask me to continue.*"
+        return text
 
 
 class GeminiProvider(AIProvider):

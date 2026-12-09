@@ -15,6 +15,10 @@ import {
   shapeHeader,
   shapeNextActions,
   shapeScatter,
+  groupScatter,
+  filterScatter,
+  paddedDomain,
+  formatPayK,
   shapeSkills,
   shapeTimeline,
   shapeTopMatches,
@@ -232,7 +236,7 @@ describe('jobs-derived charts', () => {
       { ...scored, title: 'B', company: 'Y', score_total: 60 },
       { title: 'C', score_total: 50, salary_estimated_tc: 200000, score_breakdown: { role_fit: { ai_scored: false } } },
     ];
-    expect(shapeScatter(jobs)).toEqual([{ title: 'A', company: 'X', score: 72, comp: 120 }]);
+    expect(shapeScatter(jobs)).toEqual([{ id: undefined, title: 'A', company: 'X', score: 72, roleFit: 0, comp: 120, remote: 'unknown', status: 'saved', lo: 100, hi: 140 }]);
   });
 });
 
@@ -246,5 +250,57 @@ describe('describeEstimate', () => {
     );
     expect(describeEstimate({ jobs: 3, cost_usd_est: 0.004 })).toContain('under $0.01');
     expect(describeEstimate(null, 4)).toBe('This sends 4 jobs to your AI model for scoring. No cost estimate is available.');
+  });
+});
+
+describe('pay vs. score chart helpers', () => {
+  it('groups jobs that share a score and pay into one dot', () => {
+    const pts = [
+      { id: 1, title: 'A', company: 'X', score: 72, comp: 400, lo: 320, hi: 485 },
+      { id: 2, title: 'B', company: 'X', score: 72, comp: 400, lo: 300, hi: 500 },
+      { id: 3, title: 'C', company: 'Y', score: 80, comp: 250, lo: null, hi: null },
+    ];
+    const groups = groupScatter(pts);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ score: 72, comp: 400, count: 2, lo: 300, hi: 500 });
+    expect(groups[0].jobs.map((j) => j.id)).toEqual([1, 2]);
+    expect(groups[1]).toMatchObject({ score: 80, comp: 250, count: 1, lo: null, hi: null });
+    expect(groupScatter(undefined)).toEqual([]);
+  });
+
+  it('fits the axis range to the data', () => {
+    expect(paddedDomain([53, 90], 10, { floor: 0, ceil: 100 })).toEqual([40, 100]);
+    expect(paddedDomain([212, 680], 100, { floor: 0 })).toEqual([100, 800]);
+    expect(paddedDomain([70], 10, { floor: 0, ceil: 100 })).toEqual([60, 80]);
+    expect(paddedDomain([], 10)).toEqual([0, 10]);
+  });
+
+  it('formats pay in thousands', () => {
+    expect(formatPayK(405)).toBe('$405k');
+    expect(formatPayK(1000)).toBe('$1M');
+    expect(formatPayK(1250)).toBe('$1.3M');
+  });
+});
+
+describe('pay vs. score chart filters and axis choice', () => {
+  const pts = [
+    { id: 1, title: 'A', company: 'X', score: 72, roleFit: 60, comp: 400, remote: 'remote', status: 'saved' },
+    { id: 2, title: 'B', company: 'X', score: 72, roleFit: 80, comp: 400, remote: 'hybrid', status: 'applied' },
+    { id: 3, title: 'C', company: 'Y', score: 80, roleFit: 80, comp: 400, remote: 'remote', status: 'interview' },
+  ];
+
+  it('filters by company, remote policy and status', () => {
+    expect(filterScatter(pts, { company: 'X' }).map((p) => p.id)).toEqual([1, 2]);
+    expect(filterScatter(pts, { remote: 'remote' }).map((p) => p.id)).toEqual([1, 3]);
+    expect(filterScatter(pts, { status: 'active' }).map((p) => p.id)).toEqual([2, 3]);
+    expect(filterScatter(pts, { company: 'X', status: 'saved' }).map((p) => p.id)).toEqual([1]);
+    expect(filterScatter(pts)).toHaveLength(3);
+  });
+
+  it('groups on the chosen horizontal measure and keeps job details for drill-down', () => {
+    const byFit = groupScatter(pts, 'roleFit');
+    expect(byFit[0]).toMatchObject({ score: 80, count: 2, key: '80|400' });
+    expect(byFit[0].jobs[0]).toMatchObject({ id: 2, total: 72, roleFit: 80, remote: 'hybrid', status: 'applied' });
+    expect(groupScatter(pts)[0]).toMatchObject({ score: 72, count: 2 });
   });
 });
