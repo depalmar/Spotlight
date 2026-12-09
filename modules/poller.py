@@ -13,6 +13,7 @@ from config import POLLING_ENABLED, POLLING_INTERVAL_HOURS, SEARCH_CONFIG_PATH
 from modules.ai_client import call_ai_json, sanitize_prompt_input
 from modules.ats_adapters import get_adapter
 from modules.remote_detect import apply_remote_detection
+from modules.salary import apply_salary
 from modules.scorer import score_job
 from modules.search import brave_search as _brave_search_shared
 
@@ -321,12 +322,15 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
 
         try:
             apply_remote_detection(job)
+            apply_salary(job)  # ATS feeds carry the salary only inside the description text
             scores = score_job(job)
             job_id = db.create_job(
                 title=job["title"],
                 company=company,
                 url=job_url,
                 source="career_api",
+                salary_posted_min=job.get("salary_posted_min"),
+                salary_posted_max=job.get("salary_posted_max"),
                 location=job.get("location"),
                 remote_policy=job.get("remote_policy", "unknown"),
                 description_raw=job.get("description_raw", ""),

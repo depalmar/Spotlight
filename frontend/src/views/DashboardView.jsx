@@ -508,7 +508,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === job.id ? null : job.id); }}
-                      className={`text-ink-2 hover:text-white hover:bg-hairline-strong p-2 rounded-lg transition-all sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 ${FOCUS}`}
+                      className={`text-ink-2 hover:text-white hover:bg-hairline-strong p-2 rounded-lg transition-all ${FOCUS}`}
                       aria-label={`More actions for ${job.title || 'job'}`}
                       aria-haspopup="menu"
                       aria-expanded={openMenuId === job.id}
