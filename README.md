@@ -23,21 +23,21 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 
 ## See it in action
 
-Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a title for the full-quality video.
+Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a title for the full-resolution video (1920x1200).
 
 **[Dashboard and board](docs/videos/dashboard.mp4)**: saved views, sort by role fit, move a job to Applied and set a follow-up.
 
-![Dashboard and board](docs/videos/dashboard.gif)
+![Dashboard and board](docs/videos/dashboard.webp)
 
 **[Analytics](docs/videos/analytics.mp4)**: what to do next, how much of each score is real, skills and gaps, pipeline, search coverage.
 
-![Analytics](docs/videos/analytics.gif)
+![Analytics](docs/videos/analytics.webp)
 
 **[Job page and ATS check](docs/videos/job.mp4)**: score breakdown, keyword coverage, format checks, suggested bullet rewrites you accept one at a time.
 
-![Job page and ATS check](docs/videos/job.gif)
+![Job page and ATS check](docs/videos/job.webp)
 
-More: [setup wizard](docs/videos/setup.mp4) ([preview](docs/videos/setup.gif)) and [pipeline chat](docs/videos/chat.mp4) ([preview](docs/videos/chat.gif)).
+More: [setup wizard](docs/videos/setup.mp4) ([preview](docs/videos/setup.webp)) and [pipeline chat](docs/videos/chat.mp4) ([preview](docs/videos/chat.webp)).
 
 To re-record after UI changes: seed a fresh database with demo data, start the app, then run `python scripts/record_demo.py` (needs `ffmpeg`).
 
