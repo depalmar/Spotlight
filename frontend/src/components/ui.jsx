@@ -91,45 +91,8 @@ export const Field = ({
   );
 };
 
-export const Markdown = ({ children, className = '' }) => {
-  if (!children) return null;
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const inline = (s) => s
-    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>');
-
-  const lines = String(children).split('\n');
-  const out = [];
-  let inList = false;
-
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i];
-    const trimmed = raw.trim();
-
-    if (!trimmed) {
-      if (inList) { out.push('</ul>'); inList = false; }
-      continue;
-    }
-
-    const h3 = trimmed.match(/^###\s+(.+)/);
-    if (h3) { if (inList) { out.push('</ul>'); inList = false; } out.push(`<h3 class="text-base font-bold text-white mt-4 mb-1">${inline(esc(h3[1]))}</h3>`); continue; }
-
-    const h2 = trimmed.match(/^##\s+(.+)/);
-    if (h2) { if (inList) { out.push('</ul>'); inList = false; } out.push(`<h2 class="text-lg font-bold text-white mt-5 mb-1">${inline(esc(h2[1]))}</h2>`); continue; }
-
-    const bullet = trimmed.match(/^[-*•]\s+(.+)/);
-    if (bullet) { if (!inList) { out.push('<ul class="my-1.5 space-y-0.5">'); inList = true; } out.push(`<li class="ml-4 pl-1">${inline(esc(bullet[1]))}</li>`); continue; }
-
-    const numbered = trimmed.match(/^(\d+)\.\s+(.+)/);
-    if (numbered) { if (!inList) { out.push('<ol class="my-1.5 space-y-0.5">'); inList = true; } out.push(`<li class="ml-4 pl-1"><span class="text-ink-2 mr-1">${numbered[1]}.</span>${inline(esc(numbered[2]))}</li>`); continue; }
-
-    if (inList) { out.push('</ul>'); inList = false; }
-    out.push(`<p class="my-1.5">${inline(esc(trimmed))}</p>`);
-  }
-  if (inList) out.push('</ul>');
-
-  return <div className={`leading-relaxed ${className}`} dangerouslySetInnerHTML={{ __html: out.join('') }} />;
-};
+// Markdown lives in its own module; re-exported so existing imports keep working.
+export { Markdown } from './Markdown';
 
 export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', multiple = false, className = '', label: ariaLabel }) => {
   const [open, setOpen] = useState(false);

@@ -1,127 +1,239 @@
-import React, { useState, useEffect } from 'react';
-import { Loader2} from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AlertCircle, Check, Copy, Loader2, Plus, RotateCcw } from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
-import { api} from '../lib';
+import { api } from '../lib';
+import { chatErrorMessage, clearChat, loadChat, saveChat } from '../chatStorage';
 
-const ChatView = () => {
-  const [messages, setMessages] = useState([]);
+const STARTER_PROMPTS = [
+  'Which 5 jobs should I apply to first?',
+  'What skills am I missing most often?',
+  'Which applications need a follow-up?',
+  'Summarise my pipeline',
+  'How should I prioritise this week?',
+  'Which companies appear most in my pipeline?',
+];
+
+const FOCUS_RING =
+  'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
+
+const HISTORY_TURNS = 10; // messages sent to the API as context
+const INPUT_MAX_HEIGHT = 136; // about five lines of text-sm plus padding
+const STICK_THRESHOLD = 80; // px from the bottom that still counts as "at the bottom"
+
+const CopyButton = ({ text }) => {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard unavailable (insecure context or permission denied).
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? 'Copied to clipboard' : 'Copy reply as Markdown'}
+      className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-white hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
+    >
+      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
+};
+
+const ChatView = ({ onOpenJob }) => {
+  const [messages, setMessages] = useState(() => loadChat());
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
 
-  const chatContainerRef = React.useRef(null);
+  const scrollRef = useRef(null);
+  const inputRef = useRef(null);
+  const stickToBottom = useRef(true);
+  const requestId = useRef(0);
+
   useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
-    }
-  }, [messages, sending]);
+    saveChat(messages);
+  }, [messages]);
 
-  const ask = async (text) => {
+  // Follow new content only while the reader is at the bottom.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
+  }, [messages, sending, error]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (el) stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
+  };
+
+  // Grow the textarea with its content, up to about five lines.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, INPUT_MAX_HEIGHT)}px`;
+  }, [input]);
+
+  // `history` must end with the user message to answer.
+  const requestReply = useCallback(async (history) => {
+    const id = ++requestId.current;
+    stickToBottom.current = true;
+    setError('');
+    setSending(true);
+    try {
+      const res = await api('/api/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message: history[history.length - 1].content, history: history.slice(-HISTORY_TURNS) }),
+      });
+      if (id !== requestId.current) return; // conversation was cleared meanwhile
+      const updated = [...history, { role: 'assistant', content: res?.reply || 'No response.' }];
+      saveChat(updated); // persist even if the view unmounted while waiting
+      setMessages(updated);
+    } catch (e) {
+      if (id === requestId.current) setError(chatErrorMessage(e));
+    } finally {
+      if (id === requestId.current) setSending(false);
+    }
+  }, []);
+
+  const ask = (text) => {
     const prompt = (text || '').trim();
     if (!prompt || sending) return;
     const next = [...messages, { role: 'user', content: prompt }];
     setMessages(next);
     setInput('');
-    setSending(true);
-    try {
-      const res = await api('/api/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: prompt, history: next.slice(-10) }),
-      });
-      setMessages((prev) => [...prev, { role: 'assistant', content: res.reply || 'No response.' }]);
-    } catch (e) {
-      setMessages((prev) => [...prev, { role: 'assistant', content: `Error: ${e.message}` }]);
-    } finally {
-      setSending(false);
-    }
+    requestReply(next);
   };
 
-  const STARTER_PROMPTS = [
-    { label: 'Top opportunities', q: 'What are my top 5 highest-scoring jobs and what makes them strong matches? Which should I apply to first?' },
-    { label: 'Skill gap analysis', q: 'Analyze the skill gaps across my top 15 jobs. What skills am I missing most frequently and how should I address them?' },
-    { label: 'Application strategy', q: 'I have many saved jobs but few applications. Build me a prioritized application plan for this week — which 5 jobs should I apply to and why?' },
-    { label: 'Company deep-dive', q: 'Which companies appear most in my pipeline? Compare their pros and cons for my career goals.' },
-    { label: 'Compensation analysis', q: 'Analyze the compensation landscape across my pipeline. What is the salary range for my top matches and where is the best comp-to-fit ratio?' },
-    { label: 'Follow-up actions', q: 'What specific follow-up actions should I take this week? Consider applied jobs, timing, and any jobs that need status updates.' },
-    { label: 'Pipeline health', q: 'Give me a brutally honest pipeline health check. What am I doing right? What needs to change? What is my biggest blind spot?' },
-    { label: 'Remote vs. hybrid', q: 'Compare my remote-only opportunities vs hybrid/onsite. Are the hybrid roles worth considering based on score and compensation?' },
-  ];
+  const newChat = () => {
+    if (messages.length && !window.confirm('Start a new chat? This clears the current conversation.')) return;
+    requestId.current += 1; // drop any reply still in flight
+    clearChat();
+    setMessages([]);
+    setError('');
+    setSending(false);
+    stickToBottom.current = true;
+    inputRef.current?.focus();
+  };
 
-  const FOLLOWUP_SUGGESTIONS = [
-    'What should I highlight in my resume for the top Anthropic roles?',
-    'Which rejected or low-score jobs should I remove from my pipeline?',
-    'Draft a networking outreach message for my top target company.',
-    'What interview questions should I prepare for based on my pipeline?',
-    'Analyze the role fit scores — which skills are consistently valued?',
-  ];
+  const last = messages[messages.length - 1];
+  // A trailing user message with nothing pending means the reply failed (or
+  // the page was reloaded mid-request): offer a retry instead of a dead end.
+  const unanswered = !sending && last?.role === 'user';
 
   return (
     <div className="space-y-6 h-full flex flex-col">
-      <div>
-        <h1 className="text-3xl font-semibold text-white tracking-tight">Pipeline Chat</h1>
-        <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold text-white tracking-tight">Pipeline Chat</h1>
+          <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
+        </div>
+        <Button variant="secondary" onClick={newChat} disabled={!messages.length && !sending} className="min-h-11 shrink-0">
+          <Plus size={15} aria-hidden="true" /> New chat
+        </Button>
       </div>
+
       <div className="bg-surface border border-hairline rounded-xl p-4 flex-1 flex flex-col min-h-[500px]">
-        <div ref={chatContainerRef} className="flex-1 overflow-y-auto space-y-3 pb-2">
-          {!messages.length && (
-            <div className="space-y-4">
-              <div className="text-xs font-semibold text-ink-muted uppercase tracking-wider px-1">Ask me anything about your pipeline</div>
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          role="log"
+          aria-live="polite"
+          aria-label="Conversation"
+          tabIndex={0}
+          className={`flex-1 overflow-y-auto space-y-3 pb-2 pr-1 rounded-lg ${FOCUS_RING}`}
+        >
+          {!messages.length && !sending && (
+            <div className="space-y-3">
+              <h2 className="text-xs font-semibold text-ink-muted uppercase tracking-wider px-1">Ask about your pipeline</h2>
               <div className="grid sm:grid-cols-2 gap-2">
-                {STARTER_PROMPTS.map((p) => (
-                  <button key={p.label} onClick={() => ask(p.q)} className="text-left px-4 py-3 rounded-lg bg-slate-900/40 hover:bg-slate-800/60 text-slate-300 text-sm border border-hairline transition-colors hover:border-hairline-strong group">
-                    <div className="font-medium text-slate-200 group-hover:text-blue-400 transition-colors">{p.label}</div>
-                    <div className="text-xs text-ink-muted mt-1 line-clamp-2">{p.q}</div>
+                {STARTER_PROMPTS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => ask(q)}
+                    className={`min-h-11 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-slate-200 border border-hairline hover:border-hairline-strong hover:text-white transition-colors ${FOCUS_RING}`}
+                  >
+                    {q}
                   </button>
                 ))}
               </div>
             </div>
           )}
+
           {messages.map((m, idx) => (
-            <div key={idx} className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-blue-500/10 border-blue-500/25 ml-10' : 'bg-slate-900/40 border-hairline mr-4'}`}>
-              <div className="text-[10px] uppercase tracking-widest text-ink-muted mb-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
+            <div
+              key={idx}
+              className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-blue-500/10 border-blue-500/25 ml-10' : 'bg-surface-2 border-hairline mr-4'}`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="text-[10px] uppercase tracking-widest text-ink-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
+                {m.role === 'assistant' && <CopyButton text={m.content} />}
+              </div>
               {m.role === 'user' ? (
-                <div className="text-sm text-slate-200">{m.content}</div>
+                <div className="text-sm text-slate-200 whitespace-pre-wrap break-words">{m.content}</div>
               ) : (
-                <Markdown className="text-sm text-slate-200">{m.content}</Markdown>
+                <Markdown className="text-sm" onOpenJob={onOpenJob}>{m.content}</Markdown>
               )}
             </div>
           ))}
+
           {sending && (
-            <div className="flex items-center gap-2 text-ink-2 text-sm p-3">
-              <Loader2 size={16} className="animate-spin" /> Analyzing your pipeline...
+            <div role="status" className="flex items-center gap-2 text-ink-2 text-sm p-3">
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Thinking…
+            </div>
+          )}
+
+          {unanswered && (
+            <div role="alert" className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 mr-4">
+              <div className="flex items-start gap-2 text-sm text-rose-200">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="font-medium text-white">Couldn&apos;t get a reply</div>
+                  <p className="mt-1 break-words">{error || 'No reply was received for your last message.'}</p>
+                </div>
+              </div>
+              <Button variant="secondary" onClick={() => requestReply(messages)} className="mt-3 min-h-11">
+                <RotateCcw size={15} aria-hidden="true" /> Retry
+              </Button>
             </div>
           )}
         </div>
 
-        {messages.length > 0 && !sending && (
-          <div className="py-2 border-t border-hairline">
-            <div className="text-[10px] font-semibold text-ink-muted uppercase tracking-wider mb-2 px-1">Follow-up ideas</div>
-            <div className="flex flex-wrap gap-1.5">
-              {FOLLOWUP_SUGGESTIONS.map((q) => (
-                <button key={q} onClick={() => ask(q)} className="px-3 py-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700/60 text-ink-2 hover:text-slate-200 text-xs border border-hairline transition-colors">
-                  {q.length > 55 ? q.slice(0, 55) + '...' : q}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="mt-3 flex gap-2">
-          <input
+        <form
+          className="mt-3 flex items-end gap-2"
+          onSubmit={(e) => { e.preventDefault(); ask(input); }}
+        >
+          <label htmlFor="chat-input" className="sr-only">Message Spotlight AI</label>
+          <textarea
+            id="chat-input"
+            ref={inputRef}
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input); } }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input); }
+            }}
             placeholder="Ask about your pipeline, strategy, specific companies..."
-            className="flex-1 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 py-2.5 text-sm text-slate-100 focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 placeholder:text-ink-muted transition"
+            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-slate-100 placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
           />
-          <Button onClick={() => ask(input)} disabled={sending || !input.trim()} loading={sending}>
+          <Button type="submit" disabled={sending || !input.trim()} loading={sending} className="min-h-11 min-w-20">
             {!sending && 'Send'}
           </Button>
-        </div>
+        </form>
+        <p className="mt-1.5 px-1 text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.</p>
       </div>
     </div>
   );
 };
-
-
 
 export default ChatView;
