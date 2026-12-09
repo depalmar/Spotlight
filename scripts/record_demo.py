@@ -174,7 +174,20 @@ def clip_dashboard(d: Demo) -> None:
 def clip_analytics(d: Demo) -> None:
     d.open_app()
     d.click(d.nav("Analytics"), after=1800)
-    for y in (420, 900, 1380, 1900):
+    chart = d.page.locator("figure").filter(has=d.page.locator("svg.recharts-surface")).first
+    if chart.count():  # pay chart: switch the comparison, then open one dot's jobs
+        d.scroll(300, after=900)
+        role_fit = d.page.get_by_text("Role fit", exact=True).first
+        if role_fit.count():
+            d.click(role_fit, after=1400)
+        dots = chart.locator("svg.recharts-surface g.recharts-scatter circle")
+        if dots.count():
+            dot = dots.nth(dots.count() // 2)
+            d.point(dot)
+            d.pause(900)  # tooltip
+            dot.click(force=True)
+            d.pause(1800)
+    for y in (700, 1150, 1600, 2100):
         d.scroll(y, after=1900)
     d.scroll(0, after=900)
 
@@ -217,6 +230,9 @@ def clip_chat(d: Demo) -> None:
         d.pause(2200)
         d.point(d.page.locator("main table button").first)
         d.pause(1400)
+        save = d.button("Save prompt", exact=False)
+        if save.count():
+            d.click(save, after=1500)
     else:
         d.pause(1500)
 
