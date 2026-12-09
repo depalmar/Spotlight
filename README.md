@@ -11,11 +11,11 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **Resume Tailoring** -- AI generates tailored summaries, priority skills, talking points, and application strategy per job
 - **Cover Letter Generation** -- AI-written cover letters personalized to each role and company
 - **Interview Prep** -- AI-generated behavioral, technical, and company-fit questions based on the JD and your resume
-- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions
+- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions, with a library of saved prompts
 - **Automated Polling** -- Scheduled job discovery via pluggable web search (Brave / Tavily / Serper) and direct ATS feeds (Greenhouse, Lever, Ashby, Workday)
 - **AI-Powered Settings** -- Suggest target companies and search queries based on your profile
 - **Chrome Extension** -- One-click job capture from any job posting page
-- **Analytics** -- What to do next, how much of each score is real data, skills and gaps across all jobs, pipeline with time in stage, search coverage
+- **Analytics** -- What to do next, an interactive pay vs. match score chart (filter, then click a dot to see its jobs), how much of each score is real data, skills and gaps across all jobs, pipeline with time in stage, search coverage
 - **Multiple AI Providers** -- Anthropic Claude, Google Gemini, OpenAI GPT, Ollama (local)
 - **Setup Wizard** -- Five guided steps (profile, résumé, AI connection, where to look, first search); Settings in tabs afterwards
 - **ATS Check** -- Keyword coverage and format checks per job with no AI, plus suggested bullet rewrites you accept one at a time (guidance from the MIT-licensed ResumeSkills pack)
@@ -233,6 +233,11 @@ Spotlight/
 |   |-- poller.py          # Automated job discovery
 |   |-- search.py          # Pluggable search backend
 |   |-- ats_adapters.py    # ATS platform adapters (Greenhouse, Lever, Ashby, Workday)
+|   |-- ats.py             # ATS keyword and format checks (no AI)
+|   |-- insights.py        # Analytics: next actions, funnel, coverage
+|   |-- salary.py          # Posted salary ranges from description text
+|   |-- request_guard.py   # Host and Origin checks for the local API
+|   |-- net_guard.py       # Outbound fetch rules (public addresses only)
 |-- frontend/              # React + Vite + Tailwind frontend
 |   |-- src/App.jsx        # Main application component
 |   |-- package.json       # Node dependencies
@@ -288,14 +293,6 @@ Then add entries to `search_config.json`:
 { "company": "Acme", "url": "https://api.lever.co/v0/postings/acme", "type": "lever" }
 ```
 
-## Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## License
-
-[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.
-
 ## ATS résumé builder
 
 Each job has an ATS check and an optional "stronger bullets" pass.
@@ -307,3 +304,11 @@ Each job has an ATS check and an optional "stronger bullets" pass.
 - **Tailoring** still only rewrites the summary and reorders existing bullets and skills.
 
 ATS guidance adapted from [ResumeSkills](https://github.com/Paramchoudhary/ResumeSkills) (MIT). The skill files are vendored unmodified in `vendor/resume-skills/` at a pinned commit together with their MIT licence, and stay MIT; update them with `python scripts/update_resume_skills.py`. They are used as reference text inside AI system prompts, below which Spotlight's own rules take precedence.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.
