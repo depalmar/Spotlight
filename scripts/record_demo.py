@@ -7,8 +7,13 @@ fresh ``data/spotlight.db``) so nothing personal ends up on camera:
 
 Needs the API (:8001) and the frontend (:5173) running, Playwright's Chromium
 (``playwright install chromium``) and ``ffmpeg`` on PATH. Writes ``<clip>.mp4``
-and ``<clip>.gif`` per clip. The ``job`` and ``chat`` clips make one AI call
-each when a provider is configured; skip them with ``--only`` otherwise.
+and an animated ``<clip>.webp`` preview per clip. The ``job`` and ``chat`` clips
+make one AI call each when a provider is configured; skip them with ``--only``
+otherwise.
+
+Frames are captured as high-resolution screenshots and assembled with ffmpeg.
+Playwright's built-in video recording is a fixed low bitrate and looks soft, so
+it is not used.
 """
 from __future__ import annotations
 
@@ -17,6 +22,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -25,8 +31,9 @@ from playwright.sync_api import Locator, Page, sync_playwright
 APP = "http://localhost:5173"
 API = "http://127.0.0.1:8001"
 SIZE = {"width": 1280, "height": 800}
+SCALE = 1.5  # device pixel ratio: frames are 1920x1200
 
-# Playwright video has no mouse pointer, so draw one that follows the mouse.
+# Screenshots carry no mouse pointer, so draw one that follows the mouse.
 _CURSOR_JS = """
 (() => {
   const add = () => {
@@ -34,8 +41,8 @@ _CURSOR_JS = """
     const c = document.createElement('div');
     c.id = 'demo-cursor';
     c.style.cssText = 'position:fixed;z-index:2147483647;width:18px;height:18px;margin:-9px 0 0 -9px;' +
-      'border-radius:50%;background:rgba(255,255,255,.85);border:2px solid #3b82f6;pointer-events:none;' +
-      'left:-40px;top:-40px;transition:transform .12s';
+      'border-radius:50%;background:rgba(255,255,255,.9);border:2px solid #3b82f6;pointer-events:none;' +
+      'left:-40px;top:-40px;box-shadow:0 0 0 3px rgba(59,130,246,.25)';
     document.documentElement.appendChild(c);
     addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
     addEventListener('mousedown', () => { c.style.transform = 'scale(.6)'; }, true);
@@ -48,23 +55,62 @@ _CURSOR_JS = """
 
 
 class Demo:
-    def __init__(self, page: Page) -> None:
+    """Drives the page and captures a frame after every visible step."""
+
+    def __init__(self, page: Page, frame_dir: Path) -> None:
         self.page = page
+        self.frame_dir = frame_dir
+        self.frames: list[tuple[Path, float]] = []
+        self.mouse = (SIZE["width"] / 2, SIZE["height"] / 2)
+
+    def capture(self) -> None:
+        path = self.frame_dir / f"f{len(self.frames):05d}.jpg"
+        self.page.screenshot(path=str(path), type="jpeg", quality=93)
+        self.frames.append((path, time.monotonic()))
 
     def pause(self, ms: int = 900) -> None:
-        self.page.wait_for_timeout(ms)
+        """Hold for ``ms`` while capturing, so transitions and scrolling are recorded."""
+        end = time.monotonic() + ms / 1000
+        self.capture()
+        while time.monotonic() < end:
+            self.page.wait_for_timeout(40)
+            self.capture()
+
+    def wait_for(self, selector: str, timeout_ms: int = 90000) -> bool:
+        """Wait for a selector (e.g. an AI reply), still capturing. False on timeout."""
+        end = time.monotonic() + timeout_ms / 1000
+        while time.monotonic() < end:
+            if self.page.locator(selector).count():
+                return True
+            self.page.wait_for_timeout(350)
+            self.capture()
+        return False
 
     def point(self, target: Locator) -> None:
         target.scroll_into_view_if_needed()
         box = target.bounding_box()
-        if box:
-            self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, steps=28)
-            self.pause(250)
+        if not box:
+            return
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        x0, y0 = self.mouse
+        steps = 12
+        for i in range(1, steps + 1):
+            t = i / steps
+            ease = t * t * (3 - 2 * t)  # smoothstep
+            self.page.mouse.move(x0 + (x - x0) * ease, y0 + (y - y0) * ease)
+            self.capture()
+        self.mouse = (x, y)
+        self.pause(200)
 
     def click(self, target: Locator, after: int = 1100) -> None:
         self.point(target)
         target.click()
         self.pause(after)
+
+    def type(self, box: Locator, text: str) -> None:
+        for i in range(0, len(text), 3):
+            box.type(text[i:i + 3], delay=15)
+            self.capture()
 
     def button(self, name: str, exact: bool = True) -> Locator:
         return self.page.get_by_role("button", name=name, exact=exact).first
@@ -74,54 +120,63 @@ class Demo:
         return self.page.get_by_role("navigation").get_by_role("button", name=re.compile(rf"^{name}\b")).first
 
     def scroll(self, y: int, after: int = 1200) -> None:
-        self.page.evaluate(
-            "y => document.querySelector('main').scrollTo({ top: y, behavior: 'smooth' })", y
-        )
+        """Scroll the main pane in small eased steps, capturing each, so it reads as motion."""
+        start = self.page.evaluate("document.querySelector('main').scrollTop")
+        steps = 14
+        for i in range(1, steps + 1):
+            t = i / steps
+            ease = t * t * (3 - 2 * t)
+            self.page.evaluate(
+                "y => document.querySelector('main').scrollTo({ top: y, behavior: 'instant' })",
+                start + (y - start) * ease,
+            )
+            self.capture()
         self.pause(after)
 
     def open_app(self) -> None:
         self.page.goto(APP)
         self.page.wait_for_selector("h1")
-        self.pause(1500)
+        self.page.wait_for_timeout(1200)
+        self.pause(700)
 
 
 def clip_setup(d: Demo) -> None:
-    """First-run wizard. Expects a fresh database (wizard opens by itself)."""
+    """First-run wizard."""
     d.page.request.post(f"{API}/api/onboarding/reset")  # show the wizard even if it was finished before
     d.open_app()
     if d.page.locator("h1").first.inner_text() != "Set up Spotlight":
         d.click(d.nav("Setup"))
     for step in ("Profile", "Résumé", "AI", "Jobs"):  # Search is skipped: it lists the user's own targets
-        d.click(d.page.get_by_role("button", name=step).first, after=1500)
-        d.scroll(260, after=1300)
-        d.scroll(0, after=600)
+        d.click(d.page.get_by_role("button", name=step).first, after=1300)
+        d.scroll(260, after=1200)
+        d.scroll(0, after=500)
     d.scroll(400)
-    d.click(d.button("Finish"), after=2200)
+    d.click(d.button("Finish"), after=2000)
 
 
 def clip_dashboard(d: Demo) -> None:
     d.open_app()
     d.click(d.nav("Dashboard"))
-    d.click(d.button("Top matches", exact=False), after=1600)
-    d.click(d.button("Needs data", exact=False), after=1600)
-    d.click(d.button("All", exact=False), after=900)
-    d.click(d.button("Board"), after=1800)
+    d.click(d.button("Top matches", exact=False), after=1500)
+    d.click(d.button("Needs data", exact=False), after=1500)
+    d.click(d.button("All", exact=False), after=800)
+    d.click(d.button("Board"), after=1700)
     card = d.page.locator("select").filter(has_text="Move to").first
     d.point(card)
     card.select_option(label="Applied")
-    d.pause(1800)
+    d.pause(1700)
     set_btn = d.button("Set")
     if set_btn.count():
-        d.click(set_btn, after=1800)
-    d.click(d.button("List"), after=1200)
+        d.click(set_btn, after=1700)
+    d.click(d.button("List"), after=1100)
 
 
 def clip_analytics(d: Demo) -> None:
     d.open_app()
-    d.click(d.nav("Analytics"), after=2000)
+    d.click(d.nav("Analytics"), after=1800)
     for y in (420, 900, 1380, 1900):
-        d.scroll(y, after=2000)
-    d.scroll(0, after=1000)
+        d.scroll(y, after=1900)
+    d.scroll(0, after=900)
 
 
 def clip_job(d: Demo) -> None:
@@ -129,20 +184,19 @@ def clip_job(d: Demo) -> None:
     d.open_app()
     d.click(d.nav("Dashboard"))
     d.click(d.button("Top matches", exact=False))
-    d.click(d.page.locator("tbody tr").first, after=2000)
-    d.scroll(330, after=1800)
-    d.click(d.button("ATS Check"), after=2500)
-    d.scroll(760, after=2000)
+    d.click(d.page.locator("tbody tr").first, after=1800)
+    d.scroll(330, after=1700)
+    d.click(d.button("ATS Check"), after=2200)
+    d.scroll(760, after=1900)
     suggest = d.button("Suggest stronger bullets", exact=False)
     if suggest.count():
-        d.click(suggest, after=500)
-        try:
-            d.page.wait_for_selector("text=/Accept/", timeout=90000)
-            d.pause(1200)
+        d.click(suggest, after=400)
+        if d.wait_for("button:has-text('Accept')"):
+            d.pause(1000)
             d.point(d.page.get_by_role("button", name="Accept").first)
-            d.pause(2500)
-        except Exception:  # noqa: BLE001 - no provider configured: keep the clip anyway
-            d.pause(1500)
+            d.pause(2300)
+        else:
+            d.pause(1200)
 
 
 def clip_chat(d: Demo) -> None:
@@ -156,16 +210,15 @@ def clip_chat(d: Demo) -> None:
     box = d.page.get_by_role("textbox").first
     d.point(box)
     box.click()
-    box.type("Which 3 jobs should I apply to first? Give me a short table and link each job.", delay=22)
-    d.pause(500)
+    d.type(box, "Which 3 jobs should I apply to first? Give me a short table and link each job.")
+    d.pause(400)
     box.press("Enter")
-    try:
-        d.page.wait_for_selector("main table", timeout=90000)
-        d.pause(2500)
+    if d.wait_for("main table"):
+        d.pause(2200)
         d.point(d.page.locator("main table button").first)
+        d.pause(1400)
+    else:
         d.pause(1500)
-    except Exception:  # noqa: BLE001 - no provider configured
-        d.pause(2000)
 
 
 CLIPS: dict[str, Callable[[Demo], None]] = {
@@ -181,25 +234,34 @@ def _ffmpeg(*args: str) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True)
 
 
-def convert(webm: Path, out_dir: Path, name: str, gif_width: int, gif_fps: int) -> None:
+def assemble(frames: list[tuple[Path, float]], out_dir: Path, name: str, preview_width: int, preview_fps: int) -> None:
+    """Frames (with real timestamps) -> mp4 and animated webp."""
+    listing = frames[0][0].parent / "frames.txt"
+    lines: list[str] = []
+    for i, (path, at) in enumerate(frames):
+        nxt = frames[i + 1][1] if i + 1 < len(frames) else at + 0.6
+        lines += [f"file '{path.as_posix()}'", f"duration {max(nxt - at, 0.02):.3f}"]
+    lines.append(f"file '{frames[-1][0].as_posix()}'")  # concat demuxer needs the last file repeated
+    listing.write_text("\n".join(lines), encoding="utf-8")
+
     mp4 = out_dir / f"{name}.mp4"
-    gif = out_dir / f"{name}.gif"
-    _ffmpeg("-i", str(webm), "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26",
+    webp = out_dir / f"{name}.webp"
+    source = ["-f", "concat", "-safe", "0", "-i", str(listing)]
+    _ffmpeg(*source, "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "20",
             "-movflags", "+faststart", str(mp4))
-    filters = (
-        f"fps={gif_fps},scale={gif_width}:-1:flags=lanczos,split[a][b];"
-        "[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
-    )
-    _ffmpeg("-i", str(webm), "-filter_complex", filters, str(gif))
-    print(f"{name}: mp4 {mp4.stat().st_size / 1e6:.1f} MB, gif {gif.stat().st_size / 1e6:.1f} MB")
+    _ffmpeg(*source, "-vf", f"fps={preview_fps},scale={preview_width}:-2:flags=lanczos",
+            "-c:v", "libwebp_anim", "-lossless", "0", "-q:v", "72", "-compression_level", "6", "-loop", "0", str(webp))
+    seconds = frames[-1][1] - frames[0][1]
+    print(f"{name}: {seconds:.0f}s, {len(frames)} frames, mp4 {mp4.stat().st_size / 1e6:.1f} MB, "
+          f"webp {webp.stat().st_size / 1e6:.1f} MB")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default="docs/videos")
     parser.add_argument("--only", default="", help="comma-separated clip names (default: all)")
-    parser.add_argument("--gif-width", type=int, default=760)
-    parser.add_argument("--gif-fps", type=int, default=8)
+    parser.add_argument("--preview-width", type=int, default=1100)
+    parser.add_argument("--preview-fps", type=int, default=10)
     args = parser.parse_args()
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg not found on PATH")
@@ -207,24 +269,25 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     wanted = [c.strip() for c in args.only.split(",") if c.strip()] or list(CLIPS)
 
-    with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
+    with sync_playwright() as p:
         browser = p.chromium.launch()
         for name in wanted:
-            ctx = browser.new_context(viewport=SIZE, record_video_dir=tmp, record_video_size=SIZE)
-            ctx.add_init_script(_CURSOR_JS)
-            page = ctx.new_page()
-            errors: list[str] = []
-            page.on("pageerror", lambda e, errors=errors: errors.append(str(e)[:160]))
-            try:
-                CLIPS[name](Demo(page))
-            except Exception as e:  # noqa: BLE001 - report and keep whatever was recorded
-                print(f"{name}: stopped early: {str(e)[:200]}")
-            video = page.video
-            ctx.close()
-            if errors:
-                print(f"{name}: page errors: {errors[:3]}")
-            if video:
-                convert(Path(video.path()), out_dir, name, args.gif_width, args.gif_fps)
+            with tempfile.TemporaryDirectory() as tmp:
+                ctx = browser.new_context(viewport=SIZE, device_scale_factor=SCALE)
+                ctx.add_init_script(_CURSOR_JS)
+                page = ctx.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)[:160]))
+                demo = Demo(page, Path(tmp))
+                try:
+                    CLIPS[name](demo)
+                except Exception as e:  # noqa: BLE001 - report and keep whatever was captured
+                    print(f"{name}: stopped early: {str(e)[:200]}")
+                ctx.close()
+                if errors:
+                    print(f"{name}: page errors: {errors[:3]}")
+                if len(demo.frames) > 1:
+                    assemble(demo.frames, out_dir, name, args.preview_width, args.preview_fps)
         browser.close()
 
 
