@@ -5,6 +5,7 @@ import FitHistogram from './FitHistogram';
 import OverallMakeup from './OverallMakeup';
 import SkillStack from './SkillStack';
 import useChartTip from './useChartTip';
+import WorkArrangement from '../WorkArrangement';
 
 export const Panel = ({ title, hint, children, className = '' }) => (
   <section className={`min-w-0 p-6 bg-surface border border-hairline rounded-xl flex flex-col ${className}`}>
@@ -331,7 +332,7 @@ export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
                   </td>
                   <td className="py-1 px-3 text-right text-ink font-semibold tabular-nums">{score(j.roleFit)}</td>
                   <td className="py-1 px-3 text-right text-ink-2 tabular-nums">{score(j.total)}</td>
-                  <td className={`py-1 pl-3 ${j.remoteUnknown ? 'text-warning font-medium' : 'text-ink-2'}`}>{j.remote}</td>
+                  <td className="py-1 pl-3 text-ink-2"><WorkArrangement policy={j.policy ?? j.remote} /></td>
                 </tr>
               );
             })}

@@ -2,6 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
 import { useCssVars } from '../../theme';
 import { filterScatter, formatPayK, groupScatter, paddedDomain, plural } from '../../analyticsData';
+import WorkArrangement from '../WorkArrangement';
+import { arrangementLabel } from '../../policyHues';
 
 // Colours come from the theme tokens and are re-read when the theme changes.
 const CHART_VARS = ['text', 'text-2', 'border', 'border-strong', 'surface', 'info'];
@@ -14,7 +16,6 @@ const X_MODES = [
   { id: 'roleFit', label: 'Fit', axis: 'Fit (out of 100)' },
   { id: 'score', label: 'Overall', axis: 'Overall score (out of 100)' },
 ];
-const REMOTE_LABELS = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site', unknown: 'Unknown' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
 const payText = (g) => (g.lo != null && g.hi != null && g.lo !== g.hi
@@ -66,8 +67,10 @@ export const JobRows = ({ jobs, onOpenJob }) => (
         <>
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink leading-snug">{j.title}</span>
-            <span className="block text-sm text-ink-2 mt-0.5">
-              {[j.company, REMOTE_LABELS[j.remote] || 'Unknown', cap(j.status)].filter(Boolean).join(' · ')}
+            <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-2 mt-0.5">
+              {j.company && <span>{j.company}</span>}
+              <WorkArrangement policy={j.remote} separator={Boolean(j.company)} />
+              {j.status && <span><span aria-hidden="true">· </span>{cap(j.status)}</span>}
             </span>
           </span>
           {/* Why it fits: the first sentence of the AI fit analysis. */}
@@ -178,7 +181,7 @@ const PayScoreChart = ({ points, onOpenJob }) => {
           <label htmlFor={`${uid}-remote`} className="block text-xs text-ink-2 mb-1">Remote policy</label>
           <select id={`${uid}-remote`} className={CONTROL} value={filters.remote} onChange={(e) => setFilter('remote', e.target.value)}>
             <option value="all">Any</option>
-            {['remote', 'hybrid', 'onsite', 'unknown'].filter((r) => remotes.includes(r)).map((r) => <option key={r} value={r}>{REMOTE_LABELS[r]}</option>)}
+            {['remote', 'hybrid', 'onsite', 'unknown'].filter((r) => remotes.includes(r)).map((r) => <option key={r} value={r}>{arrangementLabel(r)}</option>)}
           </select>
         </div>
         <div>

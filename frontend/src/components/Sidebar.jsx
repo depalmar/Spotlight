@@ -150,21 +150,26 @@ function InsightTile({ insight, hasJobs, onOpenJob }) {
     );
   }
   const title = insight.job.title || 'Untitled job';
+  const fit = Math.round(insight.fit);
+  // The full title is in the accessible name and the tooltip; on screen it
+  // wraps to two lines, with Fit held at the top right of the first.
+  const name = `${insight.label}: ${title}${insight.job.company ? ` at ${insight.job.company}` : ''}, Fit ${fit}`;
   return (
     <button
       type="button"
       data-sidebar-insight=""
       onClick={() => onOpenJob?.(insight.job)}
-      title={`${insight.label}: ${title}${insight.job.company ? ` at ${insight.job.company}` : ''}, Fit ${insight.fit}`}
+      aria-label={name}
+      title={name}
       className={`${box} transition-colors hover:border-hairline-strong hover:bg-surface-3 ${FOCUS}`}
     >
       <span className="flex items-center gap-1 text-xs font-medium text-ink-2">
         <span className="truncate">{insight.label}</span>
         <ChevronRight size={12} aria-hidden="true" className="ml-auto shrink-0 text-ink-muted" />
       </span>
-      <span className="flex items-baseline gap-2 min-w-0 text-sm">
-        <span className="truncate font-medium text-ink">{title}</span>
-        <span className="ml-auto shrink-0 text-xs font-semibold text-accent-ink tabular-nums">Fit {Math.round(insight.fit)}</span>
+      <span className="flex items-start gap-2 min-w-0 text-sm">
+        <span data-insight-title="" className="min-w-0 line-clamp-2 break-words font-medium leading-5 text-ink">{title}</span>
+        <span className="ml-auto shrink-0 text-xs leading-5 font-semibold text-accent-ink tabular-nums whitespace-nowrap">Fit {fit}</span>
       </span>
     </button>
   );

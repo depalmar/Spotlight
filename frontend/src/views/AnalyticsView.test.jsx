@@ -115,7 +115,8 @@ describe('AnalyticsView', () => {
     expect(html).toContain('12 of 20 jobs (60%) are at Acme; 7 have no known remote policy yet.');
 
     expect(html).toContain('aria-label="Open DFIR Lead at Globex"');
-    expect(html).toMatch(/text-warning[^"]*">Unknown</);
+    // Top matches: the work arrangement in its Analytics hue; Unknown is the neutral grey.
+    expect(html).toMatch(/data-arrangement="unknown"[^>]*>.*?text-series-other.*?Unknown</);
     expect(html).not.toContain('This chart appears once');
   });
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Plus, MoreVertical, MapPin, Clock, ExternalLink, Filter, Trash2, Zap, Loader2, Check, X, List, Columns3, ChevronDown, Briefcase, EyeOff, Keyboard } from 'lucide-react';
+import { Search, Plus, MoreVertical, Clock, ExternalLink, Filter, Trash2, Zap, Loader2, Check, X, List, Columns3, ChevronDown, Briefcase, EyeOff, Keyboard } from 'lucide-react';
 import { Dropdown, ScoreChip, MatchMeter, StatusText, Button, InfoPopover } from '../components/ui';
 import { api, toast, formatRelative, formatLocal, isScored, openExternal } from '../lib';
 import {
@@ -19,6 +19,7 @@ import BoardView from '../components/board/BoardView';
 import DuplicatesBanner from '../components/board/DuplicatesBanner';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ActionMenu from '../components/job/ActionMenu';
+import WorkArrangement from '../components/WorkArrangement';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const LAYOUT_KEY = 'spotlight.dashboard.layout';
@@ -38,7 +39,6 @@ const SalaryText = ({ job }) => {
   return <span className="text-sm text-ink-2" aria-label="No salary">—</span>;
 };
 
-const hasRemotePolicy = (job) => Boolean(job.remote_policy) && job.remote_policy !== 'unknown';
 const stageName = (s) => STAGE_LABELS[s] || s;
 const quoted = (job) => (job?.title ? `“${job.title}”` : 'the job');
 const jobsWord = (n) => `${n} ${n === 1 ? 'job' : 'jobs'}`;
@@ -742,9 +742,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                 {titleButton(job, lit, 'block w-full line-clamp-2')}
                 <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
                   <span className="truncate">{job.company}</span>
-                  {hasRemotePolicy(job) && (
-                    <span className="inline-flex items-center gap-1 shrink-0 capitalize"><span aria-hidden="true">·</span><MapPin size={12} aria-hidden="true" />{job.remote_policy}</span>
-                  )}
+                  <WorkArrangement policy={job.remote_policy} hideUnknown separator />
                   <AiExposureNote job={job} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -824,13 +822,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                 </div>
                 <div className="text-xs leading-4 text-ink-2 mt-0.5 flex items-center gap-1.5 min-w-0">
                   <span className="truncate" title={job.company}>{job.company}</span>
-                  {hasRemotePolicy(job) && (
-                    <span className="inline-flex items-center gap-1 shrink-0 capitalize">
-                      <span aria-hidden="true">·</span>
-                      <MapPin size={12} aria-hidden="true" />
-                      {job.remote_policy}
-                    </span>
-                  )}
+                  <WorkArrangement policy={job.remote_policy} hideUnknown separator />
                   <AiExposureNote job={job} />
                 </div>
               </td>
