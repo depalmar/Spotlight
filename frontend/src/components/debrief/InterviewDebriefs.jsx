@@ -28,15 +28,18 @@ export default function InterviewDebriefs({ job, onPractice }) {
   const [debriefs, setDebriefs] = useState(null); // null = loading
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
-  const [editing, setEditing] = useState(null); // null | 'new' | debrief id
+  // Opened with 'new' (Add a debrief from the prep tab header, the job's More
+  // menu or Chat's Lessons learned): the form starts open.
+  const [target] = useState(() => peekDebriefOpen(job.id));
+  const [editing, setEditing] = useState(() => (target === 'new' ? 'new' : null)); // null | 'new' | debrief id
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState({}); // debrief id -> 'feedback' | 'delete'; lesson key -> true
   const [confirming, setConfirming] = useState(null);
   const [announce, setAnnounce] = useState('');
   // Opened from the lessons overview: that debrief is expanded and scrolled to.
-  const [target] = useState(() => peekDebriefOpen(job.id));
-  const [openIds, setOpenIds] = useState(() => (target != null ? [target] : null)); // null = only the newest
+  const [openIds, setOpenIds] = useState(() => (target != null && target !== 'new' ? [target] : null)); // null = only the newest
+  const sectionRef = useRef(null);
   const addRef = useRef(null);
   const cardRefs = useRef({});
   const scrolled = useRef(false);
@@ -53,6 +56,11 @@ export default function InterviewDebriefs({ job, onPractice }) {
     if (scrolled.current || target == null || !debriefs) return;
     scrolled.current = true;
     takeDebriefOpen(job.id);
+    if (target === 'new') {
+      sectionRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      sectionRef.current?.querySelector('form input, form textarea, form select')?.focus({ preventScroll: true });
+      return;
+    }
     const card = cardRefs.current[target];
     card?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     card?.querySelector('h3 button')?.focus({ preventScroll: true });
@@ -142,7 +150,7 @@ export default function InterviewDebriefs({ job, onPractice }) {
   const practiceJob = { id: job.id, title: job.title || '', company: job.company || '' };
 
   return (
-    <section aria-labelledby="debriefs-title" className="space-y-4">
+    <section ref={sectionRef} aria-labelledby="debriefs-title" className="space-y-4 scroll-mt-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h2 id="debriefs-title" className="text-base font-semibold text-ink">After the interview</h2>

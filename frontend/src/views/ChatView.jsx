@@ -7,7 +7,7 @@ import { Markdown, Button } from '../components/ui';
 import { api, toast } from '../lib';
 import {
   addConversation, appendMessage, chatErrorMessage, conversationTitle, createConversation, interviewProgress,
-  loadConversations, removeConversation, renameConversation, restoreConversation, saveConversations,
+  loadConversations, pinConversation, removeConversation, renameConversation, restoreConversation, saveConversations,
 } from '../chatStorage';
 import ConversationList from '../components/chat/ConversationList';
 import JobPicker from '../components/chat/JobPicker';
@@ -86,6 +86,8 @@ const ChatView = ({
   const [saved, setSaved] = useState(() => loadPrompts());
   const [showHistory, setShowHistory] = useState(false); // phones: the list replaces the conversation
   const [picking, setPicking] = useState(false);
+  // Lessons learned > Add a debrief: pick the job, then its prep tab opens with the form.
+  const [debriefPicking, setDebriefPicking] = useState(false);
   const [tab, setTab] = useState('chat');
   // History collapsed to a rail (desktop) and the message text size, kept in this browser.
   const [prefs, setPrefs] = useChatPrefs();
@@ -306,6 +308,7 @@ const ChatView = ({
   };
 
   const renameChat = (id, title) => commit((s) => renameConversation(s, id, title));
+  const pinChat = (id, pinned) => commit((s) => pinConversation(s, id, pinned));
 
   const deleteChat = (id) => {
     const conv = storeRef.current.conversations.find((c) => c.id === id);
@@ -348,6 +351,10 @@ const ChatView = ({
   const openDebrief = (jobId, debriefId) => {
     requestDebriefOpen(jobId, debriefId);
     onOpenJob?.(jobId);
+  };
+  const addDebriefFor = (job) => {
+    setDebriefPicking(false);
+    openDebrief(job.id, 'new');
   };
 
   const last = messages[messages.length - 1];
@@ -446,12 +453,25 @@ const ChatView = ({
         tabIndex={0}
         className={`bg-surface border border-hairline rounded-xl flex-1 min-h-0 overflow-y-auto ${FOCUS_RING}`}
       >
-        <LessonsOverview
-          active={tab === 'lessons'}
-          onOpenJob={onOpenJob}
-          onOpenDebrief={openDebrief}
-          onPractice={startInterview}
-        />
+        {debriefPicking ? (
+          <JobPicker
+            jobs={jobs}
+            title="Add a debrief"
+            intro="Pick the job you interviewed for. Its Interview prep tab opens with a new debrief, where you note what you were asked and how it went."
+            emptyText="No jobs yet. Add a job on the dashboard, then come back."
+            includeClosed
+            onPick={addDebriefFor}
+            onCancel={() => setDebriefPicking(false)}
+          />
+        ) : (
+          <LessonsOverview
+            active={tab === 'lessons'}
+            onOpenJob={onOpenJob}
+            onOpenDebrief={openDebrief}
+            onPractice={startInterview}
+            onAddDebrief={() => setDebriefPicking(true)}
+          />
+        )}
       </div>
 
       <div
@@ -488,6 +508,7 @@ const ChatView = ({
             busyIds={pending}
             onOpen={openConversation}
             onRename={renameChat}
+            onPin={pinChat}
             onDelete={deleteChat}
             className={`flex-1 ${collapsed ? 'lg:hidden' : ''}`}
             headerAction={(

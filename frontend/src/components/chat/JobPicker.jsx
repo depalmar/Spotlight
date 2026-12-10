@@ -7,14 +7,15 @@ import { pickableJobs, stageOf } from './pickableJobs';
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const MAX_SHOWN = 40;
 
-/** Choose the job to practice an interview for. Escape or Cancel closes it. */
-const JobPicker = ({ jobs = [], onPick, onCancel }) => {
+/** Choose a job (for a mock interview, or a debrief). Escape or Cancel closes it. */
+const PRACTICE_INTRO = 'Pick a job. The AI plays the interviewer for that role: six questions, one at a time, with short feedback after each answer.';
+const JobPicker = ({ jobs = [], onPick, onCancel, title = 'Practice an interview', intro = PRACTICE_INTRO, emptyText = 'No jobs to practice for yet. Add a job on the dashboard, then come back.', includeClosed = false }) => {
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
   useEffect(() => { inputRef.current?.focus(); }, []);
-  const matches = useMemo(() => pickableJobs(jobs, query), [jobs, query]);
+  const matches = useMemo(() => pickableJobs(jobs, query, { includeClosed }), [jobs, query, includeClosed]);
   const shown = matches.slice(0, MAX_SHOWN);
-  const any = pickableJobs(jobs).length > 0;
+  const any = pickableJobs(jobs, '', { includeClosed }).length > 0;
 
   return (
     <section
@@ -24,10 +25,8 @@ const JobPicker = ({ jobs = [], onPick, onCancel }) => {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="practice-picker-title" className="text-lg font-semibold text-ink">Practice an interview</h2>
-          <p className="mt-1 text-sm text-ink-2 max-w-[65ch]">
-            Pick a job. The AI plays the interviewer for that role: six questions, one at a time, with short feedback after each answer.
-          </p>
+          <h2 id="practice-picker-title" className="text-lg font-semibold text-ink">{title}</h2>
+          <p className="mt-1 text-sm text-ink-2 max-w-[65ch]">{intro}</p>
         </div>
         <Button variant="ghost" onClick={onCancel} className="min-h-11 shrink-0">Cancel</Button>
       </div>
@@ -74,7 +73,7 @@ const JobPicker = ({ jobs = [], onPick, onCancel }) => {
         </>
       ) : (
         <p className="mt-6 p-6 text-sm text-ink-2 text-center border border-dashed border-hairline rounded-xl">
-          No jobs to practice for yet. Add a job on the dashboard, then come back.
+          {emptyText}
         </p>
       )}
     </section>

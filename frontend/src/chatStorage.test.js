@@ -111,10 +111,12 @@ import {
   appendMessage,
   conversationTitle,
   createConversation,
+  filterConversations,
   interviewProgress,
   loadConversations,
   normalizeConversation,
   normalizeState,
+  pinConversation,
   removeConversation,
   renameConversation,
   restoreConversation,
@@ -288,5 +290,40 @@ describe('conversation storage: weekly check-in', () => {
 
   it('never gives a week to other types', () => {
     expect(normalizeConversation({ ...conv(1), week: '2026-12-07' }).week).toBeUndefined();
+  });
+});
+
+describe('conversation storage: pins and search', () => {
+  it('pins and unpins without moving the conversation or changing its date', () => {
+    const state = normalizeState({ activeId: null, conversations: [conv(1), conv(2), conv(3)] });
+    const pinned = pinConversation(state, 'c1', true);
+    expect(pinned.conversations.map((c) => c.id)).toEqual(['c3', 'c2', 'c1']);
+    expect(pinned.conversations.find((c) => c.id === 'c1')).toMatchObject({ pinned: true, updatedAt: at(1) });
+    expect(normalizeState(pinned).conversations.find((c) => c.id === 'c1').pinned).toBe(true); // survives a save
+    const unpinned = pinConversation(pinned, 'c1', false);
+    expect('pinned' in unpinned.conversations.find((c) => c.id === 'c1')).toBe(false);
+  });
+
+  it('never drops a pinned conversation past the cap', () => {
+    const many = Array.from({ length: 60 }, (_, i) => conv(i, i === 0 ? { pinned: true } : {}));
+    const kept = normalizeState({ activeId: 'c59', conversations: many }).conversations;
+    expect(kept).toHaveLength(50);
+    expect(kept.some((c) => c.id === 'c0')).toBe(true);
+    expect(kept.some((c) => c.id === 'c10')).toBe(false); // the oldest unpinned went instead
+  });
+
+  it('lists pinned first, filters by type and searches titles and message text', () => {
+    const list = [
+      conv(3, { messages: [{ role: 'user', content: 'Salary at Globex?' }] }),
+      conv(2, { pinned: true, title: 'Rust plan' }),
+      conv(1, { type: 'interview', job: JOB, messages: [{ role: 'assistant', content: 'Tell me about an outage you led.' }] }),
+    ];
+    const all = filterConversations(list);
+    expect(all.pinned.map((c) => c.id)).toEqual(['c2']);
+    expect(all.others.map((c) => c.id)).toEqual(['c3', 'c1']);
+    expect(filterConversations(list, { type: 'interview' }).others.map((c) => c.id)).toEqual(['c1']);
+    expect(filterConversations(list, { query: 'OUTAGE' }).others.map((c) => c.id)).toEqual(['c1']);
+    expect(filterConversations(list, { query: 'rust' }).pinned.map((c) => c.id)).toEqual(['c2']);
+    expect(filterConversations(list, { query: 'nothing here' })).toEqual({ pinned: [], others: [] });
   });
 });
