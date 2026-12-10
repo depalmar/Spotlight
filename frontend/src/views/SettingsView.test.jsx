@@ -94,27 +94,27 @@ describe('SettingsView (mounted)', () => {
     await mount(<SettingsView initialTab="profile" onDirtyChange={onDirtyChange} />);
     expect(button('Save').disabled).toBe(true);
 
-    await click(button('Remove JavaScript'));
+    await click(button('Remove Distributed systems'));
     expect(saveBar().textContent).toContain('Unsaved changes');
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
 
     // Switching tabs keeps the edit.
     await click(host.querySelector('#settings-tab-ai'));
     await click(host.querySelector('#settings-tab-profile'));
-    expect(button('Remove JavaScript')).toBeFalsy();
+    expect(button('Remove Distributed systems')).toBeFalsy();
     expect(host.querySelector('#settings-tab-profile').textContent).toContain('unsaved changes');
 
     await click(button('Discard'));
-    expect(button('Remove JavaScript')).toBeTruthy();
+    expect(button('Remove Distributed systems')).toBeTruthy();
     expect(saveBar().textContent).toContain('No unsaved changes');
 
-    await click(button('Remove JavaScript'));
+    await click(button('Remove Distributed systems'));
     await click(button('Save'));
     const puts = fetchMock.calls.filter((c) => c.method === 'PUT');
     expect(puts.map((c) => c.path)).toEqual(['/api/settings/profile']);
-    expect(puts[0].body.core_skills).not.toContain('JavaScript');
+    expect(puts[0].body.core_skills).not.toContain('Distributed systems');
     expect(puts[0].body.core_skills).toContain('Python');
-    expect(puts[0].body.target_titles).toHaveLength(4);
+    expect(puts[0].body.target_titles).toHaveLength(5);
     expect(saveBar().textContent).toContain('Settings saved.');
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
