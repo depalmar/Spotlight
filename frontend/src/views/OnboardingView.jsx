@@ -223,7 +223,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
   );
 
   return (
-    <div className="max-w-3xl animate-in fade-in duration-300">
+    <div className="animate-in fade-in duration-300 [&_p]:max-w-[75ch]">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
           <h1 className="text-3xl font-semibold text-ink tracking-tight mb-1">Set up Spotlight</h1>

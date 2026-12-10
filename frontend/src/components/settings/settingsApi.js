@@ -4,7 +4,7 @@ import { api, API_BASE, DEFAULT_MODELS, resolveModel } from '../../lib';
 export const INPUT_CLS =
   'w-full min-h-10 bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition';
 export const LABEL_CLS = 'block text-sm font-medium text-ink-soft mb-1.5';
-export const HINT_CLS = 'text-xs text-ink-2 mt-1.5';
+export const HINT_CLS = 'text-xs text-ink-2 mt-1.5 max-w-[75ch]';
 export const FOCUS_RING = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 export const SMALL_BTN_CLS =
   `inline-flex items-center justify-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-medium border border-info-line bg-info-soft hover:bg-info/20 text-info disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${FOCUS_RING}`;
@@ -14,7 +14,7 @@ export const ICON_BTN_CLS =
 export const friendlyErr = (e) => {
   const m = (e && e.message) || String(e);
   if (/failed to fetch|networkerror|load failed|err_connection/i.test(m)) {
-    return `Can't reach the Spotlight backend (${API_BASE}). Is it running? Start it with: python run.py`;
+    return `Can't reach the Spotlight server (${API_BASE}). Check that it is running (start it with: python run.py), then try again.`;
   }
   // FastAPI errors arrive as {"detail": "..."} text.
   try {

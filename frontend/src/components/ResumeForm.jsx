@@ -44,16 +44,21 @@ export function ResumeUpload({ onParsed }) {
   };
 
   return (
-    <div className="p-4 bg-surface-2 border border-hairline rounded-lg">
-      <p className="text-sm font-medium text-ink">Upload a Word résumé</p>
-      <p className="text-xs text-ink-2 mt-1 mb-3">
-        Spotlight reads the .docx with your AI provider and fills in the form below. This needs a connected AI provider and replaces the saved résumé.
-      </p>
-      <input ref={inputRef} type="file" accept=".docx" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
-      <Button type="button" variant="secondary" className="min-h-11" loading={busy} onClick={() => inputRef.current?.click()}>
-        {!busy && <Upload size={15} aria-hidden="true" />}
-        {busy ? 'Reading your résumé…' : 'Choose .docx file'}
-      </Button>
+    <div className="p-4 bg-surface-2 rounded-lg">
+      {/* One strip: what it does on the left, the button on the right; stacks on small screens. */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-ink">Upload a Word résumé</p>
+          <p className="text-xs text-ink-2 mt-1">
+            Spotlight reads the .docx with your AI provider and fills in the form below. This needs a connected AI provider and replaces the saved résumé.
+          </p>
+        </div>
+        <input ref={inputRef} type="file" accept=".docx" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
+        <Button type="button" variant="secondary" className="min-h-11 shrink-0 self-start sm:self-auto" loading={busy} onClick={() => inputRef.current?.click()}>
+          {!busy && <Upload size={15} aria-hidden="true" />}
+          {busy ? 'Reading your résumé…' : 'Choose .docx file'}
+        </Button>
+      </div>
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       <span role="status" className="sr-only">{busy ? 'Reading your résumé' : ''}</span>
     </div>
@@ -97,7 +102,7 @@ function FormSections({ form, setForm }) {
   return (
     <div className="space-y-8">
       <Group legend="Contact">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 min-[1600px]:grid-cols-3 gap-4">
           {Object.keys(CONTACT_LABELS).map((k) => (
             <TextField
               key={k}
@@ -125,10 +130,10 @@ function FormSections({ form, setForm }) {
 
       <Group legend="Experience" hint="Most recent first. Tailoring reorders your bullets but never rewrites them.">
         {form.experience.length === 0 && <p className="text-sm text-ink-2 mb-3">No roles added yet.</p>}
-        <ol className="space-y-4">
+        <ol className="divide-y divide-hairline -mt-5">
           {form.experience.map((role, i) => (
             <li key={i}>
-              <fieldset className="p-4 bg-surface border border-hairline rounded-lg min-w-0">
+              <fieldset className="py-5 min-w-0">
                 <legend className="sr-only">Role {i + 1}{role.title ? `: ${role.title}` : ''}</legend>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-sm font-medium text-ink truncate" aria-hidden="true">
@@ -166,10 +171,10 @@ function FormSections({ form, setForm }) {
 
       <Group legend="Skills" hint="Grouped by category, e.g. languages, frameworks, tools.">
         {form.skills.length === 0 && <p className="text-sm text-ink-2 mb-3">No skill groups yet.</p>}
-        <ol className="space-y-4">
+        <ol className="divide-y divide-hairline -mt-5">
           {form.skills.map((group, i) => (
             <li key={i}>
-              <fieldset className="p-4 bg-surface border border-hairline rounded-lg min-w-0 space-y-3">
+              <fieldset className="py-5 min-w-0 space-y-3">
                 <legend className="sr-only">Skill group {i + 1}{group.category ? `: ${group.category}` : ''}</legend>
                 <div className="flex items-end gap-2">
                   <TextField
@@ -200,10 +205,10 @@ function FormSections({ form, setForm }) {
 
       <Group legend="Education">
         {form.education.length === 0 && <p className="text-sm text-ink-2 mb-3">No education added yet.</p>}
-        <ol className="space-y-4">
+        <ol className="divide-y divide-hairline -mt-5">
           {form.education.map((ed, i) => (
             <li key={i}>
-              <fieldset className="p-4 bg-surface border border-hairline rounded-lg min-w-0">
+              <fieldset className="py-5 min-w-0">
                 <legend className="sr-only">Education {i + 1}{ed.degree ? `: ${ed.degree}` : ''}</legend>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-sm font-medium text-ink" aria-hidden="true">Education {i + 1}</span>

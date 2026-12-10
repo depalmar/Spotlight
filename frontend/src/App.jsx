@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks } from 'lucide-react';
 import { ErrorBoundary, Button } from './components/ui';
 import { API_BASE, api, toast } from './lib';
-import { onboardingDoneCount, ONBOARDING_FLAGS } from './resumeForm';
+import { errorText } from './errors';
+import { nextSetupStep, onboardingDoneCount, ONBOARDING_FLAGS, scoresProvisional } from './resumeForm';
+import { parseWeights } from './jobFilters';
 import Toaster from './components/Toaster';
 import { Logo, LogoLockup } from './components/Logo';
 import ThemeSwitcher from './components/ThemeSwitcher';
@@ -29,6 +31,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [connectionDown, setConnectionDown] = useState(false);
   const [noKey, setNoKey] = useState(false);
+  // Scoring weights from Settings (null until read; the views fall back to the defaults).
+  const [weights, setWeights] = useState(null);
   // Setup wizard: null until /api/onboarding/status answers (and for good if it
   // fails, e.g. an older backend) so the app then behaves exactly as before.
   const [onboarding, setOnboarding] = useState(null);
@@ -84,11 +88,14 @@ export default function App() {
 
   const refreshNoKey = () => {
     api('/api/settings/env')
-      .then(env => setNoKey(!(
-        env?.ANTHROPIC_API_KEY || env?.GOOGLE_API_KEY || env?.OPENAI_API_KEY ||
-        (env?.ANTHROPIC_AUTH === 'console' && env?.ANTHROPIC_CONSOLE_SIGNED_IN === 'true') ||
-        env?.AI_PROVIDER === 'ollama'
-      )))
+      .then(env => {
+        setNoKey(!(
+          env?.ANTHROPIC_API_KEY || env?.GOOGLE_API_KEY || env?.OPENAI_API_KEY ||
+          (env?.ANTHROPIC_AUTH === 'console' && env?.ANTHROPIC_CONSOLE_SIGNED_IN === 'true') ||
+          env?.AI_PROVIDER === 'ollama'
+        ));
+        if (env?.SCORING_WEIGHTS) setWeights(parseWeights(env.SCORING_WEIGHTS));
+      })
       .catch(() => {});  // a down backend is covered by the connection banner
   };
 
@@ -149,6 +156,9 @@ export default function App() {
   // Finish on the last step ends setup even when a step still uses example data.
   const setupIncomplete = !!onboarding && !onboarding.complete && !onboarding.finished;
   const inSetup = currentView === 'setup';
+  const missingStep = setupIncomplete ? nextSetupStep(onboarding) : null;
+  // Fit is measured against the example profile/résumé until those steps are done.
+  const provisional = setupIncomplete && scoresProvisional(onboarding);
 
   const closeSetup = () => {
     fetchDashboardData();
@@ -278,11 +288,11 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-8 scroll-smooth">
         <ErrorBoundary>
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-[1400px] mx-auto">
           {connectionDown && (
             <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-warning-line bg-warning-soft text-warning text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
-              <span>Can&apos;t reach the Spotlight backend at {API_BASE}. Start it with <code className="px-1 bg-surface-3 rounded-sm">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
+              <span>Can&apos;t reach the Spotlight server at {API_BASE}. Start it with <code className="px-1 bg-surface-3 rounded-sm">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
             </div>
           )}
           {pendingNav && (
@@ -308,7 +318,7 @@ export default function App() {
             <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-info-line bg-info-soft text-info text-sm">
               <span className="flex items-start gap-2.5 min-w-0">
                 <ListChecks size={16} className="mt-px shrink-0" aria-hidden="true" />
-                <span>Finish setting up ({setupDone} of {SETUP_STEPS} done). Until then, jobs may be scored against the example profile.</span>
+                <span>{missingStep ? missingStep.text : 'Finish setting up Spotlight.'} <span className="text-ink-2">{setupDone} of {SETUP_STEPS} setup steps done{provisional ? '; Fit scores are provisional until then.' : '.'}</span></span>
               </span>
               <Button type="button" variant="secondary" className="min-h-11 ml-auto" onClick={() => handleNavigate('setup')}>Continue setup</Button>
             </div>
@@ -316,13 +326,13 @@ export default function App() {
           {noKey && !connectionDown && !inSetup && (
             <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-warning-line bg-warning-soft text-warning text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
-              <span>No AI provider configured — add a key or Claude Console sign-in in <button onClick={() => handleNavigate('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
+              <span>No AI provider is set up. Add a key or Claude Console sign-in in <button onClick={() => handleNavigate('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
             </div>
           )}
           {error && !connectionDown && (
             <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-danger-line bg-danger-soft text-danger text-sm">
               <AlertCircle size={16} className="mt-px shrink-0" />
-              <span>API error: {error}</span>
+              <span>Some data did not load. {errorText('', error)}</span>
             </div>
           )}
           {inSetup && (
@@ -334,8 +344,8 @@ export default function App() {
               onRefresh={fetchDashboardData}
             />
           )}
-          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} />}
+          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} weights={weights} provisional={provisional} />}
+          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} weights={weights || undefined} provisional={provisional} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
           {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} />}
           {currentView === 'chat' && <ChatView onOpenJob={openJobById} />}

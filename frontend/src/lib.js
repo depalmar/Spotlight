@@ -81,10 +81,21 @@ export function openExternal(url) {
 
 // Lightweight global toast: dispatch an event the <Toaster> in App listens for.
 // Replaces blocking alert() popups without prop-drilling.
-export function toast(message, type = 'error') {
+// `type`: 'error' | 'success' | 'info'. `opts` (all optional):
+//   action    { label, onClick }  one button, e.g. Undo
+//   details   raw text shown behind a "Details" disclosure
+//   duration  ms before it closes (paused while hovered or focused)
+//   onTimeout called when it closes without the action being used
+export function toast(message, type = 'error', opts = {}) {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('spotlight-toast', { detail: { message: String(message), type } }));
+    window.dispatchEvent(new CustomEvent('spotlight-toast', { detail: { ...opts, message: String(message), type } }));
   }
+}
+
+// Scraped descriptions may carry their own <h1>/<h2>. Push every heading down
+// two levels (h1 -> h3, capped at h6) so none outranks the page's own h1/h2.
+export function demoteHeadings(html, by = 2) {
+  return String(html || '').replace(/<(\/?)h([1-6])(?=[\s>/])/gi, (_, slash, n) => `<${slash}h${Math.min(6, Number(n) + by)}`);
 }
 
 export async function api(path, options = {}) {
@@ -94,7 +105,9 @@ export async function api(path, options = {}) {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    const err = new Error(text || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
   }
   if (res.status === 204) return null;
   return res.json();

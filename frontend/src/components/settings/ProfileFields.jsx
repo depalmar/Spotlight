@@ -66,7 +66,7 @@ export function CriteriaEditor({ criteria, onChange }) {
 export default function ProfileFields({ profile, onProfileChange, criteria, onCriteriaChange }) {
   const set = (key) => (values) => onProfileChange({ ...profile, [key]: values });
   return (
-    <div className="space-y-5">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5 items-start">
       <TagInput
         label="Core skills"
         hint="Type a skill and press Enter or comma. You can paste a comma-separated list."
@@ -88,7 +88,9 @@ export default function ProfileFields({ profile, onProfileChange, criteria, onCr
         values={profile.preferred_regions}
         onChange={set('preferred_regions')}
       />
-      <CriteriaEditor criteria={criteria} onChange={onCriteriaChange} />
+      <div className="lg:col-span-2 max-w-3xl">
+        <CriteriaEditor criteria={criteria} onChange={onCriteriaChange} />
+      </div>
     </div>
   );
 }

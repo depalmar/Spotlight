@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { Loader2, Zap } from 'lucide-react';
 import { isScored } from '../../lib';
 import { meterFillClass } from '../../meter';
+import { DEFAULT_WEIGHTS } from '../../jobFilters';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const ACTION =
@@ -23,7 +24,7 @@ const ActionButton = ({ busy, busyLabel, children, onClick }) => (
 
 // The four score factors. A factor whose score_confidence is false is a
 // neutral placeholder: show "No data" and how to fix it instead of a fake 50.
-const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, onScoreNow, scoring }) => {
+const ScoreBreakdown = ({ job, weights = DEFAULT_WEIGHTS, onEnrich, enriching, onSetRemote, savingRemote, onScoreNow, scoring }) => {
   const remoteSelectId = useId();
   const conf = job.score_confidence && typeof job.score_confidence === 'object' ? job.score_confidence : {};
   const noSalary = !job.salary_estimated_tc && !job.salary_posted_min && !job.salary_posted_max;
@@ -32,7 +33,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
 
   const factors = [
     {
-      key: 'remote', label: 'Remote', weight: '40%', score: job.score_remote,
+      key: 'remote', label: 'Remote', weight: `${weights.remote}%`, score: job.score_remote,
       tip: '100 = fully remote, 60 = hybrid, lower = onsite outside your preferred regions.',
       missing: conf.remote === false,
       missingText: 'The posting does not say whether this role is remote.',
@@ -55,22 +56,22 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
       ),
     },
     {
-      key: 'role_fit', label: 'Fit', weight: '30%', score: job.score_role_fit,
-      tip: 'AI match of this role to your profile (skills, target titles) — see the analysis below.',
+      key: 'role_fit', label: 'Fit', weight: `${weights.fit}%`, score: job.score_role_fit,
+      tip: 'The AI judgement of how well this role matches your profile (skills, target titles). 70 or higher is a top match.',
       missing: roleMissing,
       missingLabel: 'Not scored',
-      missingText: 'The AI role-fit score has not run for this job yet.',
+      missingText: 'The AI has not scored the fit for this job yet.',
       action: onScoreNow && <ActionButton busy={scoring} busyLabel="Scoring…" onClick={onScoreNow}>Score now</ActionButton>,
     },
     {
-      key: 'company', label: 'Company', weight: '20%', score: job.score_company,
+      key: 'company', label: 'Company', weight: `${weights.company}%`, score: job.score_company,
       tip: 'Stability from headcount trend, layoffs and funding (improves after enrichment).',
       missing: conf.company === false,
       missingText: 'No company data yet (rating, headcount, funding).',
       action: onEnrich && <ActionButton busy={enriching} busyLabel="Getting data…" onClick={onEnrich}>Get company data</ActionButton>,
     },
     {
-      key: 'comp', label: 'Comp', weight: '10%', score: job.score_comp,
+      key: 'comp', label: 'Pay', weight: `${weights.comp}%`, score: job.score_comp,
       tip: noSalary ? 'No salary data on this posting, so pay is not counted for or against it.' : 'Total comp vs your target band: 100 at/above ceiling, 60 at the floor.',
       missing: conf.comp === false,
       missingText: 'No salary on this posting.',

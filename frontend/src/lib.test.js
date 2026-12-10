@@ -102,3 +102,12 @@ describe('isScored', () => {
     expect(isScored({ score_total: 88 })).toBe(true);
   });
 });
+
+import { demoteHeadings } from './lib';
+describe('demoteHeadings (F14)', () => {
+  it('pushes headings down two levels, capped at h6, opening and closing tags', () => {
+    expect(demoteHeadings('<h1>A</h1><h2 class="x">B</h2><h5>C</h5><h6>D</h6>'))
+      .toBe('<h3>A</h3><h4 class="x">B</h4><h6>C</h6><h6>D</h6>');
+    expect(demoteHeadings('<header><hr><p>h1</p>')).toBe('<header><hr><p>h1</p>');
+  });
+});

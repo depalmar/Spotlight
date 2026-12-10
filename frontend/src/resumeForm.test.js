@@ -131,3 +131,18 @@ describe('setup helpers', () => {
     expect(formatCost(0)).toBe('no cost');
   });
 });
+
+import { nextSetupStep, scoresProvisional } from './resumeForm';
+describe('setup step naming (F13)', () => {
+  const all = { profile_customized: true, resume_customized: true, ai_connected: true, search_configured: true, has_jobs: true };
+  it('names the most important missing step', () => {
+    expect(nextSetupStep({ ...all, resume_customized: false, search_configured: false }).text).toMatch(/Add your résumé so jobs are scored against you/);
+    expect(nextSetupStep({ ...all, ai_connected: false, resume_customized: false }).flag).toBe('ai_connected');
+    expect(nextSetupStep(all)).toBeNull();
+    expect(nextSetupStep(null)).toBeNull();
+  });
+  it('scores are provisional only while the profile or résumé is the example', () => {
+    expect(scoresProvisional({ ...all, profile_customized: false })).toBe(true);
+    expect(scoresProvisional({ ...all, search_configured: false })).toBe(false);
+  });
+});

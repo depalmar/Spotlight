@@ -17,6 +17,7 @@ import {
   TopMatchesPanel,
 } from '../components/analytics/Panels';
 import { API_BASE, authHeaders } from '../lib';
+import { errorText } from '../errors';
 import { useCssVars } from '../theme';
 import {
   plural,
@@ -57,9 +58,16 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 45000);
     fetch(`${API_BASE}/api/analytics/insights`, { method: 'POST', signal: controller.signal, headers: authHeaders() })
-      .then(r => r.json())
-      .then(res => setInsights(res?.insights || 'No insights returned.'))
-      .catch(() => setInsights('Insight generation timed out — try again.'))
+      .then(async (r) => {
+        if (!r.ok) {
+          const err = new Error((await r.text().catch(() => '')) || `HTTP ${r.status}`);
+          err.status = r.status;
+          throw err;
+        }
+        return r.json();
+      })
+      .then(res => setInsights(res?.insights || 'The analysis came back empty. Try again.'))
+      .catch((e) => setInsights(errorText('Could not generate the analysis', e)))
       .finally(() => { clearTimeout(timeout); setLoadingInsights(false); });
   };
 
@@ -132,11 +140,11 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       {/* AI Insights Widget */}
       <div className="p-6 bg-surface border border-hairline rounded-xl">
         <h2 className="text-sm font-semibold text-info mb-4 flex items-center gap-2">
-          <Zap size={16} className="text-info" aria-hidden="true" /> AI Pipeline Analysis
+          <Zap size={16} className="text-info" aria-hidden="true" /> AI pipeline analysis
         </h2>
         {loadingInsights ? (
           <div role="status" className="flex items-center gap-3 text-ink-2 text-sm">
-            <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Analyzing your pipeline data...
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Analyzing your pipeline…
           </div>
         ) : insights ? (
           <Markdown className="text-sm text-ink-soft">{insights}</Markdown>
