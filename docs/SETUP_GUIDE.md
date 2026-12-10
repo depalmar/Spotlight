@@ -226,7 +226,8 @@ Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCO
 2. **Review** — sort/filter by score; open a job and click **Format & Analyze** to get a clean, structured description.
 3. **Tailor** — generate a **tailored resume** and **cover letter** (saved as `.docx` in `output/`), reordered to match the role.
 4. **Track** — move each job through the pipeline (**Saved → Applied → Screen → Interview**), set **follow-up dates**, and keep interview notes.
-5. **Ask** — use **Pipeline Chat** to ask things like "which of these should I prioritize?" or "where are my skill gaps for this role?"
+5. **Ask** — use **Pipeline Chat** to ask things like "which of these should I prioritize?" or "where are my skill gaps for this role?" **New chat** starts another conversation and keeps the old ones under **History**, where you can reopen, rename or delete them. Conversations are stored in your browser only (up to 50; the oldest drop off), so they do not follow you to another browser or computer.
+6. **Practise** — open a job and choose **More → Practise interview** (or the button on the **Interview prep** tab), or pick a job with **Practise interview** in Chat. The AI plays the interviewer for that role: six questions, one at a time, with short feedback after each answer. **End and get feedback** stops early and gives a summary: strengths, areas to work on, and three things to practise. Each turn sends the posting, your profile and résumé (without contact details) and the transcript so far to your chat AI provider; the transcript is saved only in your browser.
 
 ---
 

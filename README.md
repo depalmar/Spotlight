@@ -14,7 +14,8 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **Resume Tailoring** -- AI generates tailored summaries, priority skills, talking points, and application strategy per job
 - **Cover Letter Generation** -- AI-written cover letters personalized to each role and company
 - **Interview Prep** -- AI-generated behavioral, technical, and company-fit questions based on the JD and your resume
-- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions, with a library of saved prompts
+- **Interview Practice** -- A mock interview for a chosen job, in the chat: the AI plays the interviewer, asks six questions one at a time, gives short feedback after each answer, then a summary with three things to practise
+- **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions, with a library of saved prompts and a history of past conversations (kept in your browser, up to 50)
 - **Automated Polling** -- Scheduled job discovery via pluggable web search (Brave / Tavily / Serper) and direct ATS feeds (Greenhouse, Lever, Ashby, Workday)
 - **AI-Powered Settings** -- Suggest target companies and search queries based on your profile
 - **Chrome Extension** -- One-click job capture from any job posting page

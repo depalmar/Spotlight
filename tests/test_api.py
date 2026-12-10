@@ -500,6 +500,7 @@ class TestAsyncOffload:
             api.api_enrich_job, api.api_generate_interview_prep, api.api_format_description,
             api.api_tailor_resume, api.api_generate_cover_letter, api.api_suggest_queries,
             api.api_suggest_companies, api.api_chat, api.api_analytics_insights, api.api_upload_docx,
+            api.api_interview_practice,
         ]
         for fn in handlers:
             assert not asyncio.iscoroutinefunction(fn), (

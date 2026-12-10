@@ -1,6 +1,10 @@
-// Pure helpers for persisting the Pipeline Chat conversation in localStorage.
+// Pure helpers for persisting Pipeline Chat conversations in localStorage.
 // Every function tolerates a missing/throwing storage (private mode, quota)
 // and corrupt or foreign data under the key.
+//
+// v1 (`spotlight.chat.v1`) held one conversation as a bare message array.
+// v2 (`spotlight.chats.v2`) holds many: { version, activeId, conversations }.
+// The v1 chat is migrated into the first conversation on the first load.
 
 export const CHAT_STORAGE_KEY = 'spotlight.chat.v1';
 export const MAX_CHAT_MESSAGES = 50;
@@ -51,6 +55,189 @@ export const clearChat = (storage = defaultStorage()) => {
     // Nothing to clear.
   }
 };
+
+// --- Conversations (v2) -----------------------------------------------------
+
+export const CONVERSATIONS_KEY = 'spotlight.chats.v2';
+export const MAX_CONVERSATIONS = 50;
+export const MAX_TITLE_LENGTH = 80;
+export const INTERVIEW_QUESTIONS = 6;
+
+const TYPES = new Set(['chat', 'interview']);
+const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const isoOr = (value, fallback) => {
+  const t = typeof value === 'string' ? Date.parse(value) : NaN;
+  return Number.isNaN(t) ? fallback : new Date(t).toISOString();
+};
+
+export const newId = () => {
+  try {
+    return globalThis.crypto.randomUUID();
+  } catch {
+    return `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+};
+
+const normalizeJob = (job) => {
+  if (!job || typeof job !== 'object' || (typeof job.id !== 'number' && typeof job.id !== 'string') || job.id === '') return null;
+  return { id: job.id, title: oneLine(job.title, 120), company: oneLine(job.company, 80) };
+};
+
+/** One well-formed conversation, or null. An interview without a job is dropped. */
+export const normalizeConversation = (value, now = new Date().toISOString()) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const type = TYPES.has(value.type) ? value.type : 'chat';
+  const job = type === 'interview' ? normalizeJob(value.job) : null;
+  if (type === 'interview' && !job) return null;
+  const createdAt = isoOr(value.createdAt, now);
+  const conv = {
+    id: typeof value.id === 'string' && value.id ? value.id.slice(0, 64) : newId(),
+    type,
+    title: oneLine(value.title, MAX_TITLE_LENGTH),
+    createdAt,
+    updatedAt: isoOr(value.updatedAt, createdAt),
+    messages: normalizeMessages(value.messages),
+  };
+  if (job) {
+    conv.job = job;
+    conv.ended = value.ended === true;
+  }
+  return conv;
+};
+
+const newestFirst = (a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0);
+
+/** { activeId, conversations }: valid, unique ids, newest first, capped to 50 (oldest dropped, never the open one). */
+export const normalizeState = (value) => {
+  const seen = new Set();
+  const all = (Array.isArray(value?.conversations) ? value.conversations : [])
+    .map((c) => normalizeConversation(c))
+    .filter((c) => c && !seen.has(c.id) && seen.add(c.id))
+    .sort(newestFirst);
+  const activeId = seen.has(value?.activeId) ? value.activeId : null;
+  const conversations = all.slice(0, MAX_CONVERSATIONS);
+  if (activeId && !conversations.some((c) => c.id === activeId)) {
+    conversations[conversations.length - 1] = all.find((c) => c.id === activeId);
+  }
+  return { activeId, conversations };
+};
+
+/** What the list shows: the user's own name for it, else the first question, else a default. */
+export const conversationTitle = (conv) => {
+  if (conv?.title) return conv.title;
+  if (conv?.type === 'interview') {
+    const { title, company } = conv.job || {};
+    return `Interview: ${[title || 'Untitled role', company].filter(Boolean).join(' at ')}`;
+  }
+  const first = conv?.messages?.find((m) => m.role === 'user');
+  const text = oneLine(first?.content, 200);
+  if (!text) return 'New chat';
+  return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
+};
+
+export const createConversation = ({ type = 'chat', job = null, messages = [], now = new Date().toISOString() } = {}) =>
+  normalizeConversation({ id: newId(), type, job, messages, createdAt: now, updatedAt: now }, now);
+
+/** Progress of an interview conversation, from its transcript. */
+export const interviewProgress = (conv) => {
+  const answered = (conv?.messages || []).filter((m) => m.role === 'user').length;
+  return {
+    answered,
+    total: INTERVIEW_QUESTIONS,
+    question: Math.min(answered + 1, INTERVIEW_QUESTIONS),
+    ended: conv?.ended === true,
+  };
+};
+
+const EMPTY_STATE = { activeId: null, conversations: [] };
+
+const write = (state, storage) => {
+  storage.setItem(CONVERSATIONS_KEY, JSON.stringify({ version: 2, ...state }));
+};
+
+/**
+ * Store the conversations. Returns { state, persisted }: `state` is what the
+ * app should keep showing (normalised, capped); `persisted` is false when the
+ * browser refused the write. When storage is full the oldest conversations are
+ * left out of the stored copy (never the open one) until the rest fits.
+ */
+export const saveConversations = (value, storage = defaultStorage()) => {
+  const state = normalizeState(value);
+  if (!storage) return { state, persisted: false };
+  let stored = state.conversations;
+  for (;;) {
+    try {
+      write({ activeId: state.activeId, conversations: stored }, storage);
+      return { state, persisted: stored.length === state.conversations.length };
+    } catch {
+      // Quota or a blocked store: drop the oldest conversation that is not open and retry.
+      const drop = stored.findLastIndex((c) => c.id !== state.activeId);
+      if (drop < 0) return { state, persisted: false };
+      stored = stored.filter((_, i) => i !== drop);
+    }
+  }
+};
+
+/**
+ * Load the conversations. On the first run after the upgrade, the single v1
+ * chat becomes the first conversation (and stays open); the v1 key is removed
+ * only once the v2 copy is safely stored.
+ */
+export const loadConversations = (storage = defaultStorage()) => {
+  let raw = null;
+  try {
+    raw = storage?.getItem(CONVERSATIONS_KEY) ?? null;
+  } catch {
+    return EMPTY_STATE;
+  }
+  if (raw !== null) {
+    try {
+      return normalizeState(JSON.parse(raw));
+    } catch {
+      return EMPTY_STATE;
+    }
+  }
+  const legacy = loadChat(storage);
+  if (!legacy.length) return EMPTY_STATE;
+  const first = createConversation({ messages: legacy });
+  const { state, persisted } = saveConversations({ activeId: first.id, conversations: [first] }, storage);
+  if (persisted) clearChat(storage);
+  return state;
+};
+
+// Pure updates on { activeId, conversations }. Each returns a new state.
+
+export const addConversation = (state, conv) =>
+  normalizeState({ activeId: conv.id, conversations: [conv, ...state.conversations.filter((c) => c.id !== conv.id)] });
+
+export const updateConversation = (state, id, patch, now = new Date().toISOString()) => {
+  const current = state.conversations.find((c) => c.id === id);
+  if (!current) return state;
+  const updated = normalizeConversation({ ...current, ...(typeof patch === 'function' ? patch(current) : patch), id, updatedAt: now }, now);
+  // The updated one goes first, so it also leads others changed in the same millisecond.
+  return { ...state, conversations: [updated, ...state.conversations.filter((c) => c.id !== id)].filter(Boolean).sort(newestFirst) };
+};
+
+export const appendMessage = (state, id, message, extra = {}) =>
+  updateConversation(state, id, (c) => ({ ...extra, messages: [...c.messages, message] }));
+
+/** Rename keeps the conversation's place in the list (its date does not change). */
+export const renameConversation = (state, id, title) => ({
+  ...state,
+  conversations: state.conversations.map((c) => (c.id === id ? { ...c, title: oneLine(title, MAX_TITLE_LENGTH) } : c)),
+});
+
+export const removeConversation = (state, id) => ({
+  activeId: state.activeId === id ? null : state.activeId,
+  conversations: state.conversations.filter((c) => c.id !== id),
+});
+
+/** Put a deleted conversation back (Undo). `activate` reopens it. */
+export const restoreConversation = (state, conv, activate = false) =>
+  normalizeState({
+    activeId: activate ? conv.id : state.activeId,
+    conversations: [...state.conversations.filter((c) => c.id !== conv.id), conv],
+  });
 
 /**
  * Turn an error thrown by api() into one readable sentence. api() throws with

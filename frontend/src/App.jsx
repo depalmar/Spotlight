@@ -39,6 +39,8 @@ export default function App() {
   const [dashboardInitialView, setDashboardInitialView] = useState(undefined);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [pendingNav, setPendingNav] = useState(null);
+  // A job page asked for interview practice: Chat starts it when it opens.
+  const [practiceRequest, setPracticeRequest] = useState(null);
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -144,6 +146,13 @@ export default function App() {
     if (job && job.id != null) handleViewJob(job);
     else toast(`Could not open job ${id}. It may have been deleted.`);
   };
+
+  const practiseInterview = (job) => {
+    if (!job || job.id == null) return;
+    setPracticeRequest({ key: Date.now(), job: { id: job.id, title: job.title || '', company: job.company || '' } });
+    goTo('chat');
+  };
+  const clearPracticeRequest = useCallback(() => setPracticeRequest(null), []);
 
   // onNavigate('dashboard', { view }) from Analytics: switch view and tell the
   // dashboard which of its views to start on.
@@ -345,10 +354,10 @@ export default function App() {
             />
           )}
           {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} weights={weights} provisional={provisional} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} weights={weights || undefined} provisional={provisional} />}
+          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} weights={weights || undefined} provisional={provisional} onPractise={practiseInterview} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
           {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} />}
-          {currentView === 'chat' && <ChatView onOpenJob={openJobById} />}
+          {currentView === 'chat' && <ChatView onOpenJob={openJobById} jobs={jobs} practiceRequest={practiceRequest} onPracticeHandled={clearPracticeRequest} />}
         </div>
         </ErrorBoundary>
       </main>
