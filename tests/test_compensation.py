@@ -100,6 +100,78 @@ class TestStatistics:
         assert ps.job_position(db.get_job(ids["no_pay"]), pay) is None
 
 
+class TestLocations:
+    @pytest.mark.parametrize(("raw", "expected"), [
+        ("San Francisco, CA | New York City, NY | Seattle, WA", ["San Francisco, CA", "New York, NY", "Seattle, WA"]),
+        ("New York City, NY; San Francisco, CA; Seattle, Washington", ["New York, NY", "San Francisco, CA", "Seattle, WA"]),
+        ("Remote-Friendly (Travel-Required) | San Francisco, CA",
+         ["Remote-Friendly (Travel-Required)", "San Francisco, CA"]),
+        ("San Francisco, CA\nNew York, NY\r\nAustin, TX", ["San Francisco, CA", "New York, NY", "Austin, TX"]),
+        ("Austin, TX / Remote", ["Austin, TX", "Remote"]),
+        ("Remote (US/Canada)", ["Remote (US/Canada)"]),  # a bare "/" is not a separator
+        # Obvious duplicates are written one way and kept once.
+        ("San Francisco, California, United States | san francisco, ca | San Francisco, CA, USA", ["San Francisco, CA"]),
+        ("NYC • New York, NY", ["New York, NY"]),
+        ("London, England", ["London, England"]),
+        ("  ;  | ", []),
+        ("", []),
+        (None, []),
+        (42, []),
+    ])
+    def test_job_places_splits_and_normalizes(self, raw, expected):
+        assert ps.job_places(raw) == expected
+
+    def test_long_places_are_cut_at_a_word_boundary(self):
+        raw = "Greater San Francisco Bay Area including Oakland, San Jose and Palo Alto offices"
+        (place,) = ps.job_places(raw)
+        assert len(place) <= ps.MAX_PLACE_CHARS and place.endswith("…")
+        kept = place[:-1]
+        assert raw.startswith(kept) and raw[len(kept)] in " ,"  # the next character starts a new word
+        assert ps.clip_words("short", 10) == "short"
+        assert ps.clip_words("Bay Area offices", 9) == "Bay Area…"  # a whole last word is kept
+        assert ps.clip_words("Bay Area offices", 8) == "Bay…"
+
+    def test_counts_each_place_once_per_job(self):
+        rows = ps.location_counts([
+            "San Francisco, CA | New York City, NY",
+            "San Francisco, CA; Seattle, WA",
+            "new york, ny",
+            None,
+            "San Francisco, CA\nSan Francisco, California",  # the same city twice in one job counts once
+        ])
+        assert rows == [
+            {"label": "San Francisco, CA", "count": 3},
+            {"label": "New York, NY", "count": 2},
+            {"label": "Seattle, WA", "count": 1},
+            {"label": "Not stated", "count": 1},  # after real places at the same count
+        ]
+
+    def test_job_location_text_lists_places_and_caps_them(self):
+        assert ps.job_location_text("Austin, TX | Remote") == "Austin, TX; Remote"
+        assert ps.job_location_text("") == "Not stated"
+        many = " | ".join(f"City {i}, CA" for i in range(ps.MAX_JOB_PLACES + 2))
+        text = ps.job_location_text(many)
+        assert text.endswith("City 9, CA and 2 more") and text.count(";") == ps.MAX_JOB_PLACES - 1
+
+    def test_pipeline_pay_counts_cities_across_multi_place_jobs(self):
+        job("Staff Engineer, Platform", 80, 200_000, 240_000, location="San Francisco, CA | New York City, NY | Seattle, WA")
+        job("Staff Engineer, Data", 75, 190_000, 230_000, location="New York City, NY; San Francisco, CA")
+        job("Staff Engineer, Infra", 70, 210_000, 250_000, location="San Francisco, CA")
+        job("Staff Engineer, API", 68, 180_000, 220_000,
+            location="Remote-Friendly (Travel-Required) | San Francisco, CA | Austin, TX | Denver, CO")
+        pay = ps.pipeline_pay(db.get_all_jobs(), ["Staff Engineer"])
+        assert pay["locations"][:3] == [
+            {"label": "San Francisco, CA", "count": 4},
+            {"label": "New York, NY", "count": 2},
+            {"label": "Austin, TX", "count": 1},
+        ]
+        assert pay["locations_total"] == 6
+        assert all("..." not in loc["label"] and "…" not in loc["label"] for loc in pay["locations"])
+        listed = {j["title"]: j["location"] for j in pay["jobs"]}
+        assert listed["Staff Engineer, Platform"] == "San Francisco, CA; New York, NY; Seattle, WA"
+        assert listed["Staff Engineer, API"] == "Remote-Friendly (Travel-Required); San Francisco, CA; Austin, TX; Denver, CO"
+
+
 GOOD = {
     "floor": {"amount": 195_000, "reason": "Matches the lower quarter of the jobs like your targets."},
     "target": {"amount": 214_400, "reason": "Close to the median of your pipeline for staff roles."},

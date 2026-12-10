@@ -44,6 +44,22 @@ export function mixText(pay) {
     .join(', ');
 }
 
+// The pipeline's most common places for the pay card's sentence:
+// "San Francisco, CA (5); New York, NY (4); Seattle, WA (3); and 4 more".
+// The server splits multi-place locations, counts each place once per job and
+// cuts long names at a word boundary; nothing is cut here. `locations_total`
+// is the number of distinct places (the list itself is capped).
+export function locationsText(pay, max = 3) {
+  const rows = (pay?.locations || []).filter((l) => l && String(l.label || '').trim() && Number(l.count) > 0);
+  if (!rows.length) return '';
+  const shown = rows.slice(0, Math.max(1, max));
+  const total = Math.max(Number(pay.locations_total) || 0, rows.length);
+  const more = total - shown.length;
+  const text = shown.map((l) => `${String(l.label).trim()} (${Number(l.count)})`).join('; ');
+  if (more <= 0) return text;
+  return `${text}${shown.length > 1 ? ';' : ''} and ${more} more`;
+}
+
 export function positionText(job, stats) {
   if (!job) return '';
   if (!stats || !job.position) return '';

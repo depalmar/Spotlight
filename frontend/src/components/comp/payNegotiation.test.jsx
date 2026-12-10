@@ -84,6 +84,7 @@ describe('PayCard in Settings', () => {
     const text = host.textContent;
     expect(text).toContain('From 4 jobs like your target titles (Staff Engineer) at Fit 60+.');
     expect(text).toContain('Work arrangement: 2 remote, 1 hybrid, 1 onsite.');
+    expect(text).toContain('Locations: Remote (2); Seattle, WA (1).');
     expect(text).toContain('$210k');
     expect(text).toContain('$198k–$228k');
     expect(text).toContain('Which jobs (1)');
@@ -92,6 +93,17 @@ describe('PayCard in Settings', () => {
     await click(button('Use these as my targets'));
     expect(onUse).toHaveBeenCalledWith(198000, 228000);
     expect(host.textContent).toContain('Save to keep them.');
+  });
+
+  it('names the top three places and how many more, without cutting a name', async () => {
+    const locations = [
+      { label: 'San Francisco, CA', count: 5 }, { label: 'New York, NY', count: 4 }, { label: 'Seattle, WA', count: 3 },
+      { label: 'Remote-Friendly (Travel-Required)', count: 2 }, { label: 'Austin, TX', count: 1 }, { label: 'Denver, CO', count: 1 },
+    ];
+    stubFetch(() => [200, { pay: { ...PAY, locations, locations_total: 8 }, estimate: null, estimate_cost: COST, estimate_running: false }]);
+    await mount(<PayCard onUse={() => {}} />);
+    expect(host.textContent).toContain('Locations: San Francisco, CA (5); New York, NY (4); Seattle, WA (3); and 5 more.');
+    expect(host.textContent).not.toContain('Remote-Friendly');
   });
 
   it('makes the AI estimate with one POST and then uses its floor and stretch', async () => {
