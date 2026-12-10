@@ -87,7 +87,7 @@ def api_list_files() -> dict[str, Any]:
 def api_download_file(name: str) -> FileResponse:
     """Download one generated document as an attachment under its own name."""
     path, kind, _job_id = _checked(name)
-    return FileResponse(path, filename=path.name, media_type=output_files.media_type(kind))
+    return FileResponse(path, filename=path.name, media_type=output_files.media_type(kind, path.name))
 
 
 @router.delete("/api/files/{name}", status_code=204)
@@ -101,6 +101,15 @@ def api_delete_file(name: str) -> Response:
     except OSError as e:
         logger.warning("Could not delete %s: %s", path.name, e)
         raise HTTPException(status_code=409, detail="The file could not be deleted. Is it open in another program?") from None
+    other = output_files.companion(path, kind)
+    if other is not None:
+        try:
+            checked, _kind, _id = output_files.resolve(other.name)
+            checked.unlink()
+        except (FileNotFoundError, output_files.FileRefused):
+            pass
+        except OSError as e:
+            logger.warning("Could not delete %s: %s", other.name, e)
     column = output_files.PATH_COLUMNS.get(kind)
     if column:
         job = db.get_job(job_id)

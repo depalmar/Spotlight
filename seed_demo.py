@@ -1048,7 +1048,13 @@ def _write_demo_docs(job_id: int, job: dict[str, Any], doc: dict[str, Any], resu
     target = prepare_output_file(strategy_path)
     target.write_text(json.dumps(strategy, indent=2, ensure_ascii=False), encoding="utf-8")
     restrict(target)
-    fields: dict[str, Any] = {"tailored_resume_path": str(resume_path), "tailoring_notes": _tailoring_notes(job, doc)}
+    notes = _tailoring_notes(job, doc)
+    # The readable copy the Tailor action writes beside the JSON (Files lists it).
+    from modules.notes_docx import notes_to_docx
+    notes_target = prepare_output_file(out / f"tailoring_{job_id}.docx")
+    notes_to_docx(notes, notes_target, title="Tailoring notes")
+    restrict(notes_target)
+    fields: dict[str, Any] = {"tailored_resume_path": str(resume_path), "tailoring_notes": notes}
     with db.get_db() as conn:
         conn.execute("INSERT INTO activity_log (job_id, action, details, created_at) VALUES (?, ?, ?, ?)",
                      (job_id, "tailored", f"Resume tailored for {job['title']} at {job['company']}", _iso(when)))
@@ -1136,6 +1142,7 @@ def _remove_demo_files(conn: Any) -> int:
                 marked = isinstance(data, dict) and data.get("demo_seed") is True
             if marked or row["tailored_resume_path"]:
                 names.append(strategy)
+                names.append(f"tailoring_{row['id']}.docx")  # its readable copy
         for name in names:
             with contextlib.suppress(output_files.FileRefused, FileNotFoundError, OSError):
                 path, _kind, _id = output_files.resolve(name)

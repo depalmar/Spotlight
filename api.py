@@ -1269,6 +1269,16 @@ def api_tailor_resume(job_id: int) -> dict[str, Any]:
         existing = job.get("tailoring_notes") or ""
         db.update_job(job_id, tailoring_notes=(existing + "\n\n" + notes).strip())
 
+        # A readable copy of this run's notes for the Files view (Word, like the
+        # résumé and cover letter). The JSON above stays for the exports.
+        with contextlib.suppress(Exception):
+            from modules.notes_docx import notes_to_docx
+            from modules.output_paths import prepare_output_file, restrict
+
+            notes_path = prepare_output_file(OUTPUT_DIR / f"tailoring_{job_id}.docx")
+            notes_to_docx(notes, notes_path, title="Tailoring notes")
+            restrict(notes_path)
+
         # Build a downloadable tailored .docx from the strategy — no extra AI
         # call. Bullets are only reordered (emphasized ones first); the summary
         # uses the tailored summary. Honors the "reorder, don't modify" rule.

@@ -7,7 +7,8 @@ served nor deleted. A name is also refused when it is a symbolic link or other
 reparse point, or when it resolves anywhere but directly inside ``OUTPUT_DIR``.
 
 Writers of these files: ``POST /api/jobs/{id}/tailor`` (``resume_<id>.docx``,
-``tailoring_<id>.json``), ``POST /api/jobs/{id}/cover-letter``
+``tailoring_<id>.docx`` with the tailoring notes, and ``tailoring_<id>.json``,
+the structured result the exports read), ``POST /api/jobs/{id}/cover-letter``
 (``cover_letter_<id>.docx``), the same actions in the Streamlit app, and the
 demo seeder. ATS résumé and interview prep exports are built in a temporary
 folder when downloaded and removed afterwards, so they never appear here.
@@ -36,10 +37,12 @@ KINDS: dict[str, tuple[re.Pattern[str], str, str]] = {
         "Cover letter",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ),
+    # The readable notes (.docx). The .json beside it is data for the exports:
+    # listed only when no .docx exists for that job (files from older versions).
     "tailoring": (
-        re.compile(rf"tailoring_{_ID}\.json"),
+        re.compile(rf"tailoring_{_ID}\.(?:docx|json)"),
         "Tailoring notes",
-        "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ),
 }
 
@@ -158,14 +161,29 @@ def list_files() -> list[dict[str, Any]]:
             "modified_at": _iso(st.st_mtime),
             "_mtime": st.st_mtime,
         })
+    readable = {f["job_id"] for f in out if f["kind"] == "tailoring" and f["name"].endswith(".docx")}
+    out = [f for f in out if not (f["kind"] == "tailoring" and f["name"].endswith(".json") and f["job_id"] in readable)]
     out.sort(key=lambda f: (f["_mtime"], f["name"]), reverse=True)
     for f in out:
         del f["_mtime"]
     return out
 
 
-def media_type(kind: str) -> str:
-    return KINDS[kind][2]
+def media_type(kind: str, name: str = "") -> str:
+    """The download type: the kind's, except JSON for an older ``tailoring_<id>.json``."""
+    return "application/json" if name.endswith(".json") else KINDS[kind][2]
+
+
+def companion(path: Path, kind: str) -> Path | None:
+    """The file that goes with ``path`` when it is deleted: a tailoring .docx takes its .json along.
+
+    Otherwise the .json (data the exports read) would show up in Files again
+    as soon as the readable notes were gone.
+    """
+    if kind == "tailoring" and path.suffix == ".docx":
+        other = path.with_suffix(".json")
+        return other if classify(other.name) else None
+    return None
 
 
 def kinds() -> list[dict[str, str]]:
