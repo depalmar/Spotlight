@@ -98,7 +98,29 @@ cd frontend && npm ci && cd ..         # React UI
 
 `playwright install chromium` is a one-time download; without it, extracting jobs from pages that render with JavaScript fails (plain-HTML pages still work). If you set `FIRECRAWL_API_KEY`, Firecrawl handles those pages and the Playwright/Chromium install becomes optional (it is still used as a last-resort fallback when present).
 
-### 2. Configure
+### 2. Run
+
+```bash
+bash scripts/start.sh                                        # Linux / macOS / WSL
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows
+```
+
+Both scripts start the FastAPI backend on `http://localhost:8001` and the React dashboard on **`http://localhost:5173`** (open this). If `frontend/node_modules` is missing they fall back to the legacy Streamlit dashboard on `:8501`.
+
+### 3. Set up in the app
+
+Open `http://localhost:5173`. The setup wizard walks you through the rest, so you don't need to edit any files. You can change everything later under **Settings**.
+
+- **AI & keys:** paste one AI key (Anthropic, Google Gemini or OpenAI), or use [Claude Console sign-in](#anthropic-without-an-api-key) or a local Ollama. **Test** checks a key before you save it. The cost guide shows roughly what each model costs per action. Spotlight writes your choices to `.env` for you.
+- **Résumé:** upload your résumé as a Word file (one AI call turns it into `master_resume.json`), or edit it in place.
+- **Profile:** core skills, target titles, preferred regions and work arrangement (remote only, remote or hybrid, or any).
+- **Search (optional):** a Brave, Tavily or Serper key for finding jobs and company data, and a Firecrawl key for job pages that need JavaScript.
+
+Run `python doctor.py` at any time to check keys, the database, ports and tooling.
+
+#### Advanced: configure with files
+
+For scripted installs, Docker, or if you prefer a text editor, set the same things in files instead. The app reads and writes these files, so the two ways mix freely.
 
 ```bash
 cp .env.example .env
@@ -107,16 +129,7 @@ cp master_resume.example.json master_resume.json
 cp search_config.example.json search_config.json
 ```
 
-On PowerShell use `Copy-Item` instead of `cp`. Then edit `.env`: set one key (`ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`), or use [Claude Console sign-in](#anthropic-without-an-api-key) instead of an Anthropic key, and point `AI_PROVIDER` at it. Keys, models and scoring can also be changed later under **Settings** in the app. Run `python doctor.py` to check your setup.
-
-### 3. Run
-
-```bash
-bash scripts/start.sh                                        # Linux / macOS / WSL
-powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows
-```
-
-Both scripts start the FastAPI backend on `http://localhost:8001` and the React dashboard on **`http://localhost:5173`** (open this). If `frontend/node_modules` is missing they fall back to the legacy Streamlit dashboard on `:8501`.
+On PowerShell, use `Copy-Item` instead of `cp`. Then edit `.env`: set one key (`ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`), or use Claude Console sign-in instead of an Anthropic key, and point `AI_PROVIDER` at it. [Configuration](#configuration) lists every file and setting.
 
 ### Try it with demo data
 
@@ -129,7 +142,7 @@ python seed_demo.py --clear   # remove all of it again
 
 This adds about 30 fictional jobs at 16 made-up companies, with full postings, scores and role-fit notes, a pipeline with dated stage changes and follow-ups (some applied, in screening, interviewing, with an offer, rejected or withdrawn), AI exposure estimates, company intel for five companies and interview prep for the jobs at the interview stage. A few jobs further along also get sample documents in `output/` (a tailored résumé, a cover letter and tailoring notes), so the **Files** view has something to show. No AI key is needed and nothing is sent anywhere. Everything is tagged `demo_seed`; `--clear` removes those jobs, their history and the sample documents, and leaves your own jobs and files alone.
 
-The demo candidate is **Jane Doe**, a fictional staff engineer whose two-page résumé is `master_resume.example.json` (summary, four roles over ten years with quantified bullets, projects, education, certifications and grouped skills; contact details on `example.com`). `candidate_profile.example.json` describes the same person. Copy both (step 2 above) to try tailoring, cover letters and interview practice on her material, then replace them with your own; the setup wizard keeps reminding you until you do.
+The demo candidate is **Jane Doe**, a fictional staff engineer whose two-page résumé is `master_resume.example.json` (summary, four roles over ten years with quantified bullets, projects, education, certifications and grouped skills; contact details on `example.com`). `candidate_profile.example.json` describes the same person. Copy both (see [Advanced: configure with files](#advanced-configure-with-files)) to try tailoring, cover letters and interview practice on her material, then replace them with your own; the setup wizard keeps reminding you until you do.
 
 The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Streamlit + API) is the legacy UI; new features land in the React frontend.
 
@@ -172,7 +185,7 @@ The Anthropic SDK reads and refreshes the stored token itself; Spotlight only ch
 | `GPT_MODEL`       | No | OpenAI model (recommended: gpt-6-luna) |
 | `AUTO_AI_EXPOSURE` | No | `true` estimates AI exposure once, in the background, for each job scored at Fit 70+ without an estimate (default: false). Settings, Scoring shows the cost per job. |
 
-Model menus were last updated in Dec 2026. Leave the model lines blank to choose in **Settings → AI & keys**: a provider's model shows "Not set" until that provider has a key, then the recommended model is preselected and labelled "(recommended)". While no model is saved, AI calls use the recommended one, and a model you saved earlier is kept. The choices live in `config.py` (`MODEL_OPTIONS`; recommended ones in `MODEL_DEFAULTS`); a saved model id that is no longer listed falls back to the recommended one. Next to the models, a cost guide estimates what typical actions cost with each model (scoring a job, tailoring a résumé, a cover letter, an interview practice session, the AI pipeline analysis, re-scoring all your jobs), from the prompts Spotlight would send for your own jobs. It is an estimate; your provider's bill is the real figure.
+Model menus were last updated in Dec 2026. Leave the model lines blank to choose in **Settings → AI & keys**: a provider's model shows "Not set" until that provider has a key, then the recommended model is preselected and labeled "(recommended)". While no model is saved, AI calls use the recommended one, and a model you saved earlier is kept. The choices live in `config.py` (`MODEL_OPTIONS`; recommended ones in `MODEL_DEFAULTS`); a saved model id that is no longer listed falls back to the recommended one. Next to the models, a cost guide estimates what typical actions cost with each model (scoring a job, tailoring a résumé, a cover letter, an interview practice session, the AI pipeline analysis, re-scoring all your jobs), from the prompts Spotlight would send for your own jobs. It is an estimate; your provider's bill is the real figure.
 | `POLLING_ENABLED` | No | Enable automated polling (default: false) |
 | `POLLING_INTERVAL_HOURS` | No | Hours between poll cycles (default: 6) |
 
@@ -219,12 +232,27 @@ Settings saved from the UI are checked before they are written to `.env`: the pa
 
 Details, the threat model and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
-## Chrome Extension
+## Chrome extension (optional)
 
-1. Open `chrome://extensions/`
-2. Enable "Developer mode"
-3. Click "Load unpacked" and select the `extension/` directory
-4. Navigate to any job posting and click the Spotlight icon
+Spotlight works fully without the extension. It adds a one-click **Save Job to Spotlight** button for the job posting you have open, so you don't have to copy the URL into **Add job**.
+
+**What it does:** when you click its button, it reads the open tab's address, title and visible text, and sends them to your own Spotlight API (`http://localhost:8001/ingest` by default; you can change the address in the extension's options). That is all it does.
+
+**What it can't do:**
+- It does nothing until you click it. It has no background script and no script that runs on the pages you visit.
+- It can't see your other tabs, your browsing history or your cookies. The `activeTab` permission gives it the open tab only, and only at the moment you click; on that tab it reads the visible text, not form fields.
+- Its only host permissions are `localhost` and `127.0.0.1`, and it sends nothing anywhere except the address above. Nothing goes to Spotlight's authors.
+- The API accepts it on `/ingest` (and `/health`) only, and refuses it on every other endpoint.
+- It doesn't send `SPOTLIGHT_API_SECRET`. If you set a secret, the extension stops working; use **Add job** instead.
+
+To install it:
+
+1. Open `chrome://extensions/`.
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and select the `extension/` folder.
+4. Open a job posting and click the Spotlight icon.
+
+The whole extension is a few short files in `extension/` (`manifest.json`, `popup.js`, `options.js`, their two HTML pages and the icons), so you can read it before you load it.
 
 The extension's ID is always `pkikdlcabkanbbnobifogdhongbkmggg`. Chrome derives an extension's ID from the public `key` in its `manifest.json`, so every unpacked copy of this folder gets the same ID, and the API accepts requests from that ID only. You can check it on `chrome://extensions/` (the ID shows under the extension's name).
 
@@ -232,7 +260,7 @@ If you change or remove the `key` (for example to publish your own build, or bec
 
 ## Scoring Model
 
-Every job gets two numbers. **Fit** is the AI's judgement of how well the role matches your profile; it is the match meter and the default sort. **Overall** is a weighted blend of factors that you choose. Out of the box:
+Every job gets two numbers. **Fit** is the AI's judgment of how well the role matches your profile; it is the match meter and the default sort. **Overall** is a weighted blend of factors that you choose. Out of the box:
 
 | Factor | Default Weight | Description |
 |-------|----------------|-------------|
@@ -282,7 +310,7 @@ Per-job factor scores live in `score_breakdown`: the four original keys are unch
 
 ### AI exposure
 
-The job page has an **AI exposure** block: an AI estimate of how exposed the role is to automation, with a level (low, medium, high), a 0-100 likelihood, two or three reasons taken from the posting (which tasks are routine or automatable, which need judgement, people or physical presence) and, when the model offers one, a line on what would lower the risk. It is an estimate, not a measurement, and the UI says so wherever it appears.
+The job page has an **AI exposure** block: an AI estimate of how exposed the role is to automation, with a level (low, medium, high), a 0-100 likelihood, two or three reasons taken from the posting (which tasks are routine or automatable, which need judgment, people or physical presence) and, when the model offers one, a line on what would lower the risk. It is an estimate, not a measurement, and the UI says so wherever it appears.
 
 - It runs only when you ask: **Estimate AI exposure** on a job (`POST /api/jobs/{id}/ai-risk`), or **Estimate for top matches** in Analytics for jobs with a Fit of 70 or more (`GET /api/jobs/ai-risk-top/estimate` for the cost first, then `POST /api/jobs/ai-risk-top`; at most 100 jobs per run, one run at a time). It never runs when a job is added.
 - The reply is checked before it is stored: level, a numeric likelihood from 0 to 100, at least two reasons, each one plain line of at most 200 characters with no links or Markdown. A reply that fails is not stored.

@@ -50,7 +50,7 @@ const SkillStack = ({ rows, kind, scored, strongTotal, distinctGapPhrases, jobsB
         {kind === 'gaps' && (
           <Segmented legend="Sort by" name={`${uid}-sort`} value={sort} options={SKILL_SORTS} onChange={(id) => setSort(id)} />
         )}
-        <Legend items={FIT_BANDS} label="Colours: fit of the jobs" />
+        <Legend items={FIT_BANDS} label="Colors: fit of the jobs" />
       </div>
 
       <div ref={ref} className="relative">

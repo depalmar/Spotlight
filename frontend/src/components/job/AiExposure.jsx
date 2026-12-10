@@ -81,7 +81,7 @@ const AiExposure = ({ job, onEstimate, estimating = false, weight = 0 }) => {
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <p className="max-w-[65ch] text-ink-2">
               No estimate yet. Spotlight can ask the AI how exposed this role is to automation, judged from the tasks in the posting:
-              which are routine, and which need judgement, people or being there. One AI call; an estimate, not a measurement.
+              which are routine, and which need judgment, people or being there. One AI call; an estimate, not a measurement.
             </p>
             {onEstimate && (
               <button type="button" disabled={estimating} onClick={onEstimate} className={ACTION}>

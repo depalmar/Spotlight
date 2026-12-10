@@ -139,7 +139,7 @@ def build_system_prompt(job: dict[str, Any], profile: dict[str, Any] | None = No
         "RULES:\n"
         f"- The interview has {TOTAL_QUESTIONS} questions. Ask ONE question at a time, then stop and wait for the answer. "
         "Never answer for the candidate and never ask two questions in one turn.\n"
-        "- Mix the questions: behavioural (past situations), technical (skills and tools the posting asks for) "
+        "- Mix the questions: behavioral (past situations), technical (skills and tools the posting asks for) "
         "and role-specific (how the candidate would do this job at this company). Draw them from the job posting "
         "and from the candidate's profile and résumé. Do not repeat a question.\n"
         "- After each answer give brief feedback in at most 4 short bullets: what worked, what to improve, and one tip. "

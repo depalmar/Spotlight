@@ -51,7 +51,7 @@ const FitHistogram = ({ jobs, onOpenJob }) => {
           options={FIT_SPLITS}
           onChange={(id) => { setSplit(id); }}
         />
-        <Legend items={legendItems} label={`Colours: ${splitLabel.toLowerCase()}`} />
+        <Legend items={legendItems} label={`Colors: ${splitLabel.toLowerCase()}`} />
       </div>
 
       <figure className="m-0">

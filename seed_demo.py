@@ -178,9 +178,9 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
     # --- Northwind Labs (payments; company intel) ---
     _job("northwind/backend-1", "Senior Backend Engineer", "Northwind Labs", "Remote (US)", "remote", 88,
          ["Python", "FastAPI", "PostgreSQL", "AWS", "Kafka", "Incident response"], ["Card network certification"],
-         role="Own the core payment services behind 10M daily requests, from authorisation to settlement.",
+         role="Own the core payment services behind 10M daily requests, from authorization to settlement.",
          do=["Build and run the services that move money for 6,000 businesses.",
-             "Improve reliability and latency of the authorisation path.",
+             "Improve reliability and latency of the authorization path.",
              "Work with risk and finance on reconciliation and reporting.",
              "Take part in an on-call rotation with clear runbooks."],
          need=["5+ years building backend services in Python or Go.", "Payments, ledger or other money-moving experience.",
@@ -212,7 +212,7 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
              "Share on-call for the agent runtime."],
          need=["5+ years building distributed systems in Go, Python or Rust.", "Container and Kubernetes experience.",
                "Experience with LLM APIs in production."],
-         nice=["Rust.", "Experience evaluating agent behaviour."],
+         nice=["Rust.", "Experience evaluating agent behavior."],
          why=("Strong fit. The multi-tenant Go job scheduler is close to Harbor's agent runtime, and the LLM gateway covers the "
               "model-facing side. Rust and agent evaluation are gaps worth preparing for."),
          title_alignment="exact", ai_relevance="high", status="interview", salary=(205_000, 255_000),
@@ -257,7 +257,7 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          need=["3+ years in detection, incident response or a security-focused engineering role.",
                "Python for automation.", "AWS and Kubernetes internals."],
          nice=["SIEM tuning.", "Threat hunting experience."],
-         why=("Mid-to-strong fit. Incident command, Python and cloud depth carry over well, but the posting centres on security "
+         why=("Mid-to-strong fit. Incident command, Python and cloud depth carry over well, but the posting centers on security "
               "detections and threat hunting, which the résumé does not show."),
          title_alignment="adjacent", ai_relevance="medium", status="screen", salary=(175_000, 215_000), company_score=68,
          days_ago=21, stage_days=[4, 8], follow_up_in=2),
@@ -310,14 +310,14 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          title_alignment="close", ai_relevance="low", status="rejected", salary=(180_000, 225_000), company_score=60,
          days_ago=34, stage_days=[4, 10]),
     _job("quantum/routing", "Senior Backend Engineer, Routing", "Quantum Freight", "Remote (US)", "remote", 80,
-         ["Python", "Go", "Kafka", "PostgreSQL", "AWS"], ["Optimisation solvers"],
+         ["Python", "Go", "Kafka", "PostgreSQL", "AWS"], ["Optimization solvers"],
          role="Build the services that price and route 40,000 loads a week.",
          do=["Speed up the pricing and routing services.", "Stream carrier positions through Kafka.",
              "Run experiments on pricing changes with the data team."],
          need=["5+ years of backend engineering in Python or Go.", "Kafka and PostgreSQL.", "Logistics experience is a plus."],
-         nice=["Optimisation solvers (OR-Tools or similar)."],
+         nice=["Optimization solvers (OR-Tools or similar)."],
          why=("Strong fit. The route-pricing rewrite and the Go and Kafka tracking pipeline at Tallgrass Logistics are directly "
-              "relevant. Optimisation solvers are the gap."),
+              "relevant. Optimization solvers are the gap."),
          title_alignment="exact", ai_relevance="low", status="applied", salary=(175_000, 215_000), company_score=60,
          days_ago=7, stage_days=[2], follow_up_in=5),
     # --- Orchard Systems (developer tooling) ---
@@ -363,7 +363,7 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          days_ago=41, stage_days=[3, 6, 8, 21]),
     _job("meridian/fleet-data", "Senior Software Engineer, Fleet Data", "Meridian Robotics", "Pittsburgh, PA", "onsite", 63,
          ["Python", "Kafka", "PostgreSQL"], ["ROS", "Time-series databases", "C++"],
-         role="Collect and analyse telemetry from 5,000 robots.",
+         role="Collect and analyze telemetry from 5,000 robots.",
          do=["Build telemetry ingestion.", "Store and query time-series data.", "Work with robotics engineers on diagnostics."],
          need=["Python and C++.", "Streaming systems.", "ROS experience is a plus."],
          title_alignment="close", ai_relevance="low", status="rejected", salary=(165_000, 200_000),
@@ -444,19 +444,19 @@ _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
     "northwind/backend-1": (
         38,
         ["Routine service code and tests are work that current AI already drafts well.",
-         "Owning payment correctness, incidents and design trade-offs needs accountable human judgement."],
+         "Owning payment correctness, incidents and design trade-offs needs accountable human judgment."],
         "Lean into system design and on-call ownership rather than ticket-sized coding.",
     ),
     "acme/staff-platform": (
         24,
         ["Leading architecture across teams depends on trust, negotiation and context that is not written down.",
          "Infrastructure templates and reviews can be partly automated, but the decisions stay with the lead."],
-        "Keep the role centred on cross-team direction and mentoring.",
+        "Keep the role centered on cross-team direction and mentoring.",
     ),
     "sentinel/seceng": (
         31,
         ["Writing and tuning detections is increasingly assisted by AI.",
-         "Running an incident means judgement under pressure and coordinating people.",
+         "Running an incident means judgment under pressure and coordinating people.",
          "Attackers adapt, so the work keeps changing."],
         "Own incident command and adversary research, not only rule writing.",
     ),
@@ -475,7 +475,7 @@ _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
     "lumenforge/ai-devtools": (
         35,
         ["Much of the glue code around model calls can be generated.",
-         "Deciding what is safe to ship and how to evaluate it is judgement the posting puts on this role."],
+         "Deciding what is safe to ship and how to evaluate it is judgment the posting puts on this role."],
         "Own evaluation and safety decisions, the part the tools cannot sign off on.",
     ),
     "paperlane/billing": (
@@ -487,7 +487,7 @@ _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
     "saltmarsh/api-platform": (
         42,
         ["Endpoint code and documentation are routine and automatable.",
-         "Designing a public API is a long-lived commitment to thousands of developers and needs human judgement."],
+         "Designing a public API is a long-lived commitment to thousands of developers and needs human judgment."],
         "Focus on API design and developer relationships.",
     ),
     "harbor/agent-platform": (
@@ -511,7 +511,7 @@ _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
     "quantum/routing": (
         44,
         ["Pricing and routing code is well specified and testable.",
-         "Choosing trade-offs between cost, speed and carrier relationships needs judgement."],
+         "Choosing trade-offs between cost, speed and carrier relationships needs judgment."],
         "Own the experiments and the business decisions they inform.",
     ),
 }
@@ -628,7 +628,7 @@ _DEMO_INTEL: dict[str, tuple[int, dict[str, Any], dict[str, Any]]] = {
         ],
         "risk_flags": [
             {"text": "Layoffs in operations in June 2026.", "source": 1},
-            {"text": "IPO preparation may bring a hiring freeze or a reorganisation.", "source": 4},
+            {"text": "IPO preparation may bring a hiring freeze or a reorganization.", "source": 4},
         ],
         "signals": {
             "hiring": {"trend": "steady", "evidence": "Engineering postings flat since spring; operations roles closed.",
