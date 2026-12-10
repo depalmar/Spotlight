@@ -525,8 +525,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
       {(job.score_breakdown?.role_fit?.rationale || job.score_breakdown?.role_fit?.matching_skills?.length || job.score_breakdown?.role_fit?.missing_skills?.length) && (() => {
         const fit = job.score_breakdown?.role_fit || {};
         const tagCards = [
-          { key: 'matching_skills', label: 'Matching strengths', text: 'text-success' },
-          { key: 'missing_skills', label: 'Identified gaps', text: 'text-warning' },
+          { key: 'matching_skills', label: 'Matching strengths', text: 'text-ink' },
+          { key: 'missing_skills', label: 'Identified gaps', text: 'text-ink' },
         ].filter(({ key }) => fit[key]?.length);
         const sentences = splitSentences(fit.rationale);
         return (
