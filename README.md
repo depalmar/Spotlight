@@ -359,8 +359,13 @@ ATS guidance adapted from [ResumeSkills](https://github.com/Paramchoudhary/Resum
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
+Bug reports and feature suggestions are welcome as issues. Code contributions (pull requests) are not accepted at the moment; see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE): free to use, modify and share for personal, educational and other noncommercial purposes (including by charities, schools and public bodies). Commercial use, including selling it or using it inside a for-profit company, is not permitted without written permission.
+[PolyForm Strict 1.0.0](LICENSE). This is source-available software, not open source: the code is public so you can read it, run it and check what it does with your data, but the licence is restrictive.
+
+- **You may** download and use Spotlight for personal, educational and other noncommercial purposes (charities, schools and public bodies included).
+- **You may not** use it commercially, redistribute it (including modified or repackaged copies), or make changes or new works based on it.
+
+For commercial use or any other permission, contact the author through GitHub ([@depalmar](https://github.com/depalmar)). The vendored files in `vendor/resume-skills/` keep their own MIT licence.

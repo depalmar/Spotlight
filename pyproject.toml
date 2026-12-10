@@ -3,7 +3,7 @@ name = "spotlight"
 version = "1.0.0"
 description = "AI-powered job search intelligence platform"
 readme = "README.md"
-license = {text = "PolyForm-Noncommercial-1.0.0"}
+license = {text = "PolyForm-Strict-1.0.0"}
 requires-python = ">=3.10"
 authors = [{name = "Raymond DePalma"}]
 

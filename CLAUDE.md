@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-AI-powered job intelligence and resume tailoring app that runs locally. Ingests job listings (URL/HTML, Chrome extension, web search, direct ATS feeds), scores them against your profile, and generates tailored resumes, cover letters and interview prep. Licensed under PolyForm Noncommercial 1.0.0 (see `LICENSE`): free for personal and noncommercial use; no commercial use.
+AI-powered job intelligence and resume tailoring app that runs locally. Ingests job listings (URL/HTML, Chrome extension, web search, direct ATS feeds), scores them against your profile, and generates tailored resumes, cover letters and interview prep. Licensed under PolyForm Strict 1.0.0 (see `LICENSE`): source-available; noncommercial use only, no redistribution, no changes or new works. Outside code contributions are not accepted.
 
 ## Architecture
 
