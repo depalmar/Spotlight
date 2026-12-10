@@ -3,67 +3,121 @@
     "name": "Jane Doe",
     "location": "San Francisco, CA",
     "email": "jane.doe@example.com",
-    "linkedin": "linkedin.com/in/janedoe",
-    "github": "github.com/janedoe"
+    "linkedin": "linkedin.example.com/in/janedoe",
+    "github": "github.example.com/janedoe"
   },
-  "summary": "Experienced software engineer with 8+ years building scalable web applications and distributed systems. Passionate about clean architecture, developer tooling, and mentoring junior engineers.",
+  "summary": "Staff software engineer with 10 years of experience building backend platforms, developer tooling and LLM-powered features in Python and Go. Leads platform teams, designs systems that handle billions of requests a month, and turns incidents into lasting fixes. Known for clear design documents, calm incident command and mentoring engineers into senior roles.",
   "experience": [
     {
-      "title": "Senior Software Engineer",
-      "company": "Acme Corp",
-      "dates": "Jan 2022 \u2013 Present",
+      "title": "Staff Software Engineer, Platform",
+      "company": "Fernhill Analytics",
+      "dates": "Mar 2022 – Present",
       "bullets": [
-        "Lead backend team of 5 engineers building microservices handling 10M+ daily requests.",
-        "Designed and implemented event-driven architecture reducing latency by 40%.",
-        "Mentored 3 junior engineers through promotion cycles."
+        "Lead a platform team of 8 engineers that runs the Kubernetes and Kafka backbone for 140 services and 2.5B API requests a month.",
+        "Designed a multi-tenant job scheduler in Go that replaced 3 legacy queues and cut p99 job start latency from 40 seconds to 4 seconds.",
+        "Built an internal LLM gateway in Python and FastAPI with prompt versioning, evaluation runs and per-team cost tracking, adopted by 12 product teams within 6 months.",
+        "Cut AWS spend by $1.2M a year through rightsizing, a Graviton migration and new autoscaling policies, without missing a service-level objective.",
+        "Introduced written design reviews and a blameless incident process; Sev-1 incidents fell 45% year over year.",
+        "Mentored 6 engineers, 3 of whom were promoted to senior engineer."
+      ]
+    },
+    {
+      "title": "Senior Software Engineer",
+      "company": "Marigold Commerce",
+      "dates": "Jun 2019 – Feb 2022",
+      "bullets": [
+        "Built the payments API in Python, PostgreSQL and Kafka from the first commit to 18,000 merchants and $3.4B in yearly payment volume.",
+        "Designed an idempotent ledger and reconciliation service that brought payout errors down from 0.8% to 0.02%.",
+        "Led the move from a Django monolith to 11 services on Kubernetes with no customer-facing downtime.",
+        "Built CI/CD with GitHub Actions and Terraform that took releases from twice a week to 30 deploys a day.",
+        "Ran on-call for the payments group and wrote runbooks that cut mean time to recovery from 2 hours to 25 minutes."
+      ]
+    },
+    {
+      "title": "Software Engineer II",
+      "company": "Tallgrass Logistics",
+      "dates": "Aug 2017 – May 2019",
+      "bullets": [
+        "Built a real-time shipment tracking pipeline in Go and Kafka that processes 9M events a day.",
+        "Rewrote the route-pricing service in Python, cutting quote time from 1.2 seconds to 180 ms and lifting quote-to-booking conversion by 7%.",
+        "Added contract and load tests that caught more than 30 regressions before release in their first year.",
+        "Built the React and TypeScript dashboard dispatchers use to track 4,000 shipments a day."
       ]
     },
     {
       "title": "Software Engineer",
-      "company": "StartupCo",
-      "dates": "Jun 2018 \u2013 Dec 2021",
+      "company": "Riverbend Health",
+      "dates": "Jul 2015 – Jul 2017",
       "bullets": [
-        "Built core API platform from scratch serving 500k+ users.",
-        "Implemented CI/CD pipeline reducing deployment time from 2 hours to 15 minutes.",
-        "Led migration from monolith to microservices architecture."
+        "Built HIPAA-compliant patient scheduling APIs in Python and PostgreSQL used by 60 clinics.",
+        "Automated nightly data imports from 5 partner systems, replacing 20 hours a week of manual work.",
+        "Cut clinician portal page load time by 60% with Redis caching and query fixes.",
+        "Wrote the team's first integration test suite, raising test coverage from 35% to 80%."
+      ]
+    },
+    {
+      "title": "Open-source and community projects",
+      "company": "Independent",
+      "dates": "Jan 2019 – Present",
+      "bullets": [
+        "Maintain Kestrel Replay, an open-source tool that replays Kafka topics into test environments, with 2,300 GitHub stars and 40 contributors.",
+        "Spoke at 2 regional Python conferences on shipping LLM features with evaluation and guardrails.",
+        "Volunteer mentor at a coding bootcamp: coached 15 career changers into their first engineering jobs."
       ]
     }
   ],
   "education": [
     {
       "degree": "B.S. Computer Science",
-      "school": "State University",
-      "year": "2018"
+      "school": "Lakemont State University",
+      "year": "2015"
     }
   ],
   "certifications": [
-    "AWS Solutions Architect",
-    "Kubernetes Administrator"
+    "AWS Certified Solutions Architect – Professional (2023)",
+    "Certified Kubernetes Administrator (2021)",
+    "HashiCorp Certified: Terraform Associate (2022)"
   ],
   "skills": {
     "languages": [
       "Python",
-      "TypeScript",
       "Go",
-      "SQL"
+      "TypeScript",
+      "SQL",
+      "Bash"
     ],
     "frameworks": [
-      "React",
       "FastAPI",
       "Django",
-      "Node.js"
+      "React",
+      "Node.js",
+      "gRPC"
     ],
     "infrastructure": [
       "AWS",
-      "Docker",
       "Kubernetes",
-      "Terraform"
+      "Docker",
+      "Terraform",
+      "GitHub Actions"
     ],
-    "tools": [
-      "Git",
+    "data": [
       "PostgreSQL",
+      "Kafka",
       "Redis",
-      "Kafka"
+      "Elasticsearch"
+    ],
+    "machine_learning": [
+      "LLM integration",
+      "Prompt engineering",
+      "RAG pipelines",
+      "Model evaluation"
+    ],
+    "practices": [
+      "System design",
+      "Incident response",
+      "Code review",
+      "Mentoring",
+      "Technical writing"
     ]
   }
 }

@@ -116,7 +116,7 @@ This drives **scoring** and the **Pipeline Chat**:
 | `target_titles` | Titles you're aiming for (Senior/Staff/Principal Engineer…) |
 | `preferred_regions` | Locations that count as a good fit — include `"remote"` and any cities/states (e.g. `"sf"`, `"ny"`, `"seattle"`) |
 | `ai_ml_skills`, `platforms`, `languages_and_tools`, `leadership`, `certifications` | Sharpen role-fit and cover-letter differentiators |
-| `role_fit_criteria` (optional) | What the AI weighs for role fit: a list of `{"criterion": "...", "weight": N}`. Replace the `<describe your target domain>` placeholder (left as is, that entry is ignored). Weights are scaled to 100. Omit it to use the default: core skills 50, title/seniority 25, leadership/scope 25. Also editable in **Settings**. |
+| `role_fit_criteria` (optional) | What the AI weighs for role fit: a list of `{"criterion": "...", "weight": N}`. The example describes the demo candidate; write your own criteria (an entry that still contains `<placeholder>` text is ignored). Weights are scaled to 100. Omit it to use the default: core skills 50, title/seniority 25, leadership/scope 25. Also editable in **Settings**. |
 
 ### 2f. (Optional) Search & compensation
 

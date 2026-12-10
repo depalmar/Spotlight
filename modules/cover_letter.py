@@ -96,15 +96,17 @@ def generate_cover_letter(job: dict[str, Any]) -> str:
     return call_ai(prompt, system=_cover_letter_system_prompt(), max_tokens=2048)
 
 
-def generate_cover_letter_docx(text: str, output_path: str) -> None:
+def generate_cover_letter_docx(text: str, output_path: str, contact: dict[str, Any] | None = None) -> None:
     """Generate a .docx cover letter from plain text.
 
     Args:
         text: Cover letter body text.
         output_path: Path to save the .docx file.
+        contact: Name and contact details for the letterhead; defaults to the
+            master résumé's (the demo seeder passes the demo candidate's).
     """
-    master = _load_master_resume()
-    contact = master.get("contact", {})
+    if contact is None:
+        contact = _load_master_resume().get("contact", {})
 
     doc = Document()
 
