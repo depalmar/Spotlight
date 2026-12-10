@@ -159,9 +159,14 @@ export default function App() {
     else toast(`Could not open job ${id}. It may have been deleted.`);
   };
 
-  const practiseInterview = (job) => {
+  // `focus` (optional): lines from a debrief (questions, lessons) for a targeted interview.
+  const practiseInterview = (job, focus) => {
     if (!job || job.id == null) return;
-    setPracticeRequest({ key: Date.now(), job: { id: job.id, title: job.title || '', company: job.company || '' } });
+    setPracticeRequest({
+      key: Date.now(),
+      job: { id: job.id, title: job.title || '', company: job.company || '' },
+      ...(Array.isArray(focus) && focus.length ? { focus } : {}),
+    });
     goTo('chat');
   };
   const clearPracticeRequest = useCallback(() => setPracticeRequest(null), []);

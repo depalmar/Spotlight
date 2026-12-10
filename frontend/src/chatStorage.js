@@ -88,6 +88,15 @@ const normalizeJob = (job) => {
   return { id: job.id, title: oneLine(job.title, 120), company: oneLine(job.company, 80) };
 };
 
+// A targeted interview's focus: the user's own notes from a real interview's
+// debrief (questions, lessons), sent with every turn. The endpoint takes at
+// most 8 lines of 200 characters.
+export const MAX_FOCUS_ITEMS = 8;
+const MAX_FOCUS_CHARS = 200;
+export const normalizeFocus = (value) => (Array.isArray(value)
+  ? [...new Set(value.filter((s) => typeof s === 'string').map((s) => oneLine(s, MAX_FOCUS_CHARS)).filter(Boolean))].slice(0, MAX_FOCUS_ITEMS)
+  : []);
+
 /** One well-formed conversation, or null. An interview without a job is dropped. */
 export const normalizeConversation = (value, now = new Date().toISOString()) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -106,6 +115,8 @@ export const normalizeConversation = (value, now = new Date().toISOString()) => 
   if (job) {
     conv.job = job;
     conv.ended = value.ended === true;
+    const focus = normalizeFocus(value.focus);
+    if (focus.length) conv.focus = focus;
   }
   if (type === 'check-in' && isIsoDay(value.week)) conv.week = value.week;
   return conv;
@@ -142,8 +153,8 @@ export const conversationTitle = (conv) => {
   return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
 };
 
-export const createConversation = ({ type = 'chat', job = null, week = null, messages = [], now = new Date().toISOString() } = {}) =>
-  normalizeConversation({ id: newId(), type, job, week, messages, createdAt: now, updatedAt: now }, now);
+export const createConversation = ({ type = 'chat', job = null, week = null, focus = null, messages = [], now = new Date().toISOString() } = {}) =>
+  normalizeConversation({ id: newId(), type, job, week, focus, messages, createdAt: now, updatedAt: now }, now);
 
 /** Progress of an interview conversation, from its transcript. */
 export const interviewProgress = (conv) => {

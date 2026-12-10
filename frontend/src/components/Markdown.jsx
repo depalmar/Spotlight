@@ -122,8 +122,7 @@ const renderMarkdown = (source, { jobLinks = false } = {}) => {
 const PROSE = [
   'prose prose-invert max-w-none break-words',
   '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
-  'prose-headings:text-ink prose-headings:font-semibold prose-headings:mt-4 prose-headings:mb-1.5',
-  'prose-h1:text-lg prose-h2:text-base prose-h3:text-sm prose-h4:text-sm prose-h4:text-ink-2',
+  'prose-headings:text-ink prose-headings:font-semibold prose-headings:mt-4 prose-headings:mb-1.5 prose-h4:text-ink-2',
   'prose-p:my-2 prose-strong:text-ink',
   'prose-a:text-info prose-a:underline prose-a:underline-offset-2 hover:prose-a:text-info',
   // External links: dashed underline, another hue and a muted host badge, unlike job buttons.
@@ -143,14 +142,27 @@ const PROSE = [
   'prose-td:px-3 prose-td:py-2 prose-td:border-t prose-td:border-hairline prose-td:align-top',
 ].join(' ');
 
+// Heading sizes per scale. Without `size` the notes panels keep their compact
+// headings; the chat's `base` (16 px) and `lg` (18 px) scales keep headings at
+// or above the body size. Tables, code and the external-link host badge are
+// sized in em by the typography plugin, so they follow the body text.
+const HEADINGS = {
+  compact: 'prose-h1:text-lg prose-h2:text-base prose-h3:text-sm prose-h4:text-sm',
+  base: 'prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-h4:text-base',
+  lg: 'prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-h4:text-lg',
+};
+const SCALES = { sm: 'prose-sm', base: 'prose-base', lg: 'prose-lg' };
+
 /**
  * Props:
  *   children   Markdown source (string).
  *   className  Extra classes for the wrapper. `text-sm` selects the compact scale.
+ *   size       Optional 'sm' | 'base' | 'lg': the whole type scale (body,
+ *              headings, tables, code) for reading views such as the chat.
  *   onOpenJob  Optional (id: number) => void. When set, `[Title](job:123)` links
  *              render as buttons that call it; otherwise they render as plain text.
  */
-export const Markdown = ({ children, className = '', onOpenJob }) => {
+export const Markdown = ({ children, className = '', size, onOpenJob }) => {
   const jobLinks = typeof onOpenJob === 'function';
   const html = useMemo(() => (children ? renderMarkdown(children, { jobLinks }) : ''), [children, jobLinks]);
   if (!children) return null;
@@ -160,10 +172,11 @@ export const Markdown = ({ children, className = '', onOpenJob }) => {
     if (btn) onOpenJob(Number(btn.getAttribute('data-job-id')));
   };
 
-  const scale = /(^|\s)text-sm(\s|$)/.test(className) ? 'prose-sm' : '';
+  const scale = SCALES[size] || (/(^|\s)text-sm(\s|$)/.test(className) ? 'prose-sm' : '');
+  const headings = HEADINGS[size === 'base' || size === 'lg' ? size : 'compact'];
   return (
     <div
-      className={`${PROSE} ${scale} ${className}`}
+      className={`${PROSE} ${scale} ${headings} ${className}`}
       onClick={jobLinks ? handleClick : undefined}
       dangerouslySetInnerHTML={{ __html: html }}
     />

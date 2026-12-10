@@ -21,6 +21,8 @@ import MarkdownExportActions from '../components/MarkdownExportActions';
 import { markdownFileName, prepMarkdown } from '../markdownExport';
 import { notesToMarkdown } from '../notesFormat';
 import { splitSentences } from '../sentences';
+import InterviewDebriefs from '../components/debrief/InterviewDebriefs';
+import { peekDebriefOpen } from '../debriefs';
 
 // Job page tabs. Ids double as the tabpanel suffix.
 const TABS = [
@@ -39,7 +41,8 @@ const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html)
 
 const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob, onOpenFiles }) => {
   const [job, setJob] = useState(initialJob);
-  const [activeTab, setActiveTab] = useState('description');
+  // A lesson in Chat links to its debrief: the page then opens on Interview prep.
+  const [activeTab, setActiveTab] = useState(() => (peekDebriefOpen(initialJob.id) != null ? 'prep' : 'description'));
   const tabRefs = useRef({});
   const status = statusOf(job);
   const [jobActivity, setJobActivity] = useState([]);
@@ -259,7 +262,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     primaryAction !== 'tailor' && { key: 'tailor', label: tailoring ? 'Tailoring…' : 'Tailor résumé', icon: FileText, busy: tailoring, onSelect: handleTailor },
     { key: 'cover', label: generatingCover ? 'Writing…' : 'Cover letter', icon: FileText, busy: generatingCover, onSelect: handleCoverLetter },
     primaryAction !== 'prep' && { key: 'prep', label: 'Interview prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
-    onPractise && { key: 'practise', label: 'Practise interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
+    onPractise && { key: 'practise', label: 'Practice interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
     onOpenFiles && { key: 'documents', label: 'Show in Files', icon: FolderOpen, onSelect: () => onOpenFiles(job) },
@@ -774,14 +777,14 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                    </button>
                    {onPractise && (
                      <Button variant="secondary" size="sm" onClick={() => onPractise(job)}>
-                       <UserRoundSearch size={14} aria-hidden="true" /> Practise interview
+                       <UserRoundSearch size={14} aria-hidden="true" /> Practice interview
                      </Button>
                    )}
                  </div>
                </div>
                {onPractise && (
                  <p className="-mt-3 mb-5 text-sm text-ink-2 max-w-[65ch]">
-                   Practise a mock interview in Chat: the AI plays the interviewer for this role, asks six questions one at a time and gives short feedback after each answer.
+                   Practice a mock interview in Chat: the AI plays the interviewer for this role, asks six questions one at a time and gives short feedback after each answer.
                  </p>
                )}
 
@@ -802,6 +805,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                  </div>
                )}
              </div>
+
+             <InterviewDebriefs job={job} onPractice={onPractise} />
           </div>
         )}
         </div>
