@@ -194,13 +194,15 @@ class TestAnalyticsAndEstimate:
         assert body["confidence"]["cf_0000aaaa"] == {"real": 0, "placeholder": 1}
         assert body["confidence"]["ai_risk"] == {"real": 0, "placeholder": 1}
         assert body["confidence"]["company"] == {"real": 0, "placeholder": 1}  # classic keys stay
-        assert body["ai_risk"] == {"estimated": 0, "low": 0, "medium": 0, "high": 0}
+        assert body["ai_risk"] == {"estimated": 0, "low": 0, "medium": 0, "high": 0, "by_role": [], "by_month": []}
 
     def test_analytics_counts_estimates_by_level(self, client):
         make_job(ai_risk={**RISK_REPLY, "likelihood": 10, "level": "low"})
         make_job(ai_risk=RISK_REPLY)
         make_job(ai_risk={"level": "bogus"})
-        assert client.get("/api/analytics").json()["ai_risk"] == {"estimated": 2, "low": 1, "medium": 1, "high": 0}
+        out = client.get("/api/analytics").json()["ai_risk"]
+        assert {k: out[k] for k in ("estimated", "low", "medium", "high")} == {"estimated": 2, "low": 1, "medium": 1, "high": 0}
+        assert isinstance(out["by_role"], list) and isinstance(out["by_month"], list)
 
     def test_rescore_estimate_includes_custom_factors(self, client):
         make_job()
