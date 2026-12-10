@@ -255,7 +255,7 @@ describe('interview practice', () => {
     expect(practiceCalls()[2].body.end).toBe(true);
     expect(practiceCalls()[2].body.history).toHaveLength(3);
     expect(log()).toContain('3 things to practice');
-    expect(header.textContent).toBe('Finished · 1 of 6 answered');
+    expect(header.textContent).toBe('Finished, 1 of 6 answered');
     expect(input().disabled).toBe(true);
     expect(byText('End and get feedback')).toBeUndefined();
     expect(saved().conversations[0].ended).toBe(true);

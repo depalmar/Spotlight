@@ -63,7 +63,7 @@ export const KeywordCoverage = ({ coverage }) => {
       </div>
       <div className="space-y-1.5">
         <p className="text-sm text-ink">
-          Not found in your résumé ({missing.length}) <span className="text-ink-2">– only add if true for you</span>
+          Not found in your résumé ({missing.length}) <span className="text-ink-2">(add only what is true for you)</span>
         </p>
         {missing.length ? (
           <ul className="flex flex-wrap gap-1.5">{missing.map((k) => <Chip key={k} tone="missing">{k}</Chip>)}</ul>

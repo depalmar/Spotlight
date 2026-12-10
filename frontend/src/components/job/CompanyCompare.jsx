@@ -51,7 +51,7 @@ const JobLinks = ({ row, onOpenJob }) => {
           key={job.id}
           type="button"
           onClick={() => onOpenJob(job.id)}
-          title={`${job.title} · ${STATUS_LABEL[job.status] || job.status}`}
+          title={`${job.title} (${STATUS_LABEL[job.status] || job.status})`}
           className={`max-w-[16rem] truncate rounded-sm text-left text-info underline underline-offset-2 decoration-info/40 hover:decoration-info ${FOCUS}`}
         >
           {job.title}

@@ -38,7 +38,7 @@ describe('progress', () => {
   });
 
   it('describes progress in words', () => {
-    expect(progressText({ done: 2, inProgress: 1, total: 4 })).toBe('2 of 4 done · 1 in progress');
+    expect(progressText({ done: 2, inProgress: 1, total: 4 })).toBe('2 of 4 done, 1 in progress');
     expect(progressText({ done: 4, inProgress: 0, total: 4 })).toBe('4 of 4 done');
     expect(progressText({ total: 0 })).toBe('No actions');
   });

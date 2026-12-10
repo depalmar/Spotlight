@@ -12,10 +12,9 @@ import { ARRANGEMENTS, arrangementKey } from '../policyHues';
  *   size and colour around it.
  * - 'tag': the same on a very light tint of the hue, for the job page header.
  * `hideUnknown` renders nothing for an unknown policy (dense lists).
- * `separator` adds a leading "·" for metadata lines.
  */
 export default function WorkArrangement({
-  policy, variant = 'inline', hideUnknown = false, separator = false, className = '',
+  policy, variant = 'inline', hideUnknown = false, className = '',
 }) {
   const key = arrangementKey(policy);
   if (hideUnknown && key === 'unknown') return null;
@@ -27,7 +26,6 @@ export default function WorkArrangement({
       title={key === 'unknown' ? 'Work arrangement not known yet' : undefined}
       className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap ${tag ? `px-2.5 py-1 rounded-md ${tint}` : ''} ${className}`}
     >
-      {separator && <span aria-hidden="true">·</span>}
       <MapPin size={tag ? 14 : 12} strokeWidth={2.25} aria-hidden="true" className={`shrink-0 ${icon}`} />
       {label}
     </span>

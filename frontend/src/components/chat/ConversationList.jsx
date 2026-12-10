@@ -92,8 +92,7 @@ const ConversationList = ({ id, conversations = [], activeId = null, busyIds = {
                         ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
                         : <Icon size={12} aria-hidden="true" />}
                       <span className="truncate">
-                        {kind.label}
-                        {' · '}
+                        {kind.label},{' '}
                         {busyIds[c.id] ? 'waiting for a reply' : formatRelative(c.updatedAt)}
                       </span>
                     </span>

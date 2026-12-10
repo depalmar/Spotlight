@@ -58,11 +58,11 @@ describe('FilesView', () => {
     await mount();
     expect(host.querySelector('h1').textContent).toBe('Files');
     expect(rowNames()).toEqual(['cover_letter_3.docx', 'resume_3.docx', 'tailoring_9.json']);
-    expect(host.querySelector('#files-summary').textContent).toBe('3 files · 74 KB');
+    expect(host.querySelector('#files-summary').textContent).toBe('3 files, 74 KB');
     const first = rows()[0];
     expect(first.textContent).toContain('Cover letter');
     expect(first.textContent).toContain('Staff Engineer');
-    expect(first.textContent).toContain('Acme Cloud · Applied');
+    expect(first.textContent).toContain('Acme Cloud (Applied)');
     expect(first.querySelectorAll('time')).toHaveLength(2);
     expect(first.querySelector('a[aria-label="Download cover_letter_3.docx"]').getAttribute('href')).toMatch(/\/api\/files\/cover_letter_3\.docx$/);
     // The job removed: no link, still downloadable.

@@ -111,7 +111,7 @@ export default function LessonsOverview({ active = false, onOpenJob, onOpenDebri
       {lessons.length > 0 && (
         <p className="mt-4 text-sm text-ink-2 tabular-nums" aria-live="polite">
           {lessons.length} lesson{lessons.length === 1 ? '' : 's'} from {interviews} interview{interviews === 1 ? '' : 's'}
-          {' · '}{practiced} practiced
+          {', '}{practiced} practiced
           {hidePracticed && practiced > 0 ? ' (hidden)' : ''}
         </p>
       )}
@@ -138,7 +138,7 @@ export default function LessonsOverview({ active = false, onOpenJob, onOpenDebri
                       <button type="button" className={LINK} onClick={() => onOpenDebrief?.(lesson.jobId, lesson.debriefId)}>
                         {debriefName({ stage: lesson.stage, interview_date: lesson.interviewDate })}
                       </button>
-                      {' · '}
+                      {' for '}
                       <button type="button" className={LINK} onClick={() => onOpenJob?.(lesson.jobId)}>
                         {lesson.jobTitle || 'Untitled role'}{lesson.jobCompany ? ` at ${lesson.jobCompany}` : ''}
                       </button>

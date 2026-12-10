@@ -248,8 +248,8 @@ export default function NegotiationPractice({ job, onClose }) {
         <div className="space-y-5">
           <p className="text-sm text-ink-2">
             Offer: ${Number(session.offer.base).toLocaleString('en-US')} base
-            {session.offer.bonus ? ` · ${session.offer.bonus}` : ''}{session.offer.equity ? ` · ${session.offer.equity}` : ''}
-            {session.offer.target_base ? ` · your target $${Number(session.offer.target_base).toLocaleString('en-US')}` : ''}
+            {session.offer.bonus ? `, ${session.offer.bonus}` : ''}{session.offer.equity ? `, ${session.offer.equity}` : ''}
+            {session.offer.target_base ? `. Your target: $${Number(session.offer.target_base).toLocaleString('en-US')}` : ''}
           </p>
           <Transcript messages={session.messages} />
           {busy && (

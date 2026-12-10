@@ -115,7 +115,7 @@ describe('shapeAiRisk / AiExposurePanel', () => {
     await mount(<AiExposurePanel summary={shapeAiRisk({ ai_risk: { estimated: 0 } })} onRefresh={onRefresh} />);
     await click(button('Estimate for top matches…'));
     expect(fetchMock.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/jobs/ai-risk-top/estimate']);
-    expect(host.textContent).toContain('7 top matches · model claude-haiku-5-5 · about $0.03');
+    expect(host.textContent).toContain('7 top matches, model claude-haiku-5-5, about $0.03');
     expect(host.textContent).toContain('Fit of 70 or higher');
 
     await click(button('Estimate AI exposure'));

@@ -79,7 +79,7 @@ export const AiExposureAction = ({ onRefresh }) => {
           <div className="space-y-2">
             <div role="status" className="text-sm">
               <p className="text-ink font-medium tabular-nums">
-                {[count(jobs, 'top match', 'top matches'), estimate.model ? `model ${estimate.model}` : null, cost].filter(Boolean).join(' · ')}
+                {[count(jobs, 'top match', 'top matches'), estimate.model ? `model ${estimate.model}` : null, cost].filter(Boolean).join(', ')}
               </p>
               <p className="text-ink-2 mt-0.5">One AI call per job, for jobs with a Fit of 70 or higher that have no estimate yet. {estimate.note}</p>
             </div>

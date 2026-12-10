@@ -99,7 +99,7 @@ describe('CareerPathView: inputs and the deterministic part', () => {
     expect(text).toContain('closed: in your profile');
     expect(text).toContain('matched in 55 of your 61 good-fit jobs');
     expect(text).toContain('Needs Rust');
-    expect(text).toContain('One AI call · claude-sonnet-5-5 · about $0.06');
+    expect(text).toContain('One AI call (claude-sonnet-5-5), about $0.06');
     expect(host.querySelector('select').value).toBe('Staff Engineer');
     expect(calls.every((c) => c.method === 'GET')).toBe(true);
     await click([...host.querySelectorAll('button')].find((b) => b.textContent.includes('Principal Engineer, Reliability')));
@@ -159,12 +159,12 @@ describe('CareerPathView: the plan', () => {
     expect(text).toContain('Close Rust first.');
     expect(text).toContain('How your experience translates');
     expect(text).toContain('Owned a platform');
-    expect(text).toContain('Stage 1 of 3 · Months 1–2');
+    expect(text).toContain('Stage 1 of 3, Months 1–2');
     expect(text).toContain('1 of 2 done');
     expect(text).toContain('1 of 6 done');  // overall
     expect(text).toContain('Principal Engineer, Reliability at Cobalt Grid');
     expect(text).toContain('A job that is no longer in your pipeline');
-    expect(text).toContain('Rust· missing in 49 of 61');
+    expect(text).toContain('Rust(missing in 49 of 61)');
     const bars = host.querySelectorAll('[role="progressbar"]');
     expect(bars[0].getAttribute('aria-valuetext')).toBe('1 of 6 done');
   });
@@ -190,7 +190,7 @@ describe('CareerPathView: the plan', () => {
     failPut = true;
     await act(async () => { radio('In progress', 2).click(); await flush(); });
     expect(calls.at(-1).body).toEqual({ action_id: 's2a1', state: 'in_progress' });
-    expect(host.textContent).not.toContain('0 of 2 done · 1 in progress');  // reverted
+    expect(host.textContent).not.toContain('0 of 2 done, 1 in progress');  // reverted
   });
 
   it('re-check shows gap counts then and now', async () => {

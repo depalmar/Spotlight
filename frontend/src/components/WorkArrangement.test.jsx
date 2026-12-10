@@ -52,7 +52,7 @@ describe('WorkArrangement', () => {
     const html = renderToString(<WorkArrangement policy={null} />);
     expect(html).toContain('text-series-other');
     expect(html).toContain('Unknown');
-    expect(renderToString(<WorkArrangement policy="remote" separator />)).toMatch(/<span aria-hidden="true">·<\/span>/);
+    expect(renderToString(<WorkArrangement policy="remote" />)).not.toContain('·');
   });
 
   it('is used by the chart job lists, Top matches and board cards', () => {

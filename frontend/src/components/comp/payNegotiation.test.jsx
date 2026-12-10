@@ -87,7 +87,7 @@ describe('PayCard in Settings', () => {
     expect(text).toContain('$210k');
     expect(text).toContain('$198k–$228k');
     expect(text).toContain('Which jobs (1)');
-    expect(text).toContain('One AI call · claude-sonnet-5-5 · about $0.01');
+    expect(text).toContain('One AI call (claude-sonnet-5-5), about $0.01');
     expect(host.querySelector('[role="img"]').getAttribute('aria-label')).toContain('median $210,000');
     await click(button('Use these as my targets'));
     expect(onUse).toHaveBeenCalledWith(198000, 228000);

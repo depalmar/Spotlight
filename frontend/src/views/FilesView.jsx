@@ -51,7 +51,7 @@ function JobCell({ file, onOpenJob, compact = false }) {
       </button>
       <span className="text-xs text-ink-2 truncate">
         {job.company || 'Unknown company'}
-        {job.archived ? ' · not interested' : job.status && job.status !== 'saved' ? ` · ${STAGE_LABELS[job.status] || job.status}` : ''}
+        {job.archived ? ' (not interested)' : job.status && job.status !== 'saved' ? ` (${STAGE_LABELS[job.status] || job.status})` : ''}
       </span>
     </span>
   );
@@ -208,7 +208,7 @@ const FilesView = ({ initialJob = null, onOpenJob, onRefresh }) => {
             aria-live="polite"
             className={`text-sm font-semibold text-ink tabular-nums rounded-sm ${FOCUS}`}
           >
-            {files === null ? 'Loading files…' : `${filesWord(shown.length)} · ${formatBytes(shownSize)}`}
+            {files === null ? 'Loading files…' : `${filesWord(shown.length)}, ${formatBytes(shownSize)}`}
           </h2>
           {filtered && !empty && (
             <button type="button" onClick={clearFilters} className={`text-sm text-ink-2 hover:text-ink underline underline-offset-2 decoration-hairline-strong hover:decoration-ink rounded-sm ${FOCUS}`}>
@@ -256,12 +256,12 @@ const FilesView = ({ initialJob = null, onOpenJob, onRefresh }) => {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="text-sm font-medium text-ink">{info.label}</span>
-                          <span className="text-xs text-ink-2 tabular-nums whitespace-nowrap">{info.ext} · {formatBytes(f.size)}</span>
+                          <span className="text-xs text-ink-2 tabular-nums whitespace-nowrap">{info.ext}, {formatBytes(f.size)}</span>
                         </div>
                         <JobCell file={f} onOpenJob={onOpenJob} compact />
                         <p className="text-xs text-ink-2 break-all font-mono">{f.name}</p>
                         <p className="text-xs text-ink-2">
-                          <When iso={f.modifiedAt} prefix="Modified " /> · <When iso={f.createdAt} prefix="created " />
+                          <When iso={f.modifiedAt} prefix="Modified " />, <When iso={f.createdAt} prefix="created " />
                         </p>
                       </div>
                     </div>

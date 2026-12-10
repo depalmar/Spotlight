@@ -11,7 +11,7 @@ const LINK = `font-medium text-info underline underline-offset-2 decoration-info
 // "2 of 3"; past the target "4 · goal 3".
 const valueText = (g) => {
   if (g.id === 'followUps' && g.mode === 'due' && g.vacuous) return 'None due';
-  return g.done > g.target ? `${g.done} · goal ${g.target}` : `${g.done} of ${g.target}`;
+  return g.done > g.target ? `${g.done} (goal ${g.target})` : `${g.done} of ${g.target}`;
 };
 
 const metKey = (goals) => goals.map((g) => `${g.id}:${g.met && !g.vacuous ? 1 : 0}`).join(',');
@@ -40,7 +40,7 @@ function GoalMeter({ goal, celebrate }) {
       </div>
       <div aria-hidden="true" className="mt-1.5 h-1.5 rounded-full bg-hairline overflow-hidden">
         <div
-          className={`h-full rounded-full ${met ? 'bg-success' : 'bg-info'} transition-[width] duration-500 ease-out motion-reduce:transition-none`}
+          className={`h-full rounded-full ${met ? 'bg-success' : 'bg-info'}`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -77,7 +77,7 @@ export default function ThisWeekCard({ weekly, onOpenJob, onCheckIn }) {
     setTimeout(() => editRef.current?.focus(), 0);
   };
   const summary = goals.length
-    ? `${progress.allMet ? 'Goals met · ' : ''}${goals.map(goalSummary).join(' · ')}`
+    ? `${progress.allMet ? 'Goals met: ' : ''}${goals.map(goalSummary).join(', ')}`
     : 'No weekly goals set';
 
   return (

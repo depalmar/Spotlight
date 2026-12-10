@@ -79,7 +79,7 @@ const AiExposureNote = ({ job }) => {
   if (!risk) return null;
   return (
     <span className="shrink-0 whitespace-nowrap" title={`AI estimate: ${risk.likelihood}% likelihood that AI automates this role`}>
-      <span aria-hidden="true">· </span>AI exposure: {risk.levelLabel.toLowerCase()}
+      AI exposure: {risk.levelLabel.toLowerCase()}
     </span>
   );
 };
@@ -600,7 +600,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           value={search}
           onChange={e => setSearch(e.target.value)}
           onKeyDown={e => { if (e.key === 'Escape' && search) { e.preventDefault(); setSearch(''); } }}
-          className="w-full h-9 bg-transparent text-ink rounded-lg pl-9 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-focus transition placeholder:text-ink-muted"
+          className="w-full h-9 bg-transparent text-ink rounded-lg border pl-9 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-focus transition-colors placeholder:text-ink-muted"
         />
       </div>
       {divider}
@@ -621,7 +621,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           multiple
         />
         <label className="flex items-center gap-2 h-9 px-3 text-sm text-ink-soft cursor-pointer hover:text-ink transition-colors hover:bg-surface-3 rounded-lg whitespace-nowrap">
-          <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-hairline-strong bg-surface-3 text-info focus:ring-focus w-4 h-4 transition-all" />
+          <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-hairline-strong bg-surface-3 text-info focus:ring-focus w-4 h-4 transition-colors" />
           Remote only
         </label>
       </div>
@@ -743,9 +743,9 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
               {selectMode && <span className="mt-0.5">{selectBox(job, selected)}</span>}
               <div className="flex-1 min-w-0 space-y-1.5">
                 {titleButton(job, lit, 'block w-full line-clamp-2')}
-                <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
+                <div className="text-xs text-ink-2 flex items-center gap-x-3 min-w-0">
                   <span className="truncate">{job.company}</span>
-                  <WorkArrangement policy={job.remote_policy} hideUnknown separator />
+                  <WorkArrangement policy={job.remote_policy} hideUnknown />
                   <AiExposureNote job={job} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -823,9 +823,9 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     </button>
                   )}
                 </div>
-                <div className="text-xs leading-4 text-ink-2 mt-0.5 flex items-center gap-1.5 min-w-0">
+                <div className="text-xs leading-4 text-ink-2 mt-0.5 flex items-center gap-x-3 min-w-0">
                   <span className="truncate" title={job.company}>{job.company}</span>
-                  <WorkArrangement policy={job.remote_policy} hideUnknown separator />
+                  <WorkArrangement policy={job.remote_policy} hideUnknown />
                   <AiExposureNote job={job} />
                 </div>
               </td>

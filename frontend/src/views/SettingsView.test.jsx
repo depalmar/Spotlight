@@ -195,7 +195,7 @@ describe('SettingsView (mounted)', () => {
     });
     await mount(<SettingsView initialTab="scoring" />);
     await click(button('Re-score jobs…'));
-    expect(host.textContent).toContain('3 jobs · model claude-sonnet-5-5 · about $0.04');
+    expect(host.textContent).toContain('3 jobs, model claude-sonnet-5-5, about $0.04');
     expect(host.querySelector('input[type="radio"][value="unscored"]').checked).toBe(true);
     await click(button('Start re-scoring'));
     expect(fetchMock.calls.find((c) => c.path === '/api/rescore-all').body).toEqual({ only_unscored: true });
