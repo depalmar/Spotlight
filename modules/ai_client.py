@@ -5,6 +5,7 @@ import logging
 import re
 import time
 from abc import ABC, abstractmethod
+from datetime import date
 from typing import Any
 
 import httpx
@@ -29,6 +30,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 _API_TIMEOUT = 120.0
+_PROBE_TIMEOUT = 30.0  # a Settings key test should answer quickly or fail
 _MAX_TRANSIENT_RETRIES = 2
 _RETRY_BACKOFF_BASE = 0.25
 
@@ -84,6 +86,16 @@ class AIProvider(ABC):
     def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
         """Send a prompt and return the response text."""
 
+    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
+        """One test call for the Settings key test.
+
+        ``api_key`` is a key the user typed but has not saved: it is used for
+        this one call on a fresh client that is not kept, and it is never
+        stored, cached or logged. Without it the saved credentials are used.
+        ``model`` overrides the saved model for this call only.
+        """
+        raise NotImplementedError(f"{self.name} cannot be tested with a key")
+
 
 # ---------------------------------------------------------------------------
 # Built-in providers
@@ -133,9 +145,17 @@ class AnthropicProvider(AIProvider):
 
     def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
         import config
-        client = self._get_client()
+        return self._request(self._get_client(), config.CLAUDE_MODEL, prompt, system, max_tokens)
+
+    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
+        import config
+        # A typed key gets its own client, dropped after this call (never cached on self).
+        client = Anthropic(api_key=api_key, timeout=_PROBE_TIMEOUT) if api_key else self._get_client()
+        return self._request(client, model or config.CLAUDE_MODEL, prompt, None, max_tokens)
+
+    def _request(self, client: Any, model: str, prompt: str, system: str | None, max_tokens: int) -> str:
         kwargs: dict[str, Any] = {
-            "model": config.CLAUDE_MODEL,
+            "model": model,
             # Callers pass the length they want for the visible answer. Current
             # Claude models think first and that thinking counts against
             # max_tokens, so without headroom a long answer is cut off mid-way.
@@ -144,7 +164,7 @@ class AnthropicProvider(AIProvider):
         }
         if system:
             kwargs["system"] = system
-        if config.CLAUDE_MODEL in _SERVER_FALLBACK_MODELS:
+        if model in _SERVER_FALLBACK_MODELS:
             response = client.beta.messages.create(
                 betas=[_SERVER_FALLBACK_BETA], fallbacks="default", **kwargs
             )
@@ -173,25 +193,31 @@ class GeminiProvider(AIProvider):
         import config
         return bool(config.GOOGLE_API_KEY)
 
+    @staticmethod
+    def _new_client(api_key: str, timeout: float) -> Any:
+        # google-genai takes the HTTP timeout in milliseconds.
+        return genai.Client(api_key=api_key, http_options=genai_types.HttpOptions(timeout=int(timeout * 1000)))
+
     def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
         import config
         if self._client is None or getattr(self, '_last_key', None) != config.GOOGLE_API_KEY:
-            self._client = genai.Client(
-                api_key=config.GOOGLE_API_KEY,
-                # google-genai takes the HTTP timeout in milliseconds.
-                http_options=genai_types.HttpOptions(timeout=int(_API_TIMEOUT * 1000)),
-            )
+            self._client = self._new_client(config.GOOGLE_API_KEY, _API_TIMEOUT)
             self._last_key = config.GOOGLE_API_KEY
+        return self._request(self._client, config.GEMINI_MODEL, prompt, system, max_tokens)
 
+    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
+        import config
+        # Always a fresh client, never kept: a typed key must not outlive this call.
+        client = self._new_client(api_key or config.GOOGLE_API_KEY, _PROBE_TIMEOUT)
+        return self._request(client, model or config.GEMINI_MODEL, prompt, None, max_tokens)
+
+    @staticmethod
+    def _request(client: Any, model: str, prompt: str, system: str | None, max_tokens: int) -> str:
         gen_config = genai_types.GenerateContentConfig(
             max_output_tokens=max_tokens,
             system_instruction=system or None,
         )
-        response = self._client.models.generate_content(
-            model=config.GEMINI_MODEL,
-            contents=prompt,
-            config=gen_config,
-        )
+        response = client.models.generate_content(model=model, contents=prompt, config=gen_config)
         return response.text or ""
 
 
@@ -210,14 +236,23 @@ class OpenAIProvider(AIProvider):
         if self._client is None or getattr(self, '_last_key', None) != config.OPENAI_API_KEY:
             self._client = openai.OpenAI(api_key=config.OPENAI_API_KEY, timeout=_API_TIMEOUT)
             self._last_key = config.OPENAI_API_KEY
+        return self._request(self._client, config.GPT_MODEL, prompt, system, max_tokens)
 
+    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
+        import config
+        # Always a fresh client, never kept: a typed key must not outlive this call.
+        client = openai.OpenAI(api_key=api_key or config.OPENAI_API_KEY, timeout=_PROBE_TIMEOUT)
+        return self._request(client, model or config.GPT_MODEL, prompt, None, max_tokens)
+
+    @staticmethod
+    def _request(client: Any, model: str, prompt: str, system: str | None, max_tokens: int) -> str:
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
 
-        response = self._client.chat.completions.create(
-            model=config.GPT_MODEL,
+        response = client.chat.completions.create(
+            model=model,
             messages=messages,
             # max_tokens is deprecated and rejected by reasoning models.
             max_completion_tokens=max_tokens,
@@ -242,7 +277,6 @@ class OllamaProvider(AIProvider):
         if system:
             payload["system"] = system
 
-        import config
         response = httpx.post(
             f"{config.OLLAMA_BASE_URL}/api/generate",
             json=payload,
@@ -250,6 +284,10 @@ class OllamaProvider(AIProvider):
         )
         response.raise_for_status()
         return response.json()["response"]
+
+    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
+        # No key and no model menu: the test is one ordinary call.
+        return self.call(prompt, None, max_tokens)
 
 
 # ---------------------------------------------------------------------------
@@ -324,19 +362,84 @@ def active_model() -> tuple[str, str]:
     return "", ""
 
 
-# Rough list prices in USD per 1M tokens (input, output), Anthropic models only.
-# Used for a pre-run cost ESTIMATE; not a billing source of truth.
+PROVIDER_LABELS: dict[str, str] = {
+    "anthropic": "Anthropic (Claude)",
+    "gemini": "Google (Gemini)",
+    "openai": "OpenAI (GPT)",
+    "ollama": "Ollama (local)",
+}
+
+
+def ai_setup_problem(provider_name: str | None = None) -> str:
+    """What is missing before AI features can run, as one sentence; "" when a provider is usable.
+
+    ``provider_name`` is the provider the feature asks for (the chat provider
+    for chat); by default the primary one. Ollama needs no key, so choosing it
+    is never "missing" here (a stopped Ollama shows up as a provider error).
+    """
+    import config
+    if _has_configured_provider():
+        return ""
+    wanted = (provider_name or config.AI_PROVIDER or "").lower()
+    if wanted == "ollama":
+        return ""
+    label = PROVIDER_LABELS.get(wanted, "your AI provider")
+    if wanted == "anthropic" and config.ANTHROPIC_AUTH == "console":
+        return (f"No AI provider is set up: {label} has no Claude Console sign-in yet. Run `ant auth login`, "
+                "or add an API key in Settings, AI & keys.")
+    return f"No AI provider is set up: {label} has no API key yet. Add one in Settings, AI & keys."
+
+
+# Rough list prices in USD per 1M tokens (input, output). Used for cost
+# ESTIMATES before a run and in the Settings cost guide; not a billing source
+# of truth. Output prices include thinking/reasoning tokens.
 ANTHROPIC_PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-fable-5-2": (8.0, 40.0),
 }
+# OpenAI Standard tier, short context, as published on
+# https://developers.openai.com/api/docs/pricing (checked 2026-12-10).
+OPENAI_PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
+    "gpt-6-luna": (0.10, 0.50),
+    "gpt-6.1-terra": (1.00, 5.00),
+    "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6.2-astra": (8.00, 40.00),
+}
+# Gemini Developer API paid tier, Standard, as published on
+# https://aistudio.google.com/docs/pricing (was ai.google.dev/gemini-api/docs/pricing; checked 2026-12-10).
+GEMINI_PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
+    "gemini-4-hydrogen": (1.50, 7.50),
+    "gemini-4-carbon": (4.00, 20.00),
+    # $0.75 / $3.75 through 2026-12-31; the same page lists $1.50 / $7.50 from 2027-01-01.
+    "gemini-3.8-flash": (0.75, 3.75),
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+}
+# Published price changes: (model, first day, new price).
+_PRICE_CHANGES: tuple[tuple[str, date, tuple[float, float]], ...] = (
+    ("gemini-3.8-flash", date(2027, 1, 1), (1.50, 7.50)),
+)
+PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
+    **ANTHROPIC_PRICES_PER_MTOK, **OPENAI_PRICES_PER_MTOK, **GEMINI_PRICES_PER_MTOK,
+}
+
+
+def price_per_mtok(model: str, today: date | None = None) -> tuple[float, float] | None:
+    """(input, output) USD per 1M tokens for ``model`` on ``today``, or None without price data."""
+    price = PRICES_PER_MTOK.get(model)
+    if price is None:
+        return None
+    today = today or date.today()
+    for name, start, new_price in _PRICE_CHANGES:
+        if name == model and today >= start:
+            price = new_price
+    return price
 
 
 def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
     """Estimated USD cost for a token count, or None when the model has no price entry."""
-    price = ANTHROPIC_PRICES_PER_MTOK.get(model)
+    price = price_per_mtok(model)
     if price is None:
         return None
     return round((input_tokens * price[0] + output_tokens * price[1]) / 1_000_000, 4)

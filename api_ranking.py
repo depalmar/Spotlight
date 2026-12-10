@@ -11,7 +11,8 @@ Routes:
     POST /api/jobs/ai-risk-top                 run it in the background (single-flight; one AI call per job)
     GET  /api/jobs/ai-risk-top/status          progress of the last run
 
-Everything that spends AI credits is POST. Nothing here runs on ingest.
+Everything that spends AI credits is POST. Nothing here runs on ingest; the
+opt-in automatic estimate for new top matches is ``modules/ai_risk_auto.py``.
 Shared helpers are taken from ``api`` at call time (no import cycle; tests that
 patch ``api.*`` apply here too).
 """
@@ -26,7 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import db
-from modules import ai_client, ai_risk, factor_scoring, ranking
+from modules import ai_client, ai_risk, ai_risk_auto, factor_scoring, ranking
 from modules.scorer import is_ai_scored, rescore_without_ai, unscored_custom_factors
 
 logger = logging.getLogger(__name__)
@@ -155,13 +156,13 @@ def _estimate(prompt_chars: int, calls: int, output_tokens_per_call: float) -> d
     out_per_call = int(output_tokens_per_call * (_CLAUDE_OUTPUT_FACTOR if is_claude else 1))
     input_tokens = prompt_chars // chars_per_token
     output_tokens = calls * out_per_call
-    cost = ai_client.estimate_cost_usd(model, input_tokens, output_tokens) if is_claude else None
+    cost = ai_client.estimate_cost_usd(model, input_tokens, output_tokens) if model else None
     notes = [f"Rough estimate: one AI call per job, tokens approximated as characters / {chars_per_token}; "
              "actual usage and cost will differ."]
     if not provider:
         notes.append("No AI provider is configured, so nothing can run yet.")
     elif cost is None:
-        notes.append(f"No cost estimate for {model or provider}: prices are only built in for Anthropic Claude models.")
+        notes.append(f"No cost estimate for {model or provider}: no price data for this model.")
     return {
         "jobs": calls,
         "model": model,
@@ -278,10 +279,7 @@ def api_score_factors_status() -> dict[str, Any]:
 
 def _store_ai_risk(job_id: int, record: dict[str, Any]) -> None:
     """Save a validated estimate and recompute the total (AI exposure may be a ranking factor)."""
-    db.update_job(job_id, ai_risk=record)
-    fresh = db.get_job(job_id)
-    if fresh:
-        db.update_job(job_id, **rescore_without_ai(fresh))
+    ai_risk_auto.store(job_id, record)
 
 
 def _risk_targets() -> list[dict[str, Any]]:
@@ -328,12 +326,19 @@ def api_ai_risk_top() -> dict[str, Any]:
         done = updated = failed = 0
         try:
             for job in jobs:
-                try:
-                    _store_ai_risk(job["id"], ai_risk.estimate_ai_risk(job))
-                    updated += 1
-                except Exception as e:
-                    failed += 1
-                    logger.warning("AI exposure estimate failed for job %s: %s", job.get("id"), e)
+                # Shared with the automatic estimate for new top matches: never both on one job.
+                if ai_risk_auto.claim(job["id"]):
+                    try:
+                        fresh = db.get_job(job["id"])
+                        # Estimated meanwhile (automatically or from the job page): no second call.
+                        if fresh and ai_risk.stored_ai_risk(fresh) is None:
+                            _store_ai_risk(job["id"], ai_risk.estimate_ai_risk(fresh))
+                            updated += 1
+                    except Exception as e:
+                        failed += 1
+                        logger.warning("AI exposure estimate failed for job %s: %s", job.get("id"), e)
+                    finally:
+                        ai_risk_auto.release(job["id"])
                 done += 1
                 _risk_state = {"status": "running", "done": done, "total": len(jobs),
                                "updated": updated, "failed": failed}

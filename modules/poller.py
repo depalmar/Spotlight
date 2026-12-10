@@ -211,6 +211,7 @@ def _poll_all(search_queries: list[str]) -> dict[str, Any]:
                     except Exception as nerr:
                         logger.debug("Notification skip: %s", nerr)
                     _enrich_and_rescore(job_id)
+                    _queue_auto_ai_exposure(job_id)
 
                 except Exception as e:
                     total_errors += 1
@@ -374,6 +375,7 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
             except Exception:
                 pass
             _enrich_and_rescore(job_id)
+            _queue_auto_ai_exposure(job_id)
 
         except Exception as e:
             logger.error("  Error adding %s: %s", job.get("title"), e)
@@ -390,6 +392,15 @@ def _safe_int(val: Any) -> int | None:
         return int(val)
     except (ValueError, TypeError):
         return None
+
+
+def _queue_auto_ai_exposure(job_id: int) -> None:
+    """Opt-in (AUTO_AI_EXPOSURE, off by default): one AI exposure estimate for a new top match."""
+    try:
+        from modules import ai_risk_auto
+        ai_risk_auto.queue([job_id])
+    except Exception as e:
+        logger.debug("Automatic AI exposure skipped: %s", e)
 
 
 def _enrich_and_rescore(job_id: int) -> None:
