@@ -10,20 +10,21 @@ import {
   ConfidencePanel,
   CoveragePanel,
   EmptyNote,
+  OverallMakeupPanel,
   Panel,
   PipelinePanel,
   RoleFitPanel,
-  ScoreBucketsPanel,
   SkillsPanel,
   TopMatchesPanel,
 } from '../components/analytics/Panels';
 import { API_BASE, authHeaders } from '../lib';
 import { errorText } from '../errors';
 import { useCssVars } from '../theme';
+import { describeInsights, loadInsights, saveInsights } from '../insightsStorage';
 import {
+  coverageSummary,
+  fitStats,
   plural,
-  shapeBuckets,
-  TOTAL_SCORE_BUCKETS,
   shapeAiRisk,
   shapeConfidence,
   shapeCoverage,
@@ -46,7 +47,9 @@ const TOOLTIP_LABEL = { color: 'var(--text-2)' };
 
 // `activity` is still passed by App but is no longer shown on this screen.
 const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefresh }) => {
-  const [insights, setInsights] = useState(null);
+  // The last analysis is kept in localStorage, so it shows again on the next visit.
+  const [insights, setInsights] = useState(() => loadInsights());
+  const [insightsError, setInsightsError] = useState('');
   const [loadingInsights, setLoadingInsights] = useState(false);
   const c = useCssVars(CHART_VARS);
   const axis = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 12 }, tickLine: false, axisLine: false };
@@ -54,10 +57,12 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
   const jobList = useMemo(() => (Array.isArray(jobs) ? jobs : []), [jobs]);
   const data = analytics && typeof analytics === 'object' ? analytics : null;
 
+  const header = shapeHeader(data, stats);
   const enoughData = jobList.length > 10;
   // On-demand (not auto-fired) — this is a ~45s AI call, so the user triggers it.
-  const loadInsights = () => {
+  const runAnalysis = () => {
     setLoadingInsights(true);
+    setInsightsError('');
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 45000);
     fetch(`${API_BASE}/api/analytics/insights`, { method: 'POST', signal: controller.signal, headers: authHeaders() })
@@ -69,22 +74,32 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         }
         return r.json();
       })
-      .then(res => setInsights(res?.insights || 'The analysis came back empty. Try again.'))
-      .catch((e) => setInsights(errorText('Could not generate the analysis', e)))
+      .then((res) => {
+        const text = typeof res?.insights === 'string' ? res.insights.trim() : '';
+        if (!text) {
+          setInsightsError('The analysis came back empty. Try again.');
+          return;
+        }
+        setInsights(saveInsights({ text, jobCount: header.total }) || { text, generatedAt: new Date().toISOString(), jobCount: header.total });
+      })
+      .catch((e) => setInsightsError(errorText('Could not generate the analysis', e)))
       .finally(() => { clearTimeout(timeout); setLoadingInsights(false); });
   };
+  const insightsMeta = describeInsights(insights, header.total);
 
-  const header = shapeHeader(data, stats);
   const skills = shapeSkills(data);
+  const fit = useMemo(() => fitStats(jobList), [jobList]);
+  const coverage = shapeCoverage(data);
+  // Display names for ranking factors, when the backend lists them.
+  const factorNames = useMemo(() => {
+    const list = Array.isArray(data?.ranking?.factors) ? data.ranking.factors : [];
+    return Object.fromEntries(list.filter((f) => f && f.key && typeof f.label === 'string').map((f) => [String(f.key), f.label]));
+  }, [data]);
   const timelineData = useMemo(() => shapeTimeline(jobList), [jobList]);
   const scatterData = useMemo(() => shapeScatter(jobList), [jobList]);
   // Top matches come from /api/analytics; the one-line "why it fits" comes from the full job objects.
-  const jobsById = new Map(jobList.map((j) => [j.id, j]));
+  const jobsById = useMemo(() => new Map(jobList.map((j) => [j.id, j])), [jobList]);
   const topMatches = shapeTopMatches(data).map((r) => ({ ...r, summary: fitSummary(jobsById.get(r.id)) }));
-
-  const gapHint = skills?.distinctGapPhrases
-    ? `Skills job descriptions ask for that your profile does not show. ${skills.distinctGapPhrases} different gap ${plural(skills.distinctGapPhrases, 'phrase')} seen in total.`
-    : 'Skills job descriptions ask for that your profile does not show.';
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-12">
@@ -99,19 +114,35 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
 
       {/* AI pipeline analysis: right after the next actions, so the summary is read before the detail. */}
       <div className="p-6 bg-surface border border-hairline rounded-xl">
-        <h2 className="text-sm font-semibold text-info mb-4 flex items-center gap-2">
-          <Zap size={16} className="text-info" aria-hidden="true" /> AI pipeline analysis
-        </h2>
-        {loadingInsights ? (
-          <div role="status" className="flex items-center gap-3 text-ink-2 text-sm">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
+          <div>
+            <h2 className="text-sm font-semibold text-info flex items-center gap-2">
+              <Zap size={16} className="text-info" aria-hidden="true" /> AI pipeline analysis
+            </h2>
+            {insightsMeta && !loadingInsights && (
+              <p className="text-sm text-ink-2 mt-1">
+                <span title={insightsMeta.full}>{insightsMeta.generated}</span>
+                {insightsMeta.change ? ` · ${insightsMeta.change}` : ''}
+              </p>
+            )}
+          </div>
+          {insights && !loadingInsights && (
+            <Button variant="secondary" className="min-h-11" onClick={runAnalysis}>Refresh analysis</Button>
+          )}
+        </div>
+        {loadingInsights && (
+          <div role="status" className="flex items-center gap-3 text-ink-2 text-sm mb-4">
             <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Analyzing your pipeline…
           </div>
-        ) : insights ? (
-          <Markdown className="text-sm text-ink-soft max-w-[85ch]" onOpenJob={onOpenJob}>{insights}</Markdown>
-        ) : enoughData ? (
+        )}
+        {insightsError && <p role="alert" className="text-sm text-danger mb-4">{insightsError}</p>}
+        {insights ? (
+          // While a refresh runs, the previous analysis stays in place, dimmed.
+          <Markdown className={`text-sm text-ink-soft max-w-[85ch] transition-opacity ${loadingInsights ? 'opacity-50' : ''}`} onOpenJob={onOpenJob}>{insights.text}</Markdown>
+        ) : loadingInsights ? null : enoughData ? (
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-sm text-ink-2">Generate an AI summary of your pipeline (one call, about 45 seconds).</span>
-            <Button variant="secondary" className="min-h-11" onClick={loadInsights}>Generate AI analysis</Button>
+            <Button variant="secondary" className="min-h-11" onClick={runAnalysis}>Generate AI analysis</Button>
           </div>
         ) : (
           <span className="text-sm text-ink-muted">Add more than 10 jobs to unlock pipeline insights.</span>
@@ -130,21 +161,13 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         )}
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <ConfidencePanel
           rows={shapeConfidence(data)}
           footer={<CompanyDataAction missing={Number(data?.confidence?.company?.placeholder) || 0} onRefresh={onRefresh} />}
         />
-        <RoleFitPanel buckets={shapeBuckets(data?.role_fit_buckets)} />
-        <ScoreBucketsPanel
-          title="Overall"
-          hint="Fit combined with the other factors in your ranking. Placeholders pull the overall score toward 50."
-          emptyText="No jobs have a score yet."
-          listLabel="Jobs by overall score range"
-          barLabel="Overall"
-          barClassFor={() => 'bg-ink-2/50'}
-          buckets={shapeBuckets(data?.score_buckets, TOTAL_SCORE_BUCKETS)}
-        />
+        <RoleFitPanel jobs={jobList} onOpenJob={onOpenJob} />
+        <OverallMakeupPanel jobs={jobList} names={factorNames} />
         <SkillsPanel
           title="Skills employers match you on"
           hint="Skills from your profile that show up most in the jobs you have scored."
@@ -153,18 +176,29 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
           emptyText="No matched skills yet. Score some jobs to see them."
           barClass="bg-info"
           listLabel="Matched skills by number of jobs"
+          kind="matched"
+          scored={skills?.scored ?? null}
+          strongTotal={fit.strong}
+          jobsById={jobsById}
+          onOpenJob={onOpenJob}
         />
         <SkillsPanel
           title="Gaps that keep coming up"
-          hint={gapHint}
+          hint="Skills job descriptions ask for that your profile does not show."
           rows={skills?.gaps || []}
           available={Boolean(skills)}
           emptyText="No repeated gaps found."
           barClass="bg-warning"
           listLabel="Skill gaps by number of jobs"
+          kind="gaps"
+          scored={skills?.scored ?? null}
+          strongTotal={fit.strong}
+          distinctGapPhrases={skills?.distinctGapPhrases ?? null}
+          jobsById={jobsById}
+          onOpenJob={onOpenJob}
         />
         <PipelinePanel funnel={shapeFunnel(data)} />
-        <CoveragePanel coverage={shapeCoverage(data)} />
+        <CoveragePanel coverage={coverage} summary={coverageSummary(coverage, jobList, header.total)} />
         <AiExposurePanel summary={shapeAiRisk(data)} onRefresh={onRefresh} />
       </div>
 

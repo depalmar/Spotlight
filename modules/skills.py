@@ -3,6 +3,10 @@
 AI role-fit results list skills as free text, so the same skill shows up under
 many phrasings ("Kubernetes", "K8s experience", "kubernetes (EKS)"). This
 module groups them so "top skill gaps" is a readable list.
+
+Each row also says how strong a fit the jobs behind it are (``by_fit``, by the
+job's role-fit score: strong 70+, good 60-69, weak under 60, the Fit meter's
+steps) and which jobs they are (``job_ids``, best fit first, capped).
 """
 
 import re
@@ -71,24 +75,70 @@ def normalize_skill(raw: Any) -> str:
     return ALIASES.get(key, key)
 
 
-def _top(groups: dict[str, set[int]], labels: dict[str, Counter], top: int) -> list[dict[str, Any]]:
-    rows = []
-    for key, job_indexes in groups.items():
-        forms = labels[key]
-        # Prefer a spelling of the canonical form itself over an alias ("K8s").
-        canonical = {form: n for form, n in forms.items() if form.lower() == key}
-        pool = canonical or dict(forms)
-        label = max(pool.items(), key=lambda kv: kv[1])[0]
-        rows.append({"skill": label, "count": len(job_indexes)})
+# Fit meter steps (frontend/src/meter.js): strong 70+, good 60-69, weak under 60.
+STRONG_FIT = 70.0
+GOOD_FIT = 60.0
+MAX_JOB_IDS = 100
+
+
+def _fit(job: dict[str, Any]) -> float:
+    try:
+        return float(job.get("score_role_fit") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _fit_band(job: dict[str, Any]) -> str:
+    fit = _fit(job)
+    return "strong" if fit >= STRONG_FIT else "good" if fit >= GOOD_FIT else "weak"
+
+
+def _id_order(job: dict[str, Any]) -> tuple[int, int, str]:
+    job_id = job.get("id")
+    return (0, job_id, "") if isinstance(job_id, int) else (1, 0, str(job_id))
+
+
+def _row(key: str, job_indexes: set[int], forms: Counter, jobs: list[dict[str, Any]]) -> dict[str, Any]:
+    # Prefer a spelling of the canonical form itself over an alias ("K8s").
+    canonical = {form: n for form, n in forms.items() if form.lower() == key}
+    pool = canonical or dict(forms)
+    label = max(pool.items(), key=lambda kv: kv[1])[0]
+    by_fit = {"strong": 0, "good": 0, "weak": 0}
+    for index in job_indexes:
+        by_fit[_fit_band(jobs[index])] += 1
+    ordered = sorted(job_indexes, key=lambda i: (-_fit(jobs[i]), _id_order(jobs[i])))
+    job_ids = [jobs[i]["id"] for i in ordered if jobs[i].get("id") is not None][:MAX_JOB_IDS]
+    return {"skill": label, "count": len(job_indexes), "by_fit": by_fit, "job_ids": job_ids}
+
+
+def _top(
+    groups: dict[str, set[int]], labels: dict[str, Counter], jobs: list[dict[str, Any]], top: int
+) -> list[dict[str, Any]]:
+    """The ``top`` rows by job count, plus any of the ``top`` rows by strong-fit
+    count that missed the cut (so the UI can rank by strong fits too).
+
+    Sorted by count, so the first ``top`` rows are always the plain top list.
+    """
+    rows = [_row(key, job_indexes, labels[key], jobs) for key, job_indexes in groups.items()]
     rows.sort(key=lambda r: (-r["count"], r["skill"].lower()))
-    return rows[:top]
+    picked = rows[:top]
+    by_strong = sorted(
+        (r for r in rows if r["by_fit"]["strong"] > 0),
+        key=lambda r: (-r["by_fit"]["strong"], -r["count"], r["skill"].lower()),
+    )[:top]
+    picked_ids = {id(r) for r in picked}
+    extra = [r for r in by_strong if id(r) not in picked_ids]
+    return sorted(picked + extra, key=lambda r: (-r["count"], r["skill"].lower()))
 
 
 def aggregate_skills(jobs: list[dict[str, Any]], top: int = 10) -> dict[str, Any]:
     """Top matched skills and skill gaps across jobs' role-fit breakdowns.
 
-    A skill counts once per job. ``distinct_gap_phrases`` is the number of
-    distinct raw gap phrasings (case-insensitive) before grouping.
+    A skill counts once per job. Each row is ``{skill, count, by_fit, job_ids}``:
+    ``by_fit`` counts those jobs by role-fit band (``strong``/``good``/``weak``)
+    and ``job_ids`` lists their ids, best fit first, at most ``MAX_JOB_IDS``.
+    ``distinct_gap_phrases`` is the number of distinct raw gap phrasings
+    (case-insensitive) before grouping.
     """
     out: dict[str, Any] = {}
     raw_gap_phrases: set[str] = set()
@@ -111,6 +161,6 @@ def aggregate_skills(jobs: list[dict[str, Any]], top: int = 10) -> dict[str, Any
                     continue
                 groups.setdefault(key, set()).add(index)
                 labels.setdefault(key, Counter())[clean_skill(raw)] += 1
-        out[label] = _top(groups, labels, top)
+        out[label] = _top(groups, labels, jobs, top)
     out["distinct_gap_phrases"] = len(raw_gap_phrases)
     return out

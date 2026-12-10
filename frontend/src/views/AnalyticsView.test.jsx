@@ -7,14 +7,24 @@ import AnalyticsView from './AnalyticsView';
 const render = (props) => renderToString(<AnalyticsView {...props} />).replace(/<!-- -->/g, '');
 
 const day = (n) => `2026-12-0${n}T10:00:00`;
-const scored = { score_breakdown: { role_fit: { ai_scored: true } } };
+const FITS = [55, 62, 66, 74];
+const REMOTES = ['hybrid', 'remote', 'hybrid', 'remote'];
+const breakdown = (fit, remote) => ({
+  remote: { score: remote === 'remote' ? 100 : 60, weight: 40 },
+  role_fit: { score: fit, weight: 30, ai_scored: true },
+  company: { score: 50, weight: 20 },
+  comp: { score: 50, weight: 10 },
+});
 
 const jobs = [1, 2, 3, 4].map((n) => ({
-  ...scored,
   id: n,
   title: `Role ${n}`,
   company: `Co ${n}`,
+  status: 'saved',
   created_at: day(n),
+  remote_policy: REMOTES[n - 1],
+  score_role_fit: FITS[n - 1],
+  score_breakdown: breakdown(FITS[n - 1], REMOTES[n - 1]),
   score_total: 60 + n,
   salary_posted_min: 100000,
   salary_posted_max: 150000,
@@ -35,7 +45,11 @@ const analytics = {
   },
   role_fit_buckets: { '0-19': 0, '20-39': 1, '40-59': 4, '60-79': 5, '80-100': 2 },
   skills: {
-    matched: [{ skill: 'incident response', count: 9 }, { skill: 'python', count: 4 }],
+    // Matched rows carry per-fit bands (newer backend); gaps do not (older backend).
+    matched: [
+      { skill: 'incident response', count: 9, by_fit: { strong: 2, good: 3, weak: 4 }, job_ids: [4, 2] },
+      { skill: 'python', count: 4, by_fit: { strong: 0, good: 1, weak: 3 }, job_ids: [1] },
+    ],
     gaps: [{ skill: 'kubernetes', count: 6 }],
     distinct_gap_phrases: 14,
   },
@@ -73,15 +87,32 @@ describe('AnalyticsView', () => {
     expect(html).toContain('Detect from descriptions');
 
     expect(html).toContain('12 real, 3 placeholder (80% real)');
-    expect(html).toContain('aria-label="Fit 60-79: 5 jobs"');
-    expect(html).toContain('aria-label="incident response: 9 jobs"');
+
+    // Fit: binned from the job list, stacked by remote policy.
+    expect(html).toContain('aria-label="Fit 60–69: 2 jobs. Remote 1, Hybrid 1. Show these jobs."');
+    expect(html).toContain('2 of 4 scored jobs score 60–69 on fit; the 1 that reaches 70+ is remote.');
+    expect(html).toContain('Split by');
+
+    // Overall: average points per factor, by band.
+    expect(html).toContain('What makes up the overall score');
+    expect(html).toContain('aria-label="60–69: 4 jobs, average overall 63.');
+    expect(html).toContain('Remote adds more to the overall score than fit does');
+
+    // Matched skills stacked by fit; gaps fall back to one bar on an older backend.
+    expect(html).toContain('aria-label="incident response: 9 jobs, 60% of scored jobs. Strong fit 2, Good fit 3, Weak fit 4. Show these jobs."');
+    expect(html).toContain('9 · 60%');
+    expect(html).toContain('aria-label="kubernetes: 6 jobs"');
     expect(html).toContain('bg-warning');
-    expect(html).toContain('14 different gap phrases');
+    expect(html).toContain('Gap phrases seen');
+    expect(html).toContain('kubernetes is the most common gap, in 6 of 15 scored jobs (40%).');
 
     expect(html).toContain('2.5 days');
     expect(html).toContain('25%');
+    expect(html).toContain('Of previous');
+    expect(html).toContain('8 of 20 jobs (40%) have moved past Saved.');
     expect(html).toContain('Acme and Globex make up 90% of your jobs');
     expect(html).toContain('Unknown: 7 (needs checking)');
+    expect(html).toContain('12 of 20 jobs (60%) are at Acme; 7 have no known remote policy yet.');
 
     expect(html).toContain('aria-label="Open DFIR Lead at Globex"');
     expect(html).toMatch(/text-warning[^"]*">Unknown</);
