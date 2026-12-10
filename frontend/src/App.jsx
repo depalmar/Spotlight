@@ -6,8 +6,8 @@ import { errorText } from './errors';
 import { nextSetupStep, onboardingDoneCount, ONBOARDING_FLAGS, scoresProvisional } from './resumeForm';
 import { activeRanking } from './ranking';
 import Toaster from './components/Toaster';
-import { Logo, LogoLockup } from './components/Logo';
-import ThemeSwitcher from './components/ThemeSwitcher';
+import { Logo } from './components/Logo';
+import Sidebar from './components/Sidebar';
 import { useTheme } from './theme';
 import pkg from '../package.json';
 import DashboardView from './views/DashboardView';
@@ -238,62 +238,17 @@ export default function App() {
         <span className={`w-2 h-2 rounded-full shrink-0 ${connectionDown ? 'bg-danger' : 'bg-success'}`} role="img" aria-label={connectionDown ? 'Backend unreachable' : 'Backend connected'}></span>
       </header>
 
-      {/* Sidebar */}
-      <aside className="hidden md:flex w-60 shrink-0 bg-surface border-r border-hairline flex-col">
-        <div className="px-5 h-16 flex items-center gap-2.5 border-b border-hairline">
-          <LogoLockup size={28} />
-        </div>
-
-        <nav aria-label="Main" className="flex-1 px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentView === item.id || (item.id === 'dashboard' && currentView === 'jobDetail');
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleNavigate(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                aria-label={navName(item)}
-                className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus ${
-                  isActive
-                    ? 'bg-info-soft text-ink border border-info-line'
-                    : 'text-ink-2 hover:text-ink hover:bg-surface-3 border border-transparent'
-                }`}
-              >
-                <Icon size={17} aria-hidden="true" className={isActive ? 'text-info' : 'text-ink-2'} />
-                <span>{item.label}</span>
-                {item.badge > 0 && (
-                  <span aria-hidden="true" title={item.badgeLabel} className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-xs leading-5 font-bold text-center tabular-nums">{item.badge}</span>
-                )}
-                {item.hint && <span aria-hidden="true" className="ml-auto text-xs tabular-nums">{item.hint}</span>}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Quick Stats Sidebar */}
-        <div className="px-4 py-5 border-t border-hairline">
-          <h3 className="text-xs font-semibold text-ink-2 mb-3">Quick stats</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-              <div className="text-xs text-ink-2 font-medium mb-1">Tracked</div>
-              <div className="font-display text-xl font-semibold text-ink tabular-nums">{stats.total ?? jobs.length}</div>
-            </div>
-            <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-              <div className="text-xs text-info font-medium mb-1">Active</div>
-              <div className="font-display text-xl font-semibold text-ink tabular-nums">{stats.active ?? 0}</div>
-            </div>
-          </div>
-          <ThemeSwitcher compact className="mt-4" />
-          <div className="mt-4 flex items-center justify-between">
-            <div className="text-xs font-medium text-ink-2">v{pkg.version}</div>
-            <div className="flex items-center gap-1.5 text-xs text-ink-2">
-              <span className={`w-2 h-2 rounded-full ${connectionDown ? 'bg-danger' : 'bg-success'}`} aria-hidden="true"></span>
-              {connectionDown ? 'Offline' : 'Connected'}
-            </div>
-          </div>
-        </div>
-      </aside>
+      {/* Sidebar (md and up): expanded, or collapsed to an icon rail */}
+      <Sidebar
+        navItems={navItems}
+        currentView={currentView}
+        onNavigate={handleNavigate}
+        navName={navName}
+        stats={stats}
+        jobsCount={jobs.length}
+        connectionDown={connectionDown}
+        version={pkg.version}
+      />
 
       {/* Main Content Area */}
       <main className="relative flex-1 min-w-0 overflow-y-auto p-4 sm:p-8 scroll-smooth">
