@@ -2,7 +2,9 @@
 
 AI role-fit results list skills as free text, so the same skill shows up under
 many phrasings ("Kubernetes", "K8s experience", "kubernetes (EKS)"). This
-module groups them so "top skill gaps" is a readable list.
+module groups them so "top skill gaps" is a readable list. A phrase that only
+states a seniority level or years of experience ("at Staff/Senior Staff level",
+"10+ years of experience") is not a skill and is left out.
 
 Each row also says how strong a fit the jobs behind it are (``by_fit``, by the
 job's role-fit score: strong 70+, good 60-69, weak under 60, the Fit meter's
@@ -69,8 +71,67 @@ def clean_skill(raw: Any) -> str:
     return text
 
 
+# A role-fit "missing skill" is sometimes only the posting's seniority or tenure
+# bar ("at Staff/Senior Staff level", "Senior-level experience", "10+ years of
+# experience"). Those are not skills, so they are not counted as gaps. The test
+# is deliberately narrow: EVERY word must come from the lists below, so a phrase
+# that names anything else ("Staff-level leadership", "5+ years of Go",
+# "Principal component analysis", "Low-level systems") is kept as a skill.
+_LEVEL_WORDS = frozenset({
+    "entry", "junior", "jr", "mid", "middle", "intermediate", "senior", "sr", "staff", "principal",
+    "distinguished", "lead", "director", "executive", "vp",
+})
+_LEVEL_ANCHORS = frozenset({"level", "levels", "seniority"})
+_YEAR_WORDS = frozenset({"year", "years", "yr", "yrs"})
+_REQUIREMENT_FILLER = frozenset({
+    # connectors: "at or above", "at least", "and up", "or equivalent"
+    "a", "an", "the", "at", "or", "and", "to", "of", "in", "as", "with", "above", "higher", "beyond", "plus",
+    "up", "least", "minimum", "min", "more", "over", "equivalent", "similar", "comparable",
+    # filler nouns and adjectives (clean_skill strips most of them too)
+    "experience", "expertise", "background", "scope", "professional", "industry", "relevant", "related", "work",
+    "working", "overall", "total", "combined", "proven", "demonstrated", "prior", "extensive", "solid", "strong",
+    "hands", "on",
+    # what a level is a level of
+    "role", "roles", "position", "positions", "title", "titles", "engineer", "engineers", "engineering",
+    "individual", "contributor",
+})
+_LEVEL_CODE_RE = re.compile(r"(?:ic|l|e|p|m)\d{1,2}")  # "Staff level (L6)", "Senior (IC5) level"
+_WORD_RE = re.compile(r"[^\W_]+")
+
+
+def _requirement_words(text: str) -> bool:
+    words = _WORD_RE.findall(text.casefold())
+    if not words:
+        return False
+
+    def allowed(word: str, extra: frozenset[str]) -> bool:
+        return word.isdigit() or word in _REQUIREMENT_FILLER or word in _YEAR_WORDS or word in extra
+
+    if any(w in _LEVEL_ANCHORS for w in words) and any(w in _LEVEL_WORDS for w in words):
+        return all(allowed(w, _LEVEL_WORDS | _LEVEL_ANCHORS) or _LEVEL_CODE_RE.fullmatch(w) for w in words)
+    if any(w in _YEAR_WORDS for w in words):
+        return all(allowed(w, frozenset()) for w in words)
+    return False
+
+
+def is_level_requirement(raw: Any) -> bool:
+    """True for a phrase that only states a seniority level or years of experience.
+
+    Checked on the raw phrase and on its ``clean_skill`` form, so a label and
+    the phrase it came from always agree (``normalize_skill`` gives both '').
+    """
+    text = str(raw or "")
+    return _requirement_words(text) or _requirement_words(clean_skill(text))
+
+
 def normalize_skill(raw: Any) -> str:
-    """Grouping key for a skill phrase ('' when nothing usable remains)."""
+    """Grouping key for a skill phrase ('' when nothing usable remains).
+
+    A phrase that is only a seniority or tenure requirement (``is_level_requirement``)
+    is not a skill and also gives ''.
+    """
+    if is_level_requirement(raw):
+        return ""
     key = clean_skill(raw).lower()
     return ALIASES.get(key, key)
 
@@ -138,7 +199,8 @@ def aggregate_skills(jobs: list[dict[str, Any]], top: int = 10) -> dict[str, Any
     ``by_fit`` counts those jobs by role-fit band (``strong``/``good``/``weak``)
     and ``job_ids`` lists their ids, best fit first, at most ``MAX_JOB_IDS``.
     ``distinct_gap_phrases`` is the number of distinct raw gap phrasings
-    (case-insensitive) before grouping.
+    (case-insensitive) before grouping. Phrases that are only a seniority or
+    tenure requirement (``is_level_requirement``) are neither rows nor counted.
     """
     out: dict[str, Any] = {}
     raw_gap_phrases: set[str] = set()
@@ -154,11 +216,11 @@ def aggregate_skills(jobs: list[dict[str, Any]], top: int = 10) -> dict[str, Any
             for raw in values:
                 if not isinstance(raw, str) or not raw.strip():
                     continue
-                if field == "missing_skills":
-                    raw_gap_phrases.add(_WS_RE.sub(" ", raw).strip().lower())
                 key = normalize_skill(raw)
                 if not key:
-                    continue
+                    continue  # nothing usable, or only a level / years requirement
+                if field == "missing_skills":
+                    raw_gap_phrases.add(_WS_RE.sub(" ", raw).strip().lower())
                 groups.setdefault(key, set()).add(index)
                 labels.setdefault(key, Counter())[clean_skill(raw)] += 1
         out[label] = _top(groups, labels, jobs, top)
