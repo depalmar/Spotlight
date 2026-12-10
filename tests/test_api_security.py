@@ -133,6 +133,7 @@ class TestOriginValidation:
     @pytest.mark.parametrize("path", [
         "/api/rescore-all", "/api/poll", "/api/jobs/1/tailor", "/api/jobs/enrich-all",
         "/api/analytics/insights", "/api/jobs/1/cover-letter", "/api/chat", "/ingest",
+        "/api/jobs/1/interview-practice",
     ])
     def test_cross_site_post_is_rejected(self, client, path):
         """A cross-site form POST carries the attacker's Origin and no body."""

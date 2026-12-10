@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 import db
 from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
-from modules import ai_client, request_guard
+from modules import ai_client, interview_practice, request_guard
 from modules.ai_client import call_ai, call_ai_json
 from modules.dedupe import find_duplicate_groups
 from modules.extractor import extract_job, extract_job_from_html
@@ -684,6 +684,63 @@ def api_generate_interview_prep(job_id: int) -> dict[str, Any]:
         return {"status": "success", "new_notes": new_notes}
     except Exception as e:
         raise _server_error(e) from e
+
+
+class PracticeMessage(BaseModel):
+    """One turn of a mock interview, as kept in the browser."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=interview_practice.MAX_MESSAGE_CHARS)
+
+
+class InterviewPracticeRequest(BaseModel):
+    """Transcript so far (empty to start). ``end`` asks for the closing summary now."""
+
+    history: list[PracticeMessage] = Field(default_factory=list, max_length=interview_practice.MAX_HISTORY_MESSAGES)
+    end: bool = False
+
+    @field_validator("history")
+    @classmethod
+    def _total_size(cls, value: list[PracticeMessage]) -> list[PracticeMessage]:
+        if sum(len(m.content) for m in value) > interview_practice.MAX_TRANSCRIPT_CHARS:
+            raise ValueError("The interview transcript is too long")
+        return value
+
+
+@app.post("/api/jobs/{job_id}/interview-practice")
+def api_interview_practice(job_id: int, payload: InterviewPracticeRequest) -> dict[str, Any]:
+    """One turn of a mock interview for a job: the next question, or the closing summary.
+
+    The transcript is sent with each call and is not stored here.
+    """
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    history = [{"role": m.role, "content": m.content} for m in payload.history if m.content.strip()]
+    if history and history[-1]["role"] != "user" and not payload.end:
+        raise HTTPException(status_code=400, detail="Answer the current question first, or end the interview.")
+
+    finished = interview_practice.is_finished(history, payload.end)
+    answered = interview_practice.answers_given(history)
+    try:
+        import config
+        reply = call_ai(
+            interview_practice.build_turn_prompt(history, payload.end),
+            system=interview_practice.build_system_prompt(job),
+            max_tokens=1500 if finished else 1000,
+            provider_name=config.CHAT_AI_PROVIDER,
+        )
+    except Exception as e:
+        raise _server_error(e, status_code=502, public="The chat provider is currently unavailable.") from e
+    reply = interview_practice.clean_reply(reply)
+    if not reply:
+        raise HTTPException(status_code=502, detail="The chat provider returned an empty reply. Try again.")
+    return {
+        "reply": reply,
+        "finished": finished,
+        "question_number": min(answered if finished else answered + 1, interview_practice.TOTAL_QUESTIONS),
+        "total_questions": interview_practice.TOTAL_QUESTIONS,
+    }
 
 @app.post("/api/jobs/{job_id}/format-description")
 def api_format_description(job_id: int) -> dict:
