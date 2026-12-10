@@ -161,10 +161,9 @@ def clip_dashboard(d: Demo) -> None:
     d.click(d.button("Needs data", exact=False), after=1500)
     d.click(d.button("All", exact=False), after=800)
     d.click(d.button("Board"), after=1700)
-    card = d.page.locator("select").filter(has_text="Move to").first
-    d.point(card)
-    card.select_option(label="Applied")
-    d.pause(1700)
+    menu = d.page.get_by_role("button", name=re.compile(r"^Move .* to another stage$")).first
+    d.click(menu, after=700)
+    d.click(d.page.get_by_role("menuitem", name="Move to Applied").first, after=1700)
     set_btn = d.button("Set")
     if set_btn.count():
         d.click(set_btn, after=1700)
@@ -199,7 +198,7 @@ def clip_job(d: Demo) -> None:
     d.click(d.button("Top matches", exact=False))
     d.click(d.page.locator("tbody tr").first, after=1800)
     d.scroll(330, after=1700)
-    d.click(d.button("ATS check"), after=2200)
+    d.click(d.page.get_by_role("tab", name="ATS check").first, after=2200)
     d.scroll(760, after=1900)
     suggest = d.button("Suggest stronger bullets", exact=False)
     if suggest.count():
