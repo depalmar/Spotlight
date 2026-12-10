@@ -53,7 +53,7 @@ export function shapeNextActions(analytics) {
 // Weights come from the backend (`analytics.weights`, the user's SCORING_WEIGHTS);
 // when absent the label shows no percentage rather than a guessed default.
 export const CONFIDENCE_FACTORS = [
-  { key: 'role_fit', name: 'Role fit' },
+  { key: 'role_fit', name: 'Fit' },
   { key: 'remote', name: 'Remote' },
   { key: 'company', name: 'Company' },
   { key: 'comp', name: 'Pay' },

@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Search, Plus, MoreVertical, Briefcase, MapPin, Clock, ExternalLink, Filter, Trash2, Zap, Loader2, Check, X, List, Columns3 } from 'lucide-react';
-import { Dropdown, Badge, ScoreBar, Button } from '../components/ui';
+import { Search, Plus, MoreVertical, MapPin, Clock, ExternalLink, Filter, Trash2, Zap, Loader2, Check, X, List, Columns3, ChevronDown, Briefcase } from 'lucide-react';
+import { Dropdown, ScoreChip, MatchMeter, StatusText, Button } from '../components/ui';
 import { api, toast, formatRelative, formatLocal, isScored, openExternal } from '../lib';
 import {
-  SAVED_VIEWS, SORT_OPTIONS, STAGE_LABELS,
+  DEFAULT_SORT, SAVED_VIEWS, SORT_OPTIONS, STAGE_LABELS, TOP_MATCH_ROLE_FIT,
   companyOptions as buildCompanyOptions, filterJobs, isLowData, isSavedView,
-  placeholderFactors, roleFitOf, sortJobs, statusOf, viewCounts,
+  placeholderFactors, roleFitOf, sortJobs, statusOf, totalOf, viewCounts,
 } from '../jobFilters';
 import { changeStatus, errorMessage, followUpInDays, patchJob, rescoreJob } from '../jobActions';
 import BoardView from '../components/board/BoardView';
@@ -16,6 +16,21 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const LAYOUT_KEY = 'spotlight.dashboard.layout';
 const FACTOR_NAMES = { remote: 'remote policy', company: 'company', comp: 'salary' };
 
+// Pay as one short line: estimated TC first, then the posted range.
+const SalaryText = ({ job }) => {
+  const tc = job.salary_estimated_tc;
+  const lo = job.salary_posted_min;
+  const hi = job.salary_posted_max;
+  const k = (n) => `$${Math.round(n / 1000)}k`;
+  if (tc) return <span className="text-sm text-success font-medium whitespace-nowrap">{k(tc)}</span>;
+  if (lo && hi) return <span className="text-sm text-ink-soft whitespace-nowrap">{k(lo)}–{k(hi)}</span>;
+  if (hi) return <span className="text-sm text-ink-soft whitespace-nowrap">{k(hi)}</span>;
+  if (lo) return <span className="text-sm text-ink-soft whitespace-nowrap">{k(lo)}+</span>;
+  return <span className="text-sm text-ink-2" aria-label="No salary">—</span>;
+};
+
+const hasRemotePolicy = (job) => Boolean(job.remote_policy) && job.remote_policy !== 'unknown';
+
 const readLayout = () => {
   try { return window.localStorage.getItem(LAYOUT_KEY) === 'board' ? 'board' : 'list'; }
   catch { return 'list'; }
@@ -25,7 +40,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [companyFilter, setCompanyFilter] = useState([]);
-  const [sortBy, setSortBy] = useState(initialView === 'top-matches' ? 'Role fit' : 'Score');
+  const [sortBy, setSortBy] = useState(DEFAULT_SORT);
   const [sortSalary, setSortSalary] = useState(false);
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [view, setView] = useState(isSavedView(initialView) ? initialView : 'all');
@@ -54,11 +69,13 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
   const [pendingStatus, setPendingStatus] = useState({});
   const [scoringIds, setScoringIds] = useState(() => new Set());
   const [followUpJob, setFollowUpJob] = useState(null);
+  // Below md the filter card folds behind a "Filters" button (a disclosure).
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [settingFollowUp, setSettingFollowUp] = useState(false);
 
   const selectView = (id) => {
     setView(id);
-    if (id === 'top-matches') { setSortBy('Role fit'); setSortSalary(false); }
+    if (id === 'top-matches') { setSortBy('Fit'); setSortSalary(false); }
   };
 
   // The parent can deep-link into a saved view; follow the prop when it changes.
@@ -191,12 +208,111 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     finally { setAddingJob(false); }
   };
 
+  const activeFilterCount = [
+    search.trim() !== '',
+    statusFilter !== 'All statuses',
+    companyFilter.length > 0,
+    remoteOnly,
+    sortSalary,
+    sortBy !== DEFAULT_SORT,
+  ].filter(Boolean).length;
+
+  const toggleSelected = (id) => setSelectedJobs(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
+  const activateJob = (job) => { if (selectMode) toggleSelected(job.id); else onViewJob(job); };
+  const onJobKey = (job) => (e) => {
+    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!selectMode) onViewJob(job); }
+  };
+  const deleteJob = async (job) => {
+    setOpenMenuId(null);
+    if (!confirm('Delete this job? This cannot be undone.')) return;
+    try { await api(`/api/jobs/${job.id}`, { method: 'DELETE' }); onRefresh?.(); } catch (e) { toast('Delete failed: ' + (e.message || e)); }
+  };
+
+  // Row / card actions menu (Open posting, Mark stage, Delete).
+  const rowMenu = (job, status, where) => {
+    const key = `${where}-${job.id}`;
+    const open = openMenuId === key;
+    return (
+      <div className="relative" onClick={e => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setOpenMenuId(open ? null : key); }}
+          className={`text-ink-2 hover:text-ink hover:bg-hairline-strong p-2 rounded-lg transition-all ${where === 'card' ? 'min-w-11 min-h-11 inline-flex items-center justify-center' : ''} ${FOCUS}`}
+          aria-label={`More actions for ${job.title || 'job'}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+        >
+          <MoreVertical size={18} aria-hidden="true" />
+        </button>
+        <div role="menu" className={`${open ? '' : 'hidden'} absolute right-0 top-full mt-1 w-44 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)] z-50 py-1.5 text-sm text-left`}>
+          {job.url && (
+            <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); openExternal(job.url); }} className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-ink focus:outline-hidden focus-visible:bg-hairline-strong flex items-center gap-2">
+              <ExternalLink size={14} aria-hidden="true" /> Open Posting
+            </button>
+          )}
+          {['applied','screen','interview'].map(s => (
+            status !== s && (
+              <button key={s} type="button" role="menuitem" onClick={() => { setOpenMenuId(null); handleMove(job, s); }}
+                className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-ink focus:outline-hidden focus-visible:bg-hairline-strong capitalize flex items-center gap-2">
+                <Clock size={14} aria-hidden="true" /> Mark {s}
+              </button>
+            )
+          ))}
+          <button type="button" role="menuitem" onClick={() => deleteJob(job)}
+            className="w-full text-left px-4 py-2 text-danger hover:bg-danger-soft hover:text-danger focus:outline-hidden focus-visible:bg-danger-soft flex items-center gap-2 border-t border-hairline-strong mt-1">
+            <Trash2 size={14} aria-hidden="true" /> Delete
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const scoreNowButton = (job, scoring) => (
+    <button
+      type="button"
+      disabled={scoring}
+      onClick={(e) => { e.stopPropagation(); handleScoreNow(job); }}
+      className={`inline-flex items-center gap-1.5 min-h-11 md:min-h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap bg-info-soft hover:bg-info/20 text-info border border-info-line transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`}
+    >
+      {scoring ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Zap size={13} aria-hidden="true" />}
+      {scoring ? 'Scoring…' : 'Score now'}
+    </button>
+  );
+
+  const lowDataTag = (job, missing) => (
+    <span
+      title={`Low data: no ${missing.map(f => FACTOR_NAMES[f]).join(' or ')} information for this job, so those parts of the score are a neutral placeholder.`}
+      className="px-2 py-0.5 rounded-full text-xs font-medium border border-warning-line bg-warning-soft text-warning cursor-help whitespace-nowrap"
+    >
+      Low data
+    </span>
+  );
+
+  const layoutToggle = (className) => (
+    <div role="group" aria-label="Layout" className={`rounded-lg border border-hairline bg-surface p-0.5 ${className}`}>
+      {[{ id: 'list', label: 'List', icon: List }, { id: 'board', label: 'Board', icon: Columns3 }].map(({ id, label, icon }) => {
+        const Icon = icon;
+        return (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={layout === id}
+          onClick={() => chooseLayout(id)}
+          className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-ink' : 'text-ink-2 hover:text-ink'}`}
+        >
+          <Icon size={14} aria-hidden="true" /> {label}
+        </button>
+        );
+      })}
+    </div>
+  );
+
   const clearFilters = () => {
     setSearch(''); setCompanyFilter([]); setRemoteOnly(false); setStatusFilter('All statuses'); setView('all');
   };
 
   return (
-  <div className="space-y-6 animate-in fade-in duration-500">
+  <div className="space-y-4 animate-in fade-in duration-500">
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
         <h1 className="text-3xl font-semibold text-ink tracking-tight">Job dashboard</h1>
@@ -265,8 +381,24 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
       </div>
     )}
 
-    {/* Filters */}
-    <div className="p-2 bg-surface border border-hairline rounded-xl flex flex-wrap gap-3 items-center">
+    {/* Filters: always shown from md up; below md a disclosure behind "Filters". */}
+    <div className="md:hidden flex items-center justify-between gap-3">
+      <button
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls="dashboard-filters"
+        onClick={() => setFiltersOpen(o => !o)}
+        className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${activeFilterCount > 0 ? 'text-info border-info-line bg-info-soft' : 'text-ink border-hairline-strong bg-surface hover:bg-surface-3'}`}
+      >
+        <Filter size={15} aria-hidden="true" />
+        Filters
+        {activeFilterCount > 0 && <span className="tabular-nums text-xs">({activeFilterCount}<span className="sr-only"> active</span>)</span>}
+        <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+      </button>
+      <span className="text-sm text-ink-2 tabular-nums whitespace-nowrap mr-auto">{filteredJobs.length} {filteredJobs.length === 1 ? 'job' : 'jobs'}</span>
+      {layoutToggle('inline-flex')}
+    </div>
+    <div id="dashboard-filters" className={`${filtersOpen ? 'flex' : 'hidden'} md:flex p-2 bg-surface border border-hairline rounded-xl flex-wrap gap-3 items-center`}>
       <div className="relative flex-1 min-w-[200px]">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" size={16} aria-hidden="true" />
         <input
@@ -314,14 +446,14 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
         <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-hairline-strong bg-surface-3 text-info focus:ring-focus w-4 h-4 transition-all" />
         Remote only
       </label>
-      <div className="flex-1 flex justify-end pr-4">
+      <div className="flex-1 hidden md:flex justify-end pr-4">
         <span className="text-xs text-ink-muted font-medium">{filteredJobs.length} JOBS</span>
       </div>
     </div>
 
     {/* Saved views + layout toggle */}
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div role="group" aria-label="Saved views" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Saved views" className="flex flex-nowrap md:flex-wrap gap-2 overflow-x-auto md:overflow-visible w-full md:w-auto -mx-1 px-1 pb-1 md:pb-0">
         {SAVED_VIEWS.map(v => {
           const active = view === v.id;
           return (
@@ -330,7 +462,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
               type="button"
               aria-pressed={active}
               onClick={() => selectView(v.id)}
-              className={`inline-flex items-center gap-2 h-11 sm:h-9 px-3 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${active ? 'text-info border-info-line bg-info-soft' : 'text-ink-soft border-hairline bg-surface hover:text-ink hover:border-hairline-strong'}`}
+              className={`inline-flex shrink-0 items-center gap-2 h-11 sm:h-9 px-3 rounded-lg text-sm font-medium border whitespace-nowrap transition-colors ${FOCUS} ${active ? 'text-info border-info-line bg-info-soft' : 'text-ink-soft border-hairline bg-surface hover:text-ink hover:border-hairline-strong'}`}
             >
               {v.label}
               <span className={`tabular-nums text-xs ${active ? 'text-info' : 'text-ink-2'}`}>{counts[v.id] ?? 0}</span>
@@ -338,22 +470,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           );
         })}
       </div>
-      <div role="group" aria-label="Layout" className="inline-flex rounded-lg border border-hairline bg-surface p-0.5">
-        {[{ id: 'list', label: 'List', icon: List }, { id: 'board', label: 'Board', icon: Columns3 }].map(({ id, label, icon }) => {
-          const Icon = icon;
-          return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={layout === id}
-            onClick={() => chooseLayout(id)}
-            className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-ink' : 'text-ink-2 hover:text-ink'}`}
-          >
-            <Icon size={14} aria-hidden="true" /> {label}
-          </button>
-          );
-        })}
-      </div>
+      {layoutToggle('hidden md:inline-flex')}
     </div>
 
     {layout === 'board' ? (
@@ -366,182 +483,187 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
       {loading && (
         <div className="px-6 py-4 text-sm text-ink-2">Loading jobs...</div>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-hairline text-xs text-ink-2 bg-surface-2">
-              <th className="px-4 sm:px-6 py-4 font-semibold">Title and company</th>
-              <th className="px-4 sm:px-6 py-4 font-semibold">Match score</th>
-              <th className="px-6 py-4 font-semibold hidden lg:table-cell">Role fit</th>
-              <th className="px-6 py-4 font-semibold hidden md:table-cell">Salary</th>
-              <th className="px-4 sm:px-6 py-4 font-semibold">Status</th>
-              <th className="px-6 py-4 font-semibold hidden lg:table-cell">Location</th>
-              <th className="px-6 py-4 font-semibold hidden lg:table-cell">Added</th>
-              <th className="px-4 sm:px-6 py-4 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-hairline">
-            {!loading && paginatedJobs.length === 0 ? (
-              <tr><td colSpan={8} className="px-6 py-16 text-center">
-                {jobs.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 text-ink-2">
-                    <Briefcase size={32} className="text-ink-muted" aria-hidden="true" />
-                    <p className="text-sm">No jobs yet — add your first one to see it scored.</p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => setShowAddJob(true)} className={`min-h-11 px-4 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Add job by URL</button>
-                      <button type="button" onClick={handlePollNow} className={`min-h-11 px-4 bg-surface-3 hover:bg-hairline border border-hairline-strong text-ink rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Poll for jobs</button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-3 text-ink-2">
-                    <Filter size={28} className="text-ink-muted" aria-hidden="true" />
-                    <p className="text-sm">No jobs match the current filters.</p>
-                    <button type="button" onClick={clearFilters} className={`min-h-11 px-4 bg-surface-3 hover:bg-hairline border border-hairline-strong text-ink rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Clear filters</button>
-                  </div>
-                )}
-              </td></tr>
-            ) : paginatedJobs.map((job) => {
-              const scored = isScored(job);
-              const roleFit = roleFitOf(job);
-              const scoring = scoringIds.has(job.id);
-              const missing = placeholderFactors(job);
-              const status = statusOf(job);
-              return (
-              <tr
-                key={job.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => { if (selectMode) { setSelectedJobs(prev => { const next = new Set(prev); next.has(job.id) ? next.delete(job.id) : next.add(job.id); return next; }); } else { onViewJob(job); } }}
-                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!selectMode) onViewJob(job); } }}
-                className={`hover:bg-surface-3 transition-all duration-200 cursor-pointer group relative focus:outline-hidden focus-visible:bg-surface-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${selectedJobs.has(job.id) ? 'bg-info-soft' : ''}`}
-              >
-                <td className="px-4 sm:px-6 py-5">
-                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-info opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                  <div className="flex items-center gap-2">
-                    {selectMode && (
-                      <span className={`w-5 h-5 rounded-sm border flex items-center justify-center shrink-0 transition-all ${selectedJobs.has(job.id) ? 'bg-info border-info' : 'border-hairline-strong bg-surface-3'}`}>
-                        {selectedJobs.has(job.id) && <Check size={12} className="text-on-info" />}
-                      </span>
-                    )}
-                    <div className="font-semibold text-ink group-hover:text-info transition-colors text-base">{job.title}</div>
-                    {job.url && (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); openExternal(job.url); }}
-                        className={`text-ink-2 hover:text-info p-1 rounded-sm transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 ${FOCUS}`}
-                        title="Open original job posting"
-                        aria-label="Open original job posting"
-                      >
-                        <ExternalLink size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  <div className="text-sm text-ink-2 mt-1 flex items-center gap-2">
-                    <Briefcase size={12} aria-hidden="true" /> {job.company}
-                  </div>
-                </td>
-                <td className="px-4 sm:px-6 py-5">
-                  {scored ? (
-                    <div className="flex flex-col items-start gap-1.5">
-                      <ScoreBar score={Math.round(job.score_total || job.score || 0)} scored />
-                      {isLowData(job) && (
-                        <span
-                          title={`Low data: no ${missing.map(f => FACTOR_NAMES[f]).join(' or ')} information for this job, so those parts of the score are a neutral placeholder.`}
-                          className="px-2 py-0.5 rounded-full text-xs font-medium border border-warning-line bg-warning-soft text-warning cursor-help"
-                        >
-                          Low data
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <ScoreBar score={0} scored={false} />
-                      <button
-                        type="button"
-                        disabled={scoring}
-                        onClick={(e) => { e.stopPropagation(); handleScoreNow(job); }}
-                        className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap bg-info-soft hover:bg-info/20 text-info border border-info-line transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`}
-                      >
-                        {scoring ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Zap size={13} aria-hidden="true" />}
-                        {scoring ? 'Scoring…' : 'Score now'}
-                      </button>
-                    </div>
+      {!loading && paginatedJobs.length === 0 ? (
+        <div className="px-6 py-16 text-center">
+          {jobs.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 text-ink-2">
+              <Briefcase size={32} className="text-ink-muted" aria-hidden="true" />
+              <p className="text-sm">No jobs yet — add your first one to see it scored.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => setShowAddJob(true)} className={`min-h-11 px-4 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Add job by URL</button>
+                <button type="button" onClick={handlePollNow} className={`min-h-11 px-4 bg-surface-3 hover:bg-hairline border border-hairline-strong text-ink rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Poll for jobs</button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3 text-ink-2">
+              <Filter size={28} className="text-ink-muted" aria-hidden="true" />
+              <p className="text-sm">No jobs match the current filters.</p>
+              <button type="button" onClick={clearFilters} className={`min-h-11 px-4 bg-surface-3 hover:bg-hairline border border-hairline-strong text-ink rounded-lg text-sm font-medium transition-colors ${FOCUS}`}>Clear filters</button>
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
+      {/* Phone: one card per job instead of a sideways-scrolling table. */}
+      <ul className="md:hidden divide-y divide-hairline" aria-label="Jobs">
+        {paginatedJobs.map((job) => {
+          const scored = isScored(job);
+          const roleFit = roleFitOf(job);
+          const total = totalOf(job);
+          const lit = roleFit != null && roleFit >= TOP_MATCH_ROLE_FIT;
+          const status = statusOf(job);
+          const selected = selectedJobs.has(job.id);
+          return (
+            <li
+              key={job.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selectMode ? selected : undefined}
+              onClick={() => activateJob(job)}
+              onKeyDown={onJobKey(job)}
+              className={`flex items-start gap-2 pl-4 pr-1 py-3 cursor-pointer transition-colors hover:bg-surface-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${selected ? 'bg-info-soft' : lit ? 'bg-lit' : ''}`}
+            >
+              {selectMode && (
+                <span aria-hidden="true" className={`mt-0.5 w-5 h-5 rounded-sm border flex items-center justify-center shrink-0 ${selected ? 'bg-info border-info' : 'border-hairline-strong bg-surface-3'}`}>
+                  {selected && <Check size={12} className="text-on-info" />}
+                </span>
+              )}
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className={`text-sm leading-5 text-ink line-clamp-2 ${lit ? 'font-semibold' : 'font-medium'}`}>
+                  {job.title}
+                  {lit && <span className="sr-only"> (Top match)</span>}
+                </div>
+                <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
+                  <span className="truncate">{job.company}</span>
+                  {hasRemotePolicy(job) && (
+                    <span className="inline-flex items-center gap-1 shrink-0 capitalize"><span aria-hidden="true">·</span><MapPin size={12} aria-hidden="true" />{job.remote_policy}</span>
                   )}
-                </td>
-                <td className="px-6 py-5 hidden lg:table-cell text-sm tabular-nums">
-                  {roleFit == null
-                    ? <span className="text-ink-2" aria-label="No role fit score">—</span>
-                    : <span className="text-ink font-medium">{Math.round(roleFit)}</span>}
-                </td>
-                <td className="px-6 py-5 hidden md:table-cell tabular-nums">
-                  {(() => {
-                    const tc = job.salary_estimated_tc;
-                    const lo = job.salary_posted_min;
-                    const hi = job.salary_posted_max;
-                    if (tc) return <span className="text-sm text-success font-medium">${Math.round(tc/1000)}k</span>;
-                    if (lo && hi) return <span className="text-sm text-ink-soft">${Math.round(lo/1000)}k–${Math.round(hi/1000)}k</span>;
-                    if (hi) return <span className="text-sm text-ink-soft">${Math.round(hi/1000)}k</span>;
-                    if (lo) return <span className="text-sm text-ink-soft">${Math.round(lo/1000)}k+</span>;
-                    return <span className="text-sm text-ink-2">—</span>;
-                  })()}
-                </td>
-                <td className="px-4 sm:px-6 py-5">
-                  <Badge variant={{ saved: 'saved', applied: 'applied', screen: 'screen', interview: 'interview', offer: 'offer', rejected: 'rejected', withdrawn: 'withdrawn' }[status] || 'default'}>
-                    {status.charAt(0).toUpperCase() + status.slice(1)}
-                  </Badge>
-                </td>
-                <td className="px-6 py-5 hidden lg:table-cell">
-                  {job.remote_policy && job.remote_policy !== 'unknown' ? (
-                    <div className="text-sm text-ink-soft flex items-center gap-1.5 bg-surface-3 px-2.5 py-1 rounded-md w-fit border border-hairline capitalize">
-                      <MapPin size={14} aria-hidden="true" className={(job.remote_policy === 'remote' || job.remote_policy === 'hybrid') ? 'text-info' : 'text-ink-2'} />
-                      {job.remote_policy}
-                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  {!scored ? (
+                    <span className="inline-flex items-center gap-2">
+                      <ScoreChip scored={false} />
+                      {scoreNowButton(job, scoringIds.has(job.id))}
+                    </span>
+                  ) : roleFit == null ? (
+                    <span className="text-xs text-ink-2">Fit <span aria-label="not scored">—</span></span>
                   ) : (
-                    <span className="text-sm text-ink-2" aria-label="Location unknown">—</span>
+                    <MatchMeter score={roleFit} size="sm" showLabel />
                   )}
-                </td>
-                <td className="px-6 py-5 text-sm text-ink-2 whitespace-nowrap hidden lg:table-cell">
-                  <time dateTime={job.created_at || undefined} title={formatLocal(job.created_at)}>{formatRelative(job.created_at)}</time>
-                </td>
-                <td className="px-4 sm:px-6 py-5 text-right">
-                  <div className="relative" onClick={e => e.stopPropagation()}>
+                  {total != null && <span className="text-xs text-ink-2 tabular-nums">Overall {Math.round(total)}</span>}
+                  <SalaryText job={job} />
+                  {status !== 'saved' && <StatusText status={status} className="text-xs">{STAGE_LABELS[status] || status}</StatusText>}
+                </div>
+              </div>
+              {!selectMode && rowMenu(job, status, 'card')}
+            </li>
+          );
+        })}
+      </ul>
+
+      <table className="hidden md:table w-full text-left border-collapse">
+        <thead>
+          <tr className="border-b border-hairline text-xs text-ink-2 bg-surface-2">
+            <th scope="col" className="pl-6 pr-4 py-2.5 font-semibold">Title and company</th>
+            <th scope="col" className="px-4 py-2.5 font-semibold">Fit</th>
+            <th scope="col" className="px-4 py-2.5 font-semibold text-right">Overall</th>
+            <th scope="col" className="px-4 py-2.5 font-semibold">Salary</th>
+            <th scope="col" className="px-4 py-2.5 font-semibold">Status</th>
+            <th scope="col" className="px-4 py-2.5 font-semibold hidden lg:table-cell">Added</th>
+            <th scope="col" className="pl-2 pr-4 py-2.5 font-semibold text-right"><span className="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-hairline">
+          {paginatedJobs.map((job) => {
+            const scored = isScored(job);
+            const roleFit = roleFitOf(job);
+            const total = totalOf(job);
+            const lit = roleFit != null && roleFit >= TOP_MATCH_ROLE_FIT;
+            const missing = placeholderFactors(job);
+            const status = statusOf(job);
+            const selected = selectedJobs.has(job.id);
+            return (
+            <tr
+              key={job.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => activateJob(job)}
+              onKeyDown={onJobKey(job)}
+              className={`hover:bg-surface-3 transition-colors duration-200 cursor-pointer group focus:outline-hidden focus-visible:bg-surface-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${selected ? 'bg-info-soft' : lit ? 'bg-lit' : ''}`}
+            >
+              <td className="pl-6 pr-4 py-3 w-full max-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  {selectMode && (
+                    <span className={`w-5 h-5 rounded-sm border flex items-center justify-center shrink-0 transition-all ${selected ? 'bg-info border-info' : 'border-hairline-strong bg-surface-3'}`}>
+                      {selected && <Check size={12} className="text-on-info" />}
+                    </span>
+                  )}
+                  <div title={job.title} className={`truncate text-sm leading-5 text-ink group-hover:text-info transition-colors ${lit ? 'font-semibold' : 'font-medium'}`}>
+                    {job.title}
+                    {lit && <span className="sr-only"> (Top match)</span>}
+                  </div>
+                  {job.url && (
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === job.id ? null : job.id); }}
-                      className={`text-ink-2 hover:text-ink hover:bg-hairline-strong p-2 rounded-lg transition-all ${FOCUS}`}
-                      aria-label={`More actions for ${job.title || 'job'}`}
-                      aria-haspopup="menu"
-                      aria-expanded={openMenuId === job.id}
+                      onClick={(e) => { e.stopPropagation(); openExternal(job.url); }}
+                      className={`shrink-0 text-ink-2 hover:text-info p-0.5 rounded-sm transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 ${FOCUS}`}
+                      title="Open original job posting"
+                      aria-label="Open original job posting"
                     >
-                      <MoreVertical size={18} aria-hidden="true" />
+                      <ExternalLink size={14} aria-hidden="true" />
                     </button>
-                    <div role="menu" className={`${openMenuId === job.id ? '' : 'hidden'} absolute right-0 top-full mt-1 w-44 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)] z-50 py-1.5 text-sm`}>
-                      {job.url && (
-                        <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); openExternal(job.url); }} className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-ink focus:outline-hidden focus-visible:bg-hairline-strong flex items-center gap-2">
-                          <ExternalLink size={14} aria-hidden="true" /> Open Posting
-                        </button>
-                      )}
-                      {['applied','screen','interview'].map(s => (
-                        status !== s && (
-                          <button key={s} type="button" role="menuitem" onClick={() => { setOpenMenuId(null); handleMove(job, s); }}
-                            className="w-full text-left px-4 py-2 text-ink-soft hover:bg-hairline-strong hover:text-ink focus:outline-hidden focus-visible:bg-hairline-strong capitalize flex items-center gap-2">
-                            <Clock size={14} aria-hidden="true" /> Mark {s}
-                          </button>
-                        )
-                      ))}
-                      <button type="button" role="menuitem" onClick={async () => { setOpenMenuId(null); if (confirm('Delete this job? This cannot be undone.')) { try { await api(`/api/jobs/${job.id}`, { method: 'DELETE' }); onRefresh?.(); } catch (e) { toast('Delete failed: ' + (e.message || e)); } } }}
-                        className="w-full text-left px-4 py-2 text-danger hover:bg-danger-soft hover:text-danger focus:outline-hidden focus-visible:bg-danger-soft flex items-center gap-2 border-t border-hairline-strong mt-1">
-                        <Trash2 size={14} aria-hidden="true" /> Delete
-                      </button>
-                    </div>
+                  )}
+                </div>
+                <div className="text-xs leading-4 text-ink-2 mt-0.5 flex items-center gap-1.5 min-w-0">
+                  <span className="truncate" title={job.company}>{job.company}</span>
+                  {hasRemotePolicy(job) && (
+                    <span className="inline-flex items-center gap-1 shrink-0 capitalize">
+                      <span aria-hidden="true">·</span>
+                      <MapPin size={12} aria-hidden="true" />
+                      {job.remote_policy}
+                    </span>
+                  )}
+                </div>
+              </td>
+              <td className="px-4 py-3 whitespace-nowrap">
+                {!scored ? (
+                  <div className="flex items-center gap-2">
+                    <ScoreChip scored={false} />
+                    {scoreNowButton(job, scoringIds.has(job.id))}
                   </div>
-                </td>
-              </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                ) : roleFit == null ? (
+                  <span className="text-sm text-ink-2" aria-label="No fit score">—</span>
+                ) : (
+                  <MatchMeter score={roleFit} />
+                )}
+              </td>
+              <td className="px-4 py-3 text-right whitespace-nowrap">
+                <div className="inline-flex items-center gap-2">
+                  {isLowData(job) && lowDataTag(job, missing)}
+                  {total == null
+                    ? <span className="text-sm text-ink-2" aria-label="No overall score">—</span>
+                    : <span className="text-sm text-ink-2 tabular-nums">{Math.round(total)}</span>}
+                </div>
+              </td>
+              <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+                <SalaryText job={job} />
+              </td>
+              <td className="px-4 py-3">
+                <StatusText status={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</StatusText>
+              </td>
+              <td className="px-4 py-3 text-sm text-ink-2 whitespace-nowrap hidden lg:table-cell">
+                <time dateTime={job.created_at || undefined} title={formatLocal(job.created_at)}>{formatRelative(job.created_at)}</time>
+              </td>
+              <td className="pl-2 pr-4 py-2 text-right">
+                {rowMenu(job, status, 'row')}
+              </td>
+            </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      </>
+      )}
 
       {/* Pagination */}
       <div className="px-4 sm:px-6 py-4 border-t border-hairline flex items-center justify-between gap-3 bg-surface-2">

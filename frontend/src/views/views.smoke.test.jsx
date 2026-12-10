@@ -43,14 +43,32 @@ describe('DashboardView smoke', () => {
   it('renders legacy jobs without the new fields', () => {
     const html = renderToString(<DashboardView onViewJob={noop} jobs={LEGACY_JOBS} onRefresh={noop} />);
     expect(html).toContain('Staff Engineer');
-    expect(html).toContain('Role fit');
+    expect(html).toContain('>Fit<');
+    expect(html).toContain('>Overall<');
+    expect(html).not.toContain('Location');
     expect(html).toContain('Score now');
     expect(html).not.toContain('Low data');
     for (const label of ['Top matches', 'Follow-ups due', 'Not scored', 'Needs data']) expect(html).toContain(label);
     expect(html).toMatch(/aria-pressed="true"[^>]*>All/);
   });
 
-  it('renders jobs with the new fields, including the Low data tag', () => {
+  it('leads with Fit: sorted by fit, strong fits lit, Overall as a plain number', () => {
+    const jobs = [
+      { ...LEGACY_JOBS[0], id: 21, title: 'High Overall Low Fit', score_total: 95, score_role_fit: 55 },
+      { ...LEGACY_JOBS[0], id: 22, title: 'Strong Fit Role', score_total: 70, score_role_fit: 82 },
+    ];
+    const html = renderToString(<DashboardView onViewJob={noop} jobs={jobs} onRefresh={noop} />);
+    expect(html).toContain('Fit, highest first');
+    // The table body lists the strong fit first even though its overall is lower.
+    const tbody = html.slice(html.indexOf('<tbody'));
+    expect(tbody.indexOf('Strong Fit Role')).toBeLessThan(tbody.indexOf('High Overall Low Fit'));
+    expect(html).toContain('aria-label="Fit 82 of 100"');
+    expect(html).toContain('bg-lit');
+    expect(html).toContain('(Top match)');
+    expect(html).not.toContain('shadow-[0_0_10px');
+  });
+
+    it('renders jobs with the new fields, including the Low data tag', () => {
     const html = renderToString(<DashboardView onViewJob={noop} jobs={NEW_JOBS} onRefresh={noop} />);
     expect(html).toContain('Low data');
     expect(html).toContain('Applied Role');

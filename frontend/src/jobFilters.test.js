@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BOARD_SAVED_LIMIT, addDays, boardColumns, companyOptions, dateOnly, filterJobs,
   isFollowUpDue, isLowData, localISODate, matchesView, needsData, placeholderFactors,
-  roleFitOf, sortJobs, statusOf, statusPatch, viewCounts,
+  roleFitOf, sortJobs, statusOf, statusPatch, viewCounts, DEFAULT_SORT, SORT_OPTIONS,
 } from './jobFilters';
 
 const TODAY = '2026-12-09';
@@ -120,15 +120,21 @@ describe('saved views', () => {
 
 describe('sortJobs', () => {
   it('sorts by total score with unscored jobs last', () => {
-    expect(ids(sortJobs(JOBS, { sortBy: 'Score' }))).toEqual([2, 1, 3, 6, 5, 4]);
+    expect(ids(sortJobs(JOBS, { sortBy: 'Overall' }))).toEqual([2, 1, 3, 6, 5, 4]);
   });
   it('sorts by role fit with unscored jobs last', () => {
-    expect(ids(sortJobs(JOBS, { sortBy: 'Role fit' }))).toEqual([3, 1, 5, 6, 2, 4]);
+    expect(ids(sortJobs(JOBS, { sortBy: 'Fit' }))).toEqual([3, 1, 5, 6, 2, 4]);
   });
   it('keeps an unscored job last even when its placeholder number is high', () => {
     const jobs = [unscored({ id: 'u', score_total: 99, score_role_fit: 99 }), scored({ id: 's', score_total: 10, score_role_fit: 10 })];
-    expect(ids(sortJobs(jobs, { sortBy: 'Score' }))).toEqual(['s', 'u']);
-    expect(ids(sortJobs(jobs, { sortBy: 'Role fit' }))).toEqual(['s', 'u']);
+    expect(ids(sortJobs(jobs, { sortBy: 'Overall' }))).toEqual(['s', 'u']);
+    expect(ids(sortJobs(jobs, { sortBy: 'Fit' }))).toEqual(['s', 'u']);
+  });
+  it('defaults to Fit, highest first', () => {
+    expect(DEFAULT_SORT).toBe('Fit');
+    expect(SORT_OPTIONS[0]).toEqual({ value: 'Fit', label: 'Fit, highest first' });
+    expect(SORT_OPTIONS.map((o) => o.value)).toEqual(['Fit', 'Overall', 'Date']);
+    expect(ids(sortJobs(JOBS))).toEqual(ids(sortJobs(JOBS, { sortBy: 'Fit' })));
   });
   it('sorts by date, newest first', () => {
     expect(ids(sortJobs(JOBS, { sortBy: 'Date' }))).toEqual([4, 2, 3, 6, 1, 5]);
@@ -139,11 +145,11 @@ describe('sortJobs', () => {
       scored({ id: 'b', score_total: 60, salary_posted_max: 200000 }),
       scored({ id: 'c', score_total: 95 }),
     ];
-    expect(ids(sortJobs(jobs, { sortBy: 'Score', sortSalary: true }))).toEqual(['b', 'c', 'a']);
+    expect(ids(sortJobs(jobs, { sortBy: 'Overall', sortSalary: true }))).toEqual(['b', 'c', 'a']);
   });
   it('does not mutate its input', () => {
     const before = ids(JOBS);
-    sortJobs(JOBS, { sortBy: 'Role fit' });
+    sortJobs(JOBS, { sortBy: 'Fit' });
     expect(ids(JOBS)).toEqual(before);
   });
 });

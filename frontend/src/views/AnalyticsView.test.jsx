@@ -73,7 +73,7 @@ describe('AnalyticsView', () => {
     expect(html).toContain('Detect from descriptions');
 
     expect(html).toContain('12 real, 3 placeholder (80% real)');
-    expect(html).toContain('aria-label="Role fit 60-79: 5 jobs"');
+    expect(html).toContain('aria-label="Fit 60-79: 5 jobs"');
     expect(html).toContain('aria-label="incident response: 9 jobs"');
     expect(html).toContain('bg-warning');
     expect(html).toContain('14 different gap phrases');

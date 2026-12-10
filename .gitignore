@@ -66,3 +66,6 @@ frontend/dist/
 
 # Local assistant and editor state
 .claude/
+
+# Local settings of the impeccable design-check plugin
+.impeccable/

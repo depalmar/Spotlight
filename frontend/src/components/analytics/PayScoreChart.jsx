@@ -11,8 +11,8 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const CONTROL = `h-11 rounded-lg bg-surface-2 border border-hairline-strong px-3 text-sm text-ink ${FOCUS}`;
 
 const X_MODES = [
-  { id: 'score', label: 'Total score', axis: 'Total match score (out of 100)' },
-  { id: 'roleFit', label: 'Role fit', axis: 'Role fit (out of 100)' },
+  { id: 'roleFit', label: 'Fit', axis: 'Fit (out of 100)' },
+  { id: 'score', label: 'Overall', axis: 'Overall score (out of 100)' },
 ];
 const REMOTE_LABELS = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site', unknown: 'Unknown' };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
@@ -68,7 +68,7 @@ const JobRows = ({ jobs, onOpenJob }) => (
           </span>
           <span className="shrink-0 text-right text-xs text-ink-2 tabular-nums">
             <span className="block text-sm text-ink">{payText(j)}</span>
-            Total {j.total} · Fit {j.roleFit}
+            Fit {j.roleFit} · Overall {j.total}
           </span>
         </>
       );
@@ -89,7 +89,7 @@ const JobRows = ({ jobs, onOpenJob }) => (
 );
 
 /**
- * Pay against match score, with filters and drill-down.
+ * Pay against fit (or the overall score), with filters and drill-down.
  * - Jobs sharing a score and pay are one dot sized by how many there are.
  * - Filters (company, remote policy, status) and the horizontal measure sit in one row above the plot.
  * - Clicking a dot lists its jobs below; each row opens the job. With nothing
@@ -99,7 +99,7 @@ const JobRows = ({ jobs, onOpenJob }) => (
  */
 const PayScoreChart = ({ points, onOpenJob }) => {
   const uid = useId();
-  const [xMode, setXMode] = useState('score');
+  const [xMode, setXMode] = useState('roleFit');
   const c = useCssVars(CHART_VARS);
   const AXIS = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 12 }, tickLine: false };
   const [filters, setFilters] = useState({ company: 'all', remote: 'all', status: 'all' });

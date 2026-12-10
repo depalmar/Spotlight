@@ -9,8 +9,10 @@
   text-info, bg-danger-soft, bg-status-applied, ...). `inline` makes the
   utilities reference the var() directly so they follow the active theme.
 
-  Amber (accent) marks only what matters most: the primary action, top
-  matches, the next action, the logo. Info blue is for links, selection, focus.
+  Amber (accent) marks only what matters most: match strength (the Fit
+  meter), the primary button and the next action. Warning has its own
+  orange hue so it never reads as a match. Info blue is for links,
+  selection, focus.
 */
 @theme inline {
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -74,6 +76,22 @@
   --color-status-rejected-ink: var(--status-rejected-ink);
   --color-status-withdrawn: var(--status-withdrawn);
   --color-status-withdrawn-ink: var(--status-withdrawn-ink);
+
+  /* Status dots (table and board): the stage colour, readable on any surface. */
+  --color-status-applied-dot: var(--status-applied-dot);
+  --color-status-screen-dot: var(--status-screen-dot);
+  --color-status-interview-dot: var(--status-interview-dot);
+  --color-status-offer-dot: var(--status-offer-dot);
+  --color-status-rejected-dot: var(--status-rejected-dot);
+  --color-status-withdrawn-dot: var(--status-withdrawn-dot);
+
+  /* Fit meter: one amber hue, brighter = stronger fit (weak < 60, good 60-69, strong 70+). */
+  --color-meter-track: var(--meter-track);
+  --color-meter-weak: var(--meter-weak);
+  --color-meter-good: var(--meter-good);
+  --color-meter-strong: var(--meter-strong);
+  /* Soft amber wash behind a strong-fit (70+) row or card. */
+  --color-lit: var(--lit);
 }
 
 /*
@@ -106,7 +124,7 @@
   --on-info: #0e1526;
   --success: #7bd88f;
   --on-success: #0e1526;
-  --warning: #f2b544;
+  --warning: #ff8a4c; /* 6.91:1 surface, 5.22:1 surface-3, 5.70:1 on its 12% tint */
   --danger: #f08a9a;
   --on-danger: #0e1526;
 
@@ -127,6 +145,22 @@
   --status-rejected-ink: #0e1526;
   --status-withdrawn: #a3abbf;
   --status-withdrawn-ink: #0e1526;
+
+  --status-applied-dot: var(--status-applied);
+  --status-screen-dot: var(--status-screen);
+  --status-interview-dot: var(--status-interview);
+  --status-offer-dot: var(--status-offer);
+  --status-rejected-dot: var(--status-rejected);
+  --status-withdrawn-dot: var(--status-withdrawn);
+
+  /* Dim amber for a weak fit, full amber for a strong one. weak is 1.84:1
+     against the track so the bar stays visible; the number carries the value. */
+  --meter-track: #26345a;
+  --meter-weak: #6e5a32;
+  --meter-good: #c0913d;
+  --meter-strong: #ffc65e;
+  --lit: color-mix(in srgb, var(--accent) 9%, transparent);
+  --lit-soft: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 :root[data-theme='light'] {
@@ -152,7 +186,7 @@
   --on-info: #ffffff;
   --success: #1a6e33;
   --on-success: #ffffff;
-  --warning: #845600;
+  --warning: #a8430a; /* 6.05:1 white, 5.02:1 surface-3, 5.05:1 on its 12% tint */
   --danger: #b3263e;
   --on-danger: #ffffff;
 
@@ -173,6 +207,22 @@
   --status-rejected-ink: #7a1a2c;
   --status-withdrawn: #e6eaf2;
   --status-withdrawn-ink: #4f5a73;
+
+  /* Mid-tone dots so the stages are told apart on white (the chip inks are near-black). */
+  --status-applied-dot: #2f6fe0;
+  --status-screen-dot: #0e9aa0;
+  --status-interview-dot: #7a5af5;
+  --status-offer-dot: #1f9d4a;
+  --status-rejected-dot: #d0394f;
+  --status-withdrawn-dot: #6b7591;
+
+  /* On white the strong end is the deepest, most saturated amber. */
+  --meter-track: #e6eaf2;
+  --meter-weak: #ecd08a;
+  --meter-good: #edb23f;
+  --meter-strong: #e39a00;
+  --lit: color-mix(in srgb, var(--accent) 10%, transparent);
+  --lit-soft: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
 /* Tinted panel backgrounds and borders, derived from each semantic colour. */
@@ -291,4 +341,10 @@ html {
   --tw-prose-pre-bg: var(--surface-2);
   --tw-prose-th-borders: var(--border-strong);
   --tw-prose-td-borders: var(--border);
+}
+
+/* Board card with a strong fit (70+): a fainter version of the row wash,
+   layered over the card's own surface. */
+.card-lit {
+  background-image: linear-gradient(var(--lit-soft), var(--lit-soft));
 }

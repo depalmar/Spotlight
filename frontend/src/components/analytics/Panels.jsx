@@ -1,5 +1,9 @@
 import { AlertTriangle } from 'lucide-react';
 import { CONCENTRATION_THRESHOLD, formatDays, plural } from '../../analyticsData';
+import { meterFillClass } from '../../meter';
+
+// A histogram bucket like "60-79" takes the Fit meter colour of its lower bound.
+const fitBucketClass = (bucket) => meterFillClass(parseInt(String(bucket), 10));
 
 export const Panel = ({ title, hint, children, className = '' }) => (
   <section className={`p-6 bg-surface border border-hairline rounded-xl flex flex-col ${className}`}>
@@ -71,21 +75,22 @@ export const ConfidencePanel = ({ rows, footer = null }) => (
   </Panel>
 );
 
-// b. Role fit distribution
+// b. Fit distribution (the Fit meter's amber scale)
 const CHART_HEIGHT = 160;
 
 export const RoleFitPanel = (props) => (
   <ScoreBucketsPanel
-    title="Role fit"
+    title="Fit"
     hint="How well scored jobs match your profile, from 0 to 100."
-    emptyText="No jobs have a role fit score yet."
-    listLabel="Jobs by role fit score range"
-    barLabel="Role fit"
+    emptyText="No jobs have a fit score yet."
+    listLabel="Jobs by fit score range"
+    barLabel="Fit"
+    barClassFor={fitBucketClass}
     {...props}
   />
 );
 
-export const ScoreBucketsPanel = ({ buckets, title, hint, emptyText, listLabel, barLabel }) => (
+export const ScoreBucketsPanel = ({ buckets, title, hint, emptyText, listLabel, barLabel, barClassFor = () => 'bg-ink-2' }) => (
   <Panel title={title} hint={hint}>
     {!buckets ? (
       <EmptyNote>{NOT_AVAILABLE}</EmptyNote>
@@ -103,7 +108,7 @@ export const ScoreBucketsPanel = ({ buckets, title, hint, emptyText, listLabel, 
               style={{ height: `${CHART_HEIGHT}px` }}
             >
               <div
-                className="w-full bg-info rounded-t-sm"
+                className={`w-full rounded-t-sm ${barClassFor(b.bucket)}`}
                 style={{ height: b.count > 0 ? `${Math.max(3, Math.round((b.heightPct / 100) * CHART_HEIGHT))}px` : '0px' }}
               />
             </div>
@@ -242,7 +247,7 @@ export const CoveragePanel = ({ coverage }) => (
 const score = (v) => (v === null ? '—' : v);
 
 export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
-  <Panel title="Top matches to act on" hint="Your best role fits that are still open to act on.">
+  <Panel title="Top matches to act on" hint="Your best fits that are still open to act on.">
     {!available ? (
       <EmptyNote>{NOT_AVAILABLE}</EmptyNote>
     ) : rows.length === 0 ? (
@@ -253,8 +258,8 @@ export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
           <thead>
             <tr className="text-xs text-ink-2 border-b border-hairline">
               <th scope="col" className="pb-2 font-medium">Job</th>
-              <th scope="col" className="pb-2 px-3 font-medium text-right whitespace-nowrap">Role fit</th>
-              <th scope="col" className="pb-2 px-3 font-medium text-right">Total</th>
+              <th scope="col" className="pb-2 px-3 font-medium text-right whitespace-nowrap">Fit</th>
+              <th scope="col" className="pb-2 px-3 font-medium text-right">Overall</th>
               <th scope="col" className="pb-2 pl-3 font-medium">Remote</th>
             </tr>
           </thead>
