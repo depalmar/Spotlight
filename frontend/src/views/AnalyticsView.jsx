@@ -161,45 +161,53 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         )}
       </Panel>
 
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
-        <ConfidencePanel
-          rows={shapeConfidence(data)}
-          footer={<CompanyDataAction missing={Number(data?.confidence?.company?.placeholder) || 0} onRefresh={onRefresh} />}
-        />
-        <RoleFitPanel jobs={jobList} onOpenJob={onOpenJob} />
-        <OverallMakeupPanel jobs={jobList} names={factorNames} />
-        <SkillsPanel
-          title="Skills employers match you on"
-          hint="Skills from your profile that show up most in the jobs you have scored."
-          rows={skills?.matched || []}
-          available={Boolean(skills)}
-          emptyText="No matched skills yet. Score some jobs to see them."
-          barClass="bg-info"
-          listLabel="Matched skills by number of jobs"
-          kind="matched"
-          scored={skills?.scored ?? null}
-          strongTotal={fit.strong}
-          jobsById={jobsById}
-          onOpenJob={onOpenJob}
-        />
-        <SkillsPanel
-          title="Gaps that keep coming up"
-          hint="Skills job descriptions ask for that your profile does not show."
-          rows={skills?.gaps || []}
-          available={Boolean(skills)}
-          emptyText="No repeated gaps found."
-          barClass="bg-warning"
-          listLabel="Skill gaps by number of jobs"
-          kind="gaps"
-          scored={skills?.scored ?? null}
-          strongTotal={fit.strong}
-          distinctGapPhrases={skills?.distinctGapPhrases ?? null}
-          jobsById={jobsById}
-          onOpenJob={onOpenJob}
-        />
-        <PipelinePanel funnel={shapeFunnel(data)} />
-        <CoveragePanel coverage={coverage} summary={coverageSummary(coverage, jobList, header.total)} />
-        <AiExposurePanel summary={shapeAiRisk(data)} onRefresh={onRefresh} />
+      {/* Masonry: two independent columns, so every panel keeps its natural height
+          and opening a drill-down never stretches or moves a neighbour. DOM order
+          is reading order (left column, then right; one column on narrow screens):
+          the most useful panels first. */}
+      <div data-testid="analytics-panels" className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div data-testid="analytics-column" className="flex flex-col gap-6 min-w-0">
+          <RoleFitPanel jobs={jobList} onOpenJob={onOpenJob} />
+          <SkillsPanel
+            title="Skills employers match you on"
+            hint="Skills from your profile that show up most in the jobs you have scored."
+            rows={skills?.matched || []}
+            available={Boolean(skills)}
+            emptyText="No matched skills yet. Score some jobs to see them."
+            barClass="bg-info"
+            listLabel="Matched skills by number of jobs"
+            kind="matched"
+            scored={skills?.scored ?? null}
+            strongTotal={fit.strong}
+            jobsById={jobsById}
+            onOpenJob={onOpenJob}
+          />
+          <SkillsPanel
+            title="Gaps that keep coming up"
+            hint="Skills job descriptions ask for that your profile does not show."
+            rows={skills?.gaps || []}
+            available={Boolean(skills)}
+            emptyText="No repeated gaps found."
+            barClass="bg-warning"
+            listLabel="Skill gaps by number of jobs"
+            kind="gaps"
+            scored={skills?.scored ?? null}
+            strongTotal={fit.strong}
+            distinctGapPhrases={skills?.distinctGapPhrases ?? null}
+            jobsById={jobsById}
+            onOpenJob={onOpenJob}
+          />
+        </div>
+        <div data-testid="analytics-column" className="flex flex-col gap-6 min-w-0">
+          <PipelinePanel funnel={shapeFunnel(data)} />
+          <OverallMakeupPanel jobs={jobList} names={factorNames} />
+          <AiExposurePanel summary={shapeAiRisk(data)} onRefresh={onRefresh} />
+          <CoveragePanel coverage={coverage} summary={coverageSummary(coverage, jobList, header.total)} />
+          <ConfidencePanel
+            rows={shapeConfidence(data)}
+            footer={<CompanyDataAction missing={Number(data?.confidence?.company?.placeholder) || 0} onRefresh={onRefresh} />}
+          />
+        </div>
       </div>
 
       <div>
