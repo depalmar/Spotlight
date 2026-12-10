@@ -45,7 +45,9 @@ def test_enriches_jobs_without_company_data_and_rescores_without_ai(client):
     ids = [_job("Acme", 1), _job("Acme", 2), _job("Globex", 3)]
     calls: list[str] = []
 
-    def fake_enrich(job):
+    def fake_enrich(job, **kwargs):
+        # The bulk run keeps company fields only, so it never asks for a salary search.
+        assert kwargs == {"salary": False}
         calls.append(job["company"])
         # A salary estimate for one role must not be applied by the bulk run.
         return {"company_glassdoor_rating": 4.5, "company_headcount_trend": "growing", "salary_estimated_tc": 300000}
@@ -74,14 +76,14 @@ def test_estimate_counts_companies_not_jobs(client):
     with patch("modules.search.search_is_configured", return_value=True):
         est = client.get("/api/jobs/enrich-all/estimate").json()
     assert est["jobs"] == 3 and est["companies"] == 2
-    assert est["companies_to_look_up"] == 2 and est["ai_calls_est"] == 2 and est["searches_est"] == 8
+    assert est["companies_to_look_up"] == 2 and est["ai_calls_est"] == 2 and est["searches_est"] == 12  # 6 per company
     assert est["search_configured"] is True
 
 
 def test_one_failure_does_not_stop_the_run(client):
     _job("Acme", 1), _job("Globex", 2)
 
-    def flaky(job):
+    def flaky(job, **_kwargs):
         if job["company"] == "Acme":
             raise RuntimeError("search down")
         return {"company_glassdoor_rating": 4.0}

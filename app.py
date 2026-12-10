@@ -1370,15 +1370,16 @@ def _render_company_intel(job: dict) -> None:
     if extended.get("competitors"):
         st.markdown('<div class="section-header">Competitors</div>', unsafe_allow_html=True)
         competitors = extended["competitors"] if isinstance(extended["competitors"], list) else []
-        st.markdown(" · ".join(_code_chip(c) for c in competitors[:20]))
+        names = [n for n in (_intel_text(c, "name") for c in competitors[:20]) if n]
+        st.markdown(" · ".join(_code_chip(n) for n in names))
     if extended.get("recent_news"):
         st.markdown('<div class="section-header">Recent News</div>', unsafe_allow_html=True)
         for item in _as_list(extended["recent_news"])[:20]:
-            st.markdown(f"- {one_line(item, 400)}")
+            st.markdown(f"- {one_line(_intel_text(item, 'headline'), 400)}")
     if extended.get("risk_flags"):
         st.markdown('<div class="section-header">Risk Flags</div>', unsafe_allow_html=True)
         for flag in _as_list(extended["risk_flags"])[:20]:
-            st.warning(f"⚠️ {one_line(flag, 400)}")
+            st.warning(f"⚠️ {one_line(_intel_text(flag, 'text'), 400)}")
 
 
 def _parse_company_notes(job: dict) -> dict:
@@ -1391,6 +1392,14 @@ def _parse_company_notes(job: dict) -> dict:
             return {}
         return parsed if isinstance(parsed, dict) else {}
     return {}
+
+
+def _intel_text(item: object, key: str) -> str:
+    """Text of a company-intel list item: older records hold strings, newer ones objects."""
+    if isinstance(item, str):
+        return item
+    value = item.get(key) if isinstance(item, dict) else None
+    return value if isinstance(value, str) else ""
 
 
 def _as_list(value: object) -> list:

@@ -543,31 +543,73 @@ def api_rescore_job(job_id: int) -> dict[str, Any]:
 
 
 @app.post("/api/jobs/{job_id}/enrich")
-def api_enrich_job(job_id: int) -> dict[str, Any]:
+def api_enrich_job(job_id: int, refresh: bool = False) -> dict[str, Any]:
+    """Look up company intel for a job (spends web-search and AI credits, so POST only).
+
+    A company looked up in the last 7 days comes from the cache at no cost;
+    ``?refresh=true`` skips the cache and needs a web search key. One lookup is
+    ``SEARCHES_PER_COMPANY`` searches (+1 salary search when the posting has no
+    salary) and one AI call. The job is then re-scored WITHOUT AI: company data
+    does not change role fit.
+    """
     job = db.get_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
+    from modules.search import search_is_configured
+    if refresh and not search_is_configured():
+        raise HTTPException(
+            status_code=400,
+            detail="Add a web search key (Brave, Tavily or Serper) in Settings to refresh company data from the web.",
+        )
 
     try:
         from modules.enrichment import enrich_job
-        from modules.scorer import score_job
+        from modules.scorer import rescore_without_ai
 
-        result = enrich_job(job)
+        result = enrich_job(job, refresh=refresh)
         if result:
             db.update_job(job_id, **result)
             db.log_activity(job_id, "enriched", f"Company intel fetched for {job['company']}")
 
-            # Rescore after enriching
             updated = db.get_job(job_id)
-            new_scores = score_job(updated)
+            new_scores = rescore_without_ai(updated)
             db.update_job(job_id, **new_scores)
             db.log_activity(job_id, "scored", f"Re-scored with intel: {new_scores['score_total']}")
 
-            return {"status": "success", "message": "Enriched successfully", "job": db.get_job(job_id)}
+            return {"status": "success", "message": "Enriched successfully", "job": _job_out(db.get_job(job_id))}
         else:
             return {"status": "no_data", "message": "No enrichment data found"}
     except Exception as e:
         raise _server_error(e) from e
+
+
+@app.get("/api/jobs/{job_id}/company-intel")
+def api_company_intel(job_id: int) -> dict[str, Any]:
+    """The Company intel tab: validated intel, sources, pipeline competitors and the comparison.
+
+    Read-only and free: no search or AI call. Older records come back in the same
+    shape with ``basis: "legacy"`` and no sources.
+    """
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    from modules.company_intel import intel_view
+    from modules.enrichment import SEARCHES_PER_COMPANY
+    from modules.search import search_is_configured
+
+    enriched_at = next(
+        (row.get("created_at") for row in db.get_activity_log(job_id, limit=200) if row.get("action") == "enriched"),
+        None,
+    )
+    view = intel_view(job, db.get_all_jobs(), enriched_at=enriched_at)
+    configured = bool(search_is_configured())
+    view["search_configured"] = configured
+    view["refresh_cost"] = {
+        "searches": SEARCHES_PER_COMPANY if configured else 0,
+        "salary_search": configured and not (job.get("salary_posted_min") or job.get("salary_posted_max")),
+        "ai_calls": 1,
+    }
+    return view
 
 _enrich_state: dict[str, Any] = {}
 
@@ -591,7 +633,7 @@ def _enrich_targets() -> list[dict[str, Any]]:
 async def api_enrich_all_estimate() -> dict[str, Any]:
     """How much work a bulk company-data run would be. Company data is cached per
     company, so the cost is per company that still needs a lookup, not per job."""
-    from modules.enrichment import _get_cached
+    from modules.enrichment import SEARCHES_PER_COMPANY, _get_cached
     from modules.search import search_is_configured
 
     jobs = _enrich_targets()
@@ -601,7 +643,7 @@ async def api_enrich_all_estimate() -> dict[str, Any]:
         "jobs": len(jobs),
         "companies": len(companies),
         "companies_to_look_up": len(uncached),
-        "searches_est": len(uncached) * 4,
+        "searches_est": len(uncached) * SEARCHES_PER_COMPANY,
         "ai_calls_est": len(uncached),
         "search_configured": bool(search_is_configured()),
     }
@@ -638,7 +680,7 @@ async def api_enrich_all() -> dict[str, Any]:
             try:
                 # Company-level fields only: a cached company hit carries no salary,
                 # and salary found for one role must not be copied to another.
-                result = {k: v for k, v in (enrich_job(job) or {}).items() if k.startswith("company_")}
+                result = {k: v for k, v in (enrich_job(job, salary=False) or {}).items() if k.startswith("company_")}
                 if result:
                     db.update_job(job["id"], **result)
                     fresh = db.get_job(job["id"])
