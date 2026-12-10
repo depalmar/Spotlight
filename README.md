@@ -15,7 +15,7 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **Company Intelligence** -- Automatic enrichment via web search (Brave / Tavily / Serper) with AI analysis (Glassdoor, headcount, funding, risk flags)
 - **Resume Tailoring** -- AI generates tailored summaries, priority skills, talking points, and application strategy per job
 - **Cover Letter Generation** -- AI-written cover letters personalized to each role and company
-- **Interview Prep** -- AI-generated behavioral, technical, and company-fit questions based on the JD and your resume
+- **Interview Prep** -- AI-generated behavioral, technical, and company-fit questions based on the JD and your resume; copy them as Markdown or download them as `.md` or `.docx` (`GET /api/jobs/{id}/interview-prep.docx`, no AI)
 - **Interview Practice** -- A mock interview for a chosen job, in the chat: the AI plays the interviewer, asks six questions one at a time, gives short feedback after each answer, then a summary with three things to practise
 - **Pipeline Chat** -- AI career strategist that answers questions about your pipeline, skill gaps, and next actions, with a library of saved prompts and a history of past conversations (kept in your browser, up to 50)
 - **Automated Polling** -- Scheduled job discovery via pluggable web search (Brave / Tavily / Serper) and direct ATS feeds (Greenhouse, Lever, Ashby, Workday)
@@ -163,7 +163,7 @@ Model defaults were last updated in Dec 2026. The choices offered in Settings li
 
 ### Candidate Profile (`candidate_profile.json`)
 
-Defines your skills, target titles, and preferred regions for scoring. See `candidate_profile.example.json` for the full schema.
+Defines your skills, target titles, preferred regions and work arrangement for scoring. See `candidate_profile.example.json` for the full schema. `work_arrangement` is `remote_only`, `remote_or_hybrid` (the default, also used when the field is missing) or `any`; set it under **Settings → Profile** or in the setup wizard.
 
 ### Ranking (`ranking_config.json`, optional)
 
@@ -221,10 +221,24 @@ Every job gets two numbers. **Fit** is the AI's judgement of how well the role m
 
 | Factor | Default Weight | Description |
 |-------|----------------|-------------|
-| Remote Policy | 40% | Remote > hybrid > onsite (preferred regions boost) |
+| Remote Policy | 40% | Remote > hybrid > onsite, set by your work arrangement (table below) |
 | Role Fit | 30% | AI-analyzed skill match against your profile |
 | Company Health | 20% | Glassdoor rating, headcount trend, funding |
 | Compensation | 10% | Salary relative to your target range |
+
+The remote score depends on the **work arrangement** in your profile (**Settings → Profile**):
+
+| Job is | Remote or hybrid (default) | Remote only | Any |
+|--------|----------------------------|-------------|-----|
+| Remote | 100 | 100 | 100 |
+| Hybrid in a preferred region | 60 | 15 | 85 |
+| Hybrid elsewhere | 60 | 15 | 60 |
+| Onsite in a preferred region | 40 | 0 | 80 |
+| Onsite elsewhere | 10 | 0 | 10 |
+| Onsite, location unknown | 25 | 0 | 25 |
+| Remote policy unknown | 50 | 50 | 50 |
+
+Preferred regions are matched case-insensitively against the job's location and are not used with Remote only. Remote only also turns the dashboard's "Remote only" filter on by default (you can still turn it off), and polling skips new results that are clearly onsite, so no AI is spent on them. Changing the arrangement or your regions re-scores every job without AI.
 
 Role fit is an AI score weighed by the `role_fit_criteria` list in `candidate_profile.json` (editable under **Settings → Profile & Role Preferences → Role Fit Criteria**): each entry is a criterion plus a weight, and weights are scaled to sum to 100. Without that field the generic default is core skills 50%, title/seniority 25%, leadership/scope 25%. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
 
@@ -352,7 +366,7 @@ Each job has an ATS check and an optional "stronger bullets" pass.
 - **ATS check (no AI).** `GET /api/jobs/{id}/ats` compares the résumé for that job with the posting and returns a 0-100 score, the posting keywords found and not found in the résumé, and pass/fail format and section checks. `GET /api/resume/ats` runs the format and section checks on the master résumé alone.
 - **Score.** `round(0.60 x keyword match + 0.25 x format checks passed + 0.15 x section checks passed)`. With no job description the keyword part is dropped: `round(0.60 x format + 0.40 x sections)`. Keywords come from the job's `tech_stack` and short `requirements` entries plus skill-like and repeated terms in the description; a keyword counts when it (or a known alias such as `k8s` for `Kubernetes`) appears as whole words in the résumé. The score is Spotlight's own checklist, not a prediction of any employer's system. Details: `modules/ats.py`.
 - **.docx output.** The generated résumé is a single column of plain paragraphs: no tables, text boxes, images, page header or footer; contact details in the body; Calibri 10 pt (headings 12 pt, name 16 pt); standard section headings; dates written as `MM/YYYY`. `GET /api/jobs/{id}/ats-resume.docx` downloads it as `First_Last_Resume.docx`.
-- **Stronger bullets (AI, opt-in).** `POST /api/jobs/{id}/resume-suggestions` proposes rewordings of existing bullets. The model may not add facts; a validator drops any suggestion that introduces a number, tool or name that is not already in your résumé. Where a metric would help, the suggestion carries a placeholder such as `[X%]` for you to fill in. Nothing is applied until you accept it; accepted wording is stored per job (`resume_overrides` table, `GET`/`PUT /api/jobs/{id}/resume-overrides`) and never written to `master_resume.json`. Export is blocked while a placeholder remains.
+- **Stronger bullets (AI, opt-in).** `POST /api/jobs/{id}/resume-suggestions` proposes rewordings of existing bullets. The model may not add facts; a validator drops any suggestion that introduces a number, tool or name that is not already in your résumé. The model prefers wording that conveys impact without a number ("cut triage time noticeably"); only when a number is the point of the bullet does it leave one placeholder such as `[X%]` (a suggestion with two or more is dropped). On the job page each placeholder is a small input inside the bullet: what you type replaces the whole token, brackets included, or "Use without a number" removes it with the article or preposition in front of it. Nothing is applied until you accept it; accepted wording is stored per job (`resume_overrides` table, `GET`/`PUT /api/jobs/{id}/resume-overrides`), never contains square brackets (the `PUT` refuses them) and is never written to `master_resume.json`. Export is blocked while an older accepted rewrite still holds a placeholder.
 - **Tailoring** still only rewrites the summary and reorders existing bullets and skills.
 
 ATS guidance adapted from [ResumeSkills](https://github.com/Paramchoudhary/ResumeSkills) (MIT). The skill files are vendored unmodified in `vendor/resume-skills/` at a pinned commit together with their MIT licence, and stay MIT; update them with `python scripts/update_resume_skills.py`. They are used as reference text inside AI system prompts, below which Spotlight's own rules take precedence.
