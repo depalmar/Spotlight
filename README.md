@@ -156,11 +156,19 @@ The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Stre
 
 ### Docker
 
+Docker Compose mounts `.env` and the three JSON files from [Advanced: configure with files](#advanced-configure-with-files), so create them first and set one AI key in `.env`:
+
 ```bash
+cp .env.example .env
+cp candidate_profile.example.json candidate_profile.json
+cp master_resume.example.json master_resume.json
+cp search_config.example.json search_config.json
 docker compose up --build
 ```
 
-The dashboard will be available at `http://localhost:8501` and the webhook at `http://localhost:8001`. Both ports are published on `127.0.0.1` only, and the container runs as an unprivileged user (uid 1000; build with `--build-arg APP_UID=$(id -u)` if your user id differs and `./data` is not writable).
+Without `.env`, Compose stops with `env file ... not found`. Without the JSON files, Docker creates empty folders with those names; delete the folders, copy the files and start again. The container reads the JSON files read-only and takes `.env` as its environment, so change settings in these files on your machine rather than in the app, and run `docker compose up -d --force-recreate` after editing `.env`.
+
+The image runs the Streamlit dashboard at `http://localhost:8501` and the API at `http://localhost:8001` (the React UI is not in the image). To load the demo data, run `docker compose exec spotlight python seed_demo.py`. Both ports are published on `127.0.0.1` only, and the container runs as an unprivileged user (uid 1000; build with `--build-arg APP_UID=$(id -u)` if your user id differs and `./data` is not writable).
 
 ## Configuration
 
