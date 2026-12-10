@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useEffectEvent, useRef } from 'react';
 import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks, FolderOpen, Route } from 'lucide-react';
 import { ErrorBoundary, Button } from './components/ui';
 import { API_BASE, api, toast } from './lib';
 import { errorText } from './errors';
 import { nextSetupStep, onboardingDoneCount, ONBOARDING_FLAGS, scoresProvisional } from './resumeForm';
 import { activeRanking } from './ranking';
+import { JOB_VIEW, buildHash, dashboardRoute, jobRoute, parseHash, viewRoute } from './routes';
 import Toaster from './components/Toaster';
 import { Logo } from './components/Logo';
 import Sidebar from './components/Sidebar';
@@ -22,9 +23,21 @@ import OnboardingView from './views/OnboardingView';
 
 const SETUP_STEPS = ONBOARDING_FLAGS.length;
 
+const readStartRoute = () => parseHash(typeof window === 'undefined' ? '' : window.location.hash);
+
 export default function App() {
   useTheme(); // keeps data-theme in sync with the OS while the choice is System
-  const [currentView, setCurrentView] = useState('dashboard');
+  // Where the app is ({ view, jobId, dashboardView }, see routes.js). The URL
+  // hash mirrors it: navigating pushes a history entry, Back/Forward and a
+  // typed hash arrive as hashchange, and a reload starts from the hash.
+  const [startRoute] = useState(readStartRoute);
+  const [route, setRoute] = useState(startRoute);
+  const currentView = route.view;
+  const routeHash = buildHash(route);
+  // How the next route change is written to history: { hash, replace }. The
+  // first write (tidying the start URL, e.g. '' -> '#/dashboard') replaces.
+  const historyWrite = useRef({ hash: routeHash, replace: true });
+  // The job shown on a job page (from the list, a click, or GET /api/jobs/{id}).
   const [selectedJob, setSelectedJob] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [activity, setActivity] = useState([]);
@@ -41,7 +54,9 @@ export default function App() {
   // Setup wizard: null until /api/onboarding/status answers (and for good if it
   // fails, e.g. an older backend) so the app then behaves exactly as before.
   const [onboarding, setOnboarding] = useState(null);
-  const [dashboardInitialView, setDashboardInitialView] = useState(undefined);
+  // The first status request has settled: a reload on #/setup waits for it so
+  // the wizard opens on the first step still to do.
+  const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [pendingNav, setPendingNav] = useState(null);
   // A job page asked for interview practice: Chat starts it when it opens.
@@ -52,6 +67,8 @@ export default function App() {
   const [checkInRequest, setCheckInRequest] = useState(null);
   // Weekly goals wait for the first job list, so an empty first render is not tracked.
   const [jobsReady, setJobsReady] = useState(false);
+  // The first job list request has settled (loaded or failed).
+  const [jobsTried, setJobsTried] = useState(false);
   const weekly = useWeeklyGoals({ jobs, ready: jobsReady });
 
   const fetchDashboardData = async () => {
@@ -87,6 +104,7 @@ export default function App() {
       setError(String(e.message || e));
     } finally {
       setLoading(false);
+      setJobsTried(true);
     }
   };
 
@@ -113,12 +131,64 @@ export default function App() {
       .catch(() => {});  // a down backend is covered by the connection banner
   };
 
+  // Every route change goes through here. `replace` rewrites the current
+  // history entry instead of adding one (fallbacks, tidied URLs, chip changes).
+  const navigate = useCallback((next, { replace = false } = {}) => {
+    historyWrite.current = { hash: buildHash(next), replace };
+    setRoute(next);
+  }, []);
+
+  // Route -> URL. Back/Forward have already moved the URL, so nothing is written then.
+  useEffect(() => {
+    if (window.location.hash === routeHash) return;
+    const { hash, replace } = historyWrite.current;
+    const write = replace && hash === routeHash ? 'replaceState' : 'pushState';
+    window.history[write](window.history.state, '', routeHash);
+  }, [routeHash]);
+
+  // A route from the address bar or history is entered like a nav click.
+  const enterRoute = (next, options) => {
+    setFilesJob(null);
+    navigate(next, options);
+  };
+
+  // URL -> route, on Back/Forward or a typed hash.
+  const followLocation = useEffectEvent(() => {
+    const next = parseHash(window.location.hash);
+    if (buildHash(next) === routeHash) {
+      // Same place, spelled differently: tidy the URL in place.
+      if (window.location.hash !== routeHash) window.history.replaceState(window.history.state, '', routeHash);
+      return;
+    }
+    if (currentView === 'settings' && settingsDirty) {
+      // Same guard as the nav: the URL goes back to Settings while the banner
+      // asks, so "Keep editing" leaves it there; "Leave" then pushes the route.
+      window.history.pushState(window.history.state, '', routeHash);
+      setPendingNav(() => () => enterRoute(next));
+      return;
+    }
+    // The URL already shows it; an unknown route is tidied to #/dashboard in place.
+    enterRoute(next, { replace: true });
+  });
+  useEffect(() => {
+    const onHashChange = () => followLocation();
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // First run: show the wizard instead of the plain Dashboard. A link to any
+  // other view (or a Dashboard view) is honoured, and so is a move since.
+  const openSetupOnFirstRun = useEffectEvent((st) => {
+    if (!st || st.complete || st.dismissed || st.finished) return;
+    if (route === startRoute && routeHash === buildHash(dashboardRoute())) navigate(viewRoute('setup'), { replace: true });
+  });
+
   useEffect(() => {
     fetchDashboardData();
     refreshNoKey();
     fetchOnboarding().then((st) => {
-      // First run: show the wizard instead of the normal view.
-      if (st && !st.complete && !st.dismissed && !st.finished) setCurrentView((v) => (v === 'dashboard' ? 'setup' : v));
+      setOnboardingChecked(true);
+      openSetupOnFirstRun(st);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
@@ -129,21 +199,45 @@ export default function App() {
     else action();
   };
 
-  const goTo = (view) => {
-    setCurrentView(view);
-    setSelectedJob(null);
-  };
+  const goTo = (view, options) => navigate(viewRoute(view), options);
 
   const handleNavigate = (view) => guarded(() => {
-    setDashboardInitialView(undefined);
     setFilesJob(null);
+    // The Dashboard item keeps the saved view the Dashboard is on.
+    if (view === 'dashboard' && currentView === 'dashboard') return;
     goTo(view);
   });
 
   const handleViewJob = (job) => {
     setSelectedJob(job);
-    setCurrentView('jobDetail');
+    // Back on the job page returns to the Dashboard view it was opened from.
+    const from = currentView === 'dashboard' || currentView === JOB_VIEW ? route.dashboardView : null;
+    navigate(jobRoute(job.id, from));
   };
+
+  // A job page from the URL: the clicked job, else the list's, else (once the
+  // first list has settled without it, like openJobById) fetched by id.
+  const routeJobId = currentView === JOB_VIEW ? route.jobId : null;
+  const detailJob = !routeJobId ? null
+    : (selectedJob && String(selectedJob.id) === routeJobId ? selectedJob : null)
+      || jobs.find((j) => String(j.id) === routeJobId) || null;
+  const jobMissing = Boolean(routeJobId) && !detailJob && jobsTried;
+  const jobNotFound = useEffectEvent((id) => {
+    toast(`Could not open job ${id}. It may have been deleted.`);
+    if (currentView === JOB_VIEW && route.jobId === id) navigate(dashboardRoute(), { replace: true });
+  });
+  useEffect(() => {
+    if (!jobMissing) return undefined;
+    let live = true;
+    api(`/api/jobs/${encodeURIComponent(routeJobId)}`)
+      .then((job) => {
+        if (!live) return;
+        if (job && job.id != null && String(job.id) === routeJobId) setSelectedJob(job);
+        else jobNotFound(routeJobId);
+      })
+      .catch(() => { if (live) jobNotFound(routeJobId); });
+    return () => { live = false; };
+  }, [jobMissing, routeJobId]);
 
   // Open a job by id (from Chat / Analytics); fetch it if it is not in the list.
   const openJobById = async (id) => {
@@ -184,24 +278,19 @@ export default function App() {
   const clearCheckInRequest = useCallback(() => setCheckInRequest(null), []);
 
   // onNavigate('dashboard', { view }) from Analytics: switch view and tell the
-  // dashboard which of its views to start on.
+  // dashboard which of its views to start on (#/dashboard?view=...).
   const navigateFromView = (view, filter) => guarded(() => {
-    setDashboardInitialView(view === 'dashboard' ? filter?.view : undefined);
-    goTo(view);
+    navigate(view === 'dashboard' ? dashboardRoute(filter?.view) : viewRoute(view));
   });
 
-  // Sidebar stats open a Dashboard saved view. The Dashboard follows changes
-  // of initialView, so asking again for the view it was last sent (the user
-  // may have switched views since) clears it first and re-sends it.
-  const openDashboardView = (view) => {
-    if (currentView === 'dashboard' && dashboardInitialView === view) {
-      guarded(() => {
-        setDashboardInitialView(undefined);
-        setTimeout(() => setDashboardInitialView(view), 0);
-      });
-    } else {
-      navigateFromView('dashboard', { view });
-    }
+  // Sidebar stats open a Dashboard saved view. The Dashboard reports the views
+  // the user picks (onViewChange), so the route always names the one it shows
+  // and asking again for it after a switch is an ordinary route change.
+  const openDashboardView = (view) => navigateFromView('dashboard', { view });
+
+  // A chip picked on the Dashboard: the URL follows without a new history entry.
+  const dashboardViewChanged = (view) => {
+    if (currentView === 'dashboard') navigate(dashboardRoute(view), { replace: true });
   };
 
   const setupDone = onboardingDoneCount(onboarding);
@@ -212,11 +301,12 @@ export default function App() {
   // Fit is measured against the example profile/résumé until those steps are done.
   const provisional = setupIncomplete && scoresProvisional(onboarding);
 
+  // The finished wizard gives way to the Dashboard (Back does not reopen it).
   const closeSetup = () => {
     fetchDashboardData();
     refreshNoKey();
     fetchOnboarding();
-    goTo('dashboard');
+    goTo('dashboard', { replace: true });
   };
   // "Finish later" records the dismissal so the wizard does not reopen on the
   // next load; the banner below still offers it. "Finish" ends setup for good.
@@ -260,7 +350,7 @@ export default function App() {
         <nav aria-label="Main" className="flex-1 flex gap-1 overflow-x-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = currentView === item.id || (item.id === 'dashboard' && currentView === 'jobDetail');
+            const isActive = currentView === item.id || (item.id === 'dashboard' && currentView === JOB_VIEW);
             return (
               <button
                 key={item.id}
@@ -348,7 +438,7 @@ export default function App() {
               <span>Some data did not load. {errorText('', error)}</span>
             </div>
           )}
-          {inSetup && (
+          {inSetup && onboardingChecked && (
             <OnboardingView
               status={onboarding}
               onStatusChange={fetchOnboarding}
@@ -357,8 +447,8 @@ export default function App() {
               onRefresh={fetchDashboardData}
             />
           )}
-          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} weekly={weekly} onCheckIn={startCheckIn} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} onPlanPath={() => handleNavigate('career')} onOpenAnalytics={() => handleNavigate('analytics')} />}
+          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={route.dashboardView || 'all'} onViewChange={dashboardViewChanged} ranking={ranking || undefined} provisional={provisional} weekly={weekly} onCheckIn={startCheckIn} />}
+          {currentView === JOB_VIEW && detailJob && <JobDetailView key={detailJob.id} job={detailJob} onBack={() => navigate(dashboardRoute(route.dashboardView))} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} onPlanPath={() => handleNavigate('career')} onOpenAnalytics={() => handleNavigate('analytics')} />}
           {currentView === 'files' && <FilesView key={filesJob?.id ?? 'all'} initialJob={filesJob} onOpenJob={openJobById} onRefresh={fetchDashboardData} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
           {currentView === 'career' && <CareerPathView jobs={jobs} onOpenJob={openJobById} />}

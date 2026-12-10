@@ -84,7 +84,7 @@ const AiExposureNote = ({ job }) => {
   );
 };
 
-const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView, ranking, provisional = false, weekly, onCheckIn }) => {
+const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView, onViewChange, ranking, provisional = false, weekly, onCheckIn }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [companyFilter, setCompanyFilter] = useState([]);
@@ -136,6 +136,11 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
   const selectView = (id) => {
     setView(id);
     if (id === 'top-matches') { setSortBy('Fit'); setSortSalary(false); }
+  };
+  // A view the user picks here (not one the parent sent): the parent keeps the URL in step.
+  const pickView = (id) => {
+    selectView(id);
+    onViewChange?.(id);
   };
 
   // The parent can deep-link into a saved view; follow the prop when it changes.
@@ -519,6 +524,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
 
   const clearFilters = () => {
     setSearch(''); setCompanyFilter([]); setRemoteOnly(false); setStatusFilter('All statuses'); setView('all');
+    onViewChange?.('all');
   };
 
   const shownRanking = ranking || DEFAULT_RANKING;
@@ -688,7 +694,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
               key={v.id}
               type="button"
               aria-pressed={active}
-              onClick={() => selectView(v.id)}
+              onClick={() => pickView(v.id)}
               className={`inline-flex shrink-0 items-center gap-2 h-11 sm:h-9 px-3 rounded-lg text-sm font-medium border whitespace-nowrap transition-colors ${FOCUS} ${active ? 'text-info border-info-line bg-info-soft' : 'text-ink-soft border-hairline bg-surface hover:text-ink hover:border-hairline-strong'}`}
             >
               {v.label}
