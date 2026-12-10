@@ -471,6 +471,32 @@ def log_activity(
             _insert(c)
 
 
+def activity_counts_since(since: str, actions: list[str], details_prefix: dict[str, str] | None = None,
+                          exclude_source: str | None = None) -> dict[str, int]:
+    """How many activity entries of each action were logged at or after ``since`` (UTC ISO, ``YYYY-MM-DDTHH:MM:SS.000Z``, the column's format).
+
+    ``details_prefix`` narrows an action to entries whose details start with a
+    prefix (``{"scored": "Re-scored:"}`` counts AI re-scores, not the no-AI
+    re-score after company data). ``exclude_source`` leaves out entries for jobs
+    from that source (the demo seeder's ``demo_seed`` jobs cost no AI).
+    """
+    prefixes = details_prefix or {}
+    out: dict[str, int] = {}
+    with get_db() as conn:
+        for action in actions:
+            query = "SELECT COUNT(*) FROM activity_log WHERE action = ? AND created_at >= ?"
+            params: list[Any] = [action, since]
+            prefix = prefixes.get(action)
+            if prefix:
+                query += " AND details LIKE ? || '%'"
+                params.append(prefix)
+            if exclude_source:
+                query += " AND (job_id IS NULL OR job_id NOT IN (SELECT id FROM jobs WHERE source = ?))"
+                params.append(exclude_source)
+            out[action] = int(conn.execute(query, params).fetchone()[0] or 0)
+    return out
+
+
 def get_activity_log(job_id: int | None = None, limit: int = 50) -> list[dict]:
     """Fetch activity log entries, optionally filtered by job."""
     query = "SELECT * FROM activity_log"
