@@ -74,6 +74,22 @@
   --color-status-rejected-ink: var(--status-rejected-ink);
   --color-status-withdrawn: var(--status-withdrawn);
   --color-status-withdrawn-ink: var(--status-withdrawn-ink);
+
+  /* Status dots (table and board): the stage colour, readable on any surface. */
+  --color-status-applied-dot: var(--status-applied-dot);
+  --color-status-screen-dot: var(--status-screen-dot);
+  --color-status-interview-dot: var(--status-interview-dot);
+  --color-status-offer-dot: var(--status-offer-dot);
+  --color-status-rejected-dot: var(--status-rejected-dot);
+  --color-status-withdrawn-dot: var(--status-withdrawn-dot);
+
+  /* Match meter: one amber hue, brighter = stronger match (sequential, 5 steps). */
+  --color-meter-track: var(--meter-track);
+  --color-meter-1: var(--meter-1);
+  --color-meter-2: var(--meter-2);
+  --color-meter-3: var(--meter-3);
+  --color-meter-4: var(--meter-4);
+  --color-meter-5: var(--meter-5);
 }
 
 /*
@@ -127,6 +143,22 @@
   --status-rejected-ink: #0e1526;
   --status-withdrawn: #a3abbf;
   --status-withdrawn-ink: #0e1526;
+
+  --status-applied-dot: var(--status-applied);
+  --status-screen-dot: var(--status-screen);
+  --status-interview-dot: var(--status-interview);
+  --status-offer-dot: var(--status-offer);
+  --status-rejected-dot: var(--status-rejected);
+  --status-withdrawn-dot: var(--status-withdrawn);
+
+  /* Dim amber for a weak match, full beam for a strong one. */
+  --meter-track: #26345a;
+  --meter-1: #5e5236;
+  --meter-2: #8a7238;
+  --meter-3: #b98f3c;
+  --meter-4: #e2a742;
+  --meter-5: #ffc65e;
+  --beam: rgb(242 181 68 / 0.12);
 }
 
 :root[data-theme='light'] {
@@ -173,6 +205,22 @@
   --status-rejected-ink: #7a1a2c;
   --status-withdrawn: #e6eaf2;
   --status-withdrawn-ink: #4f5a73;
+
+  --status-applied-dot: var(--status-applied-ink);
+  --status-screen-dot: var(--status-screen-ink);
+  --status-interview-dot: var(--status-interview-ink);
+  --status-offer-dot: var(--status-offer-ink);
+  --status-rejected-dot: var(--status-rejected-ink);
+  --status-withdrawn-dot: var(--status-withdrawn-ink);
+
+  /* On white the strong end is the deepest amber. */
+  --meter-track: #e6eaf2;
+  --meter-1: #f1e3bd;
+  --meter-2: #e8c97e;
+  --meter-3: #e0ad48;
+  --meter-4: #d4951e;
+  --meter-5: #c27c00;
+  --beam: rgb(242 181 68 / 0.14);
 }
 
 /* Tinted panel backgrounds and borders, derived from each semantic colour. */
@@ -291,4 +339,12 @@ html {
   --tw-prose-pre-bg: var(--surface-2);
   --tw-prose-th-borders: var(--border-strong);
   --tw-prose-td-borders: var(--border);
+}
+
+/*
+  The beam: one soft pool of warm light falling from the logo's corner across
+  the top of the workspace. The only decorative gradient in the app.
+*/
+.app-beam {
+  background-image: radial-gradient(1000px 560px at 15rem 0, var(--beam), transparent 72%);
 }

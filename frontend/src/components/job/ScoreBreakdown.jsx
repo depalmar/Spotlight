@@ -1,12 +1,14 @@
 import { useId } from 'react';
 import { Loader2, Zap } from 'lucide-react';
 import { isScored } from '../../lib';
+import { meterFillClass } from '../../meter';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const ACTION =
   `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg text-xs font-medium bg-info-soft hover:bg-info/20 text-info border border-info-line transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`;
 
-const barColor = (s) => (s >= 60 ? 'bg-success' : s >= 40 ? 'bg-warning' : 'bg-danger');
+// Same amber scale as the match meter: a factor's bar is brighter the higher it scores.
+const barColor = (s) => meterFillClass(s);
 
 const ActionButton = ({ busy, busyLabel, children, onClick }) => (
   <button type="button" disabled={busy} onClick={onClick} className={ACTION}>

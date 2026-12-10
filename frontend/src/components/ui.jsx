@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { meterStep, meterFillClass } from '../meter';
 import { createPortal } from 'react-dom';
 import { ChevronDown, AlertCircle, Check, Loader2 } from 'lucide-react';
 import { API_BASE } from '../lib';
@@ -312,9 +313,28 @@ export const Badge = ({ children, variant = 'default' }) => {
   );
 };
 
-// Score chip: >= 85 is a top match (filled amber), 70-84 raised, below 70 quiet.
-const scoreChipClass = (score) =>
-  score >= 85 ? 'bg-accent text-on-accent' : score >= 70 ? 'bg-surface-3 text-ink' : 'bg-surface-2 text-ink-2 ring-1 ring-inset ring-hairline-strong';
+// Match meter: the number plus a short bar whose length is the score and whose
+// amber brightness steps up with it (one hue, five steps: brighter = stronger
+// match). Replaces the old score chip, which only had three bands.
+
+export const MatchMeter = ({ score, label = 'Match score', size = 'md', className = '' }) => {
+  const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+  const step = meterStep(value);
+  const track = size === 'sm' ? 'w-10 h-1.5' : 'w-16 h-2';
+  return (
+    <span className={`inline-flex items-center gap-2 ${className}`} role="img" aria-label={`${label} ${value} of 100`}>
+      <span aria-hidden="true" className={`tabular-nums text-right ${size === 'sm' ? 'w-6 text-xs' : 'w-7 text-sm'} ${step >= 4 ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
+        {value}
+      </span>
+      <span aria-hidden="true" className={`relative ${track} rounded-full bg-meter-track`}>
+        <span
+          className={`absolute inset-y-0 left-0 rounded-full ${meterFillClass(value)} ${step === 5 ? 'shadow-[0_0_10px_var(--meter-5)]' : ''}`}
+          style={{ width: `${Math.max(value, 4)}%` }}
+        />
+      </span>
+    </span>
+  );
+};
 
 export const ScoreChip = ({ score, scored = true, className = '', ...props }) => {
   if (!scored) {
@@ -324,15 +344,33 @@ export const ScoreChip = ({ score, scored = true, className = '', ...props }) =>
       </span>
     );
   }
+  return <MatchMeter score={score} className={className} />;
+};
+
+// Kept for existing imports: the dashboard score cell is a match meter.
+export const ScoreBar = ScoreChip;
+
+// Status as text: "Saved" (the default for almost every job) stays quiet with
+// no marker; later stages get a coloured dot so the few moving jobs stand out.
+const STATUS_DOT = {
+  applied: 'bg-status-applied-dot',
+  screen: 'bg-status-screen-dot',
+  interview: 'bg-status-interview-dot',
+  offer: 'bg-status-offer-dot',
+  rejected: 'bg-status-rejected-dot',
+  withdrawn: 'bg-status-withdrawn-dot',
+};
+
+export const StatusText = ({ status, children, className = '' }) => {
+  const dot = STATUS_DOT[status];
+  const active = ['applied', 'screen', 'interview', 'offer'].includes(status);
   return (
-    <span className={`${CHIP} min-w-10 justify-center tabular-nums ${scoreChipClass(score)} ${className}`} {...props}>
-      {score}
+    <span className={`inline-flex items-center gap-2 text-sm whitespace-nowrap ${active ? 'text-ink font-medium' : 'text-ink-2'} ${className}`}>
+      {dot && <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />}
+      {children ?? status}
     </span>
   );
 };
-
-// Kept for existing imports: the dashboard score cell is now a score chip.
-export const ScoreBar = ScoreChip;
 
 // --- MAIN VIEWS ---
 

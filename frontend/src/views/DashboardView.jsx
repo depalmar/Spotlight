@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, Plus, MoreVertical, Briefcase, MapPin, Clock, ExternalLink, Filter, Trash2, Zap, Loader2, Check, X, List, Columns3 } from 'lucide-react';
-import { Dropdown, Badge, ScoreBar, Button } from '../components/ui';
+import { Dropdown, ScoreBar, MatchMeter, StatusText, Button } from '../components/ui';
 import { api, toast, formatRelative, formatLocal, isScored, openExternal } from '../lib';
 import {
   SAVED_VIEWS, SORT_OPTIONS, STAGE_LABELS,
@@ -471,9 +471,9 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                 <td className="px-6 py-5 hidden lg:table-cell text-sm tabular-nums">
                   {roleFit == null
                     ? <span className="text-ink-2" aria-label="No role fit score">—</span>
-                    : <span className="text-ink font-medium">{Math.round(roleFit)}</span>}
+                    : <MatchMeter score={roleFit} label="Role fit" size="sm" />}
                 </td>
-                <td className="px-6 py-5 hidden md:table-cell tabular-nums">
+                <td className="px-6 py-5 hidden md:table-cell tabular-nums whitespace-nowrap">
                   {(() => {
                     const tc = job.salary_estimated_tc;
                     const lo = job.salary_posted_min;
@@ -486,13 +486,11 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                   })()}
                 </td>
                 <td className="px-4 sm:px-6 py-5">
-                  <Badge variant={{ saved: 'saved', applied: 'applied', screen: 'screen', interview: 'interview', offer: 'offer', rejected: 'rejected', withdrawn: 'withdrawn' }[status] || 'default'}>
-                    {status.charAt(0).toUpperCase() + status.slice(1)}
-                  </Badge>
+                  <StatusText status={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</StatusText>
                 </td>
                 <td className="px-6 py-5 hidden lg:table-cell">
                   {job.remote_policy && job.remote_policy !== 'unknown' ? (
-                    <div className="text-sm text-ink-soft flex items-center gap-1.5 bg-surface-3 px-2.5 py-1 rounded-md w-fit border border-hairline capitalize">
+                    <div className="text-sm text-ink-soft flex items-center gap-1.5 capitalize">
                       <MapPin size={14} aria-hidden="true" className={(job.remote_policy === 'remote' || job.remote_policy === 'hybrid') ? 'text-info' : 'text-ink-2'} />
                       {job.remote_policy}
                     </div>

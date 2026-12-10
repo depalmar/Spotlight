@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare } from 'lucide-react';
-import { Markdown, Button, StatusChip } from '../components/ui';
+import { Markdown, Button, StatusText } from '../components/ui';
+import { meterFillClass } from '../meter';
 import { API_BASE, api, cleanHtml, toast, isScored, formatRelative, formatLocal, openExternal, isHttpUrl } from '../lib';
 import { ALL_STAGES, STAGE_LABELS, localISODate, statusOf } from '../jobFilters';
 import { changeStatus, errorMessage, followUpInDays, patchJob, rescoreJob } from '../jobActions';
@@ -211,7 +212,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
             <h1 className="text-3xl font-semibold text-ink tracking-tight mb-4 leading-tight">{job.title}</h1>
 
             <div className="flex flex-wrap items-center gap-3 text-sm text-ink-2">
-              <StatusChip status={status} className="text-[13px] py-1">{STAGE_LABELS[status] || status}</StatusChip>
+              <StatusText status={status}>{STAGE_LABELS[status] || status}</StatusText>
               <span className="font-semibold text-ink bg-surface-3 px-3 py-1 rounded-md border border-hairline-strong flex items-center gap-2">
                 <Briefcase size={14} className="text-ink-2" /> {job.company}
               </span>
@@ -225,11 +226,16 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
             <div className="text-center px-4">
               {isScored(job) ? (() => {
                 const total = Math.round(job.score_total || job.score || 0);
-                const tone = total >= 85 ? 'text-accent-ink' : total >= 70 ? 'text-ink' : 'text-ink-2';
+                const tone = total >= 80 ? 'text-accent-ink' : total >= 60 ? 'text-ink' : 'text-ink-2';
                 return (
-                  <div className={`font-display text-5xl font-semibold tabular-nums ${tone}`}>
-                    {total}<span className="text-lg text-ink-muted font-normal">/100</span>
-                  </div>
+                  <>
+                    <div className={`font-display text-5xl font-semibold tabular-nums ${tone}`}>
+                      {total}<span className="text-lg text-ink-muted font-normal">/100</span>
+                    </div>
+                    <div aria-hidden="true" className="mt-3 h-1.5 w-full rounded-full bg-meter-track">
+                      <div className={`h-full rounded-full ${meterFillClass(total)}`} style={{ width: `${Math.max(total, 4)}%` }} />
+                    </div>
+                  </>
                 );
               })() : (
                 <div className="text-2xl font-semibold text-ink-soft tracking-tight py-2">Not scored</div>
