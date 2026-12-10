@@ -1,8 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AlertCircle, Bookmark, BookmarkCheck, Check, Copy, Loader2, Plus, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, Bookmark, BookmarkCheck, Check, CircleStop, Copy, History, Loader2, Plus, RotateCcw, UserRoundSearch, X } from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
-import { api } from '../lib';
-import { chatErrorMessage, clearChat, loadChat, saveChat } from '../chatStorage';
+import { api, toast } from '../lib';
+import {
+  addConversation, appendMessage, chatErrorMessage, conversationTitle, createConversation, interviewProgress,
+  loadConversations, removeConversation, renameConversation, restoreConversation, saveConversations,
+} from '../chatStorage';
+import ConversationList from '../components/chat/ConversationList';
+import JobPicker from '../components/chat/JobPicker';
 import { addPrompt, isSaved, loadPrompts, removePrompt } from '../promptLibrary';
 
 const STARTER_PROMPTS = [
@@ -18,7 +23,10 @@ const FOCUS_RING =
   'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
 const HISTORY_TURNS = 10; // messages sent to the API as context
+const ANSWER_MAX_LENGTH = 6000; // the interview endpoint's per-message cap
 const INPUT_MAX_HEIGHT = 136; // about five lines of text-sm plus padding
+const NO_MESSAGES = [];
+const CHATS_CHANGED = 'spotlight-chats-changed';
 const STICK_THRESHOLD = 80; // px from the bottom that still counts as "at the bottom"
 
 const CopyButton = ({ text }) => {
@@ -50,28 +58,74 @@ const CopyButton = ({ text }) => {
   );
 };
 
-const ChatView = ({ onOpenJob }) => {
-  const [messages, setMessages] = useState(() => loadChat());
+const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHandled }) => {
+  // { activeId, conversations }. activeId null = a new chat that is saved on its first message.
+  const [store, setStore] = useState(() => loadConversations());
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
+  const [pending, setPending] = useState({}); // conversation id -> a reply is on its way
+  const [errors, setErrors] = useState({}); // conversation id -> { text, end }
   const [saved, setSaved] = useState(() => loadPrompts());
+  const [showHistory, setShowHistory] = useState(false); // phones: the list replaces the conversation
+  const [picking, setPicking] = useState(false);
   const toggleSaved = (text) => setSaved((list) => (isSaved(list, text) ? removePrompt(list, text) : addPrompt(list, text)));
 
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const stickToBottom = useRef(true);
-  const requestId = useRef(0);
+  const storeRef = useRef(store);
+  const mounted = useRef(false);
+  const tokens = useRef({}); // conversation id -> id of its newest request
+  const seq = useRef(0);
+  const warnedFull = useRef(false);
+  const handledPractice = useRef(null);
 
   useEffect(() => {
-    saveChat(messages);
-  }, [messages]);
+    mounted.current = true;
+    // A reply to a request made before this view was left and reopened is
+    // written to storage by the old instance: pick it up.
+    const reload = () => {
+      const state = loadConversations();
+      storeRef.current = state;
+      setStore(state);
+    };
+    window.addEventListener(CHATS_CHANGED, reload);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener(CHATS_CHANGED, reload);
+    };
+  }, []);
+
+  // Every change goes through here: saved to the browser first, then shown.
+  // A reply that lands after this view was left is applied to the stored copy.
+  const commit = useCallback((update) => {
+    const base = mounted.current ? storeRef.current : loadConversations();
+    const { state, persisted } = saveConversations(update(base));
+    storeRef.current = state;
+    if (!mounted.current) {
+      window.dispatchEvent(new Event(CHATS_CHANGED));
+      return state;
+    }
+    setStore(state);
+    if (!persisted && !warnedFull.current) {
+      warnedFull.current = true;
+      toast('This browser could not save your chats (storage is full or blocked). Delete old conversations to make room.', 'error');
+    }
+    return state;
+  }, []);
+
+  const active = store.conversations.find((c) => c.id === store.activeId) || null;
+  const activeId = active?.id ?? null;
+  const messages = active?.messages ?? NO_MESSAGES;
+  const interview = active?.type === 'interview' ? active : null;
+  const progress = interview ? interviewProgress(interview) : null;
+  const sending = !!(activeId && pending[activeId]);
+  const error = activeId ? errors[activeId] : null;
 
   // Follow new content only while the reader is at the bottom.
   useEffect(() => {
     const el = scrollRef.current;
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [messages, sending, error]);
+  }, [messages, sending, error, activeId]);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -86,66 +140,215 @@ const ChatView = ({ onOpenJob }) => {
     el.style.height = `${Math.min(el.scrollHeight, INPUT_MAX_HEIGHT)}px`;
   }, [input]);
 
-  // `history` must end with the user message to answer.
-  const requestReply = useCallback(async (history) => {
-    const id = ++requestId.current;
+  // Ask for the next reply in a conversation. A pipeline chat must end with the
+  // user message to answer; an interview may be empty (start) or ending (`end`).
+  const requestReply = useCallback(async (conv, { end = false } = {}) => {
+    const id = conv.id;
+    const token = ++seq.current;
+    tokens.current[id] = token;
+    const current = () => tokens.current[id] === token;
     stickToBottom.current = true;
-    setError('');
-    setSending(true);
+    setErrors((e) => ({ ...e, [id]: null }));
+    setPending((p) => ({ ...p, [id]: true }));
     try {
-      const res = await api('/api/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: history[history.length - 1].content, history: history.slice(-HISTORY_TURNS) }),
-      });
-      if (id !== requestId.current) return; // conversation was cleared meanwhile
-      const updated = [...history, { role: 'assistant', content: res?.reply || 'No response.' }];
-      saveChat(updated); // persist even if the view unmounted while waiting
-      setMessages(updated);
+      const history = conv.messages;
+      const res = conv.type === 'interview'
+        ? await api(`/api/jobs/${encodeURIComponent(conv.job.id)}/interview-practice`, {
+          method: 'POST',
+          body: JSON.stringify({ history, end }),
+        })
+        : await api('/api/chat', {
+          method: 'POST',
+          body: JSON.stringify({ message: history[history.length - 1].content, history: history.slice(-HISTORY_TURNS) }),
+        });
+      if (!current()) return; // the conversation was deleted meanwhile
+      const extra = conv.type === 'interview' && res?.finished ? { ended: true } : {};
+      commit((s) => appendMessage(s, id, { role: 'assistant', content: res?.reply || 'No response.' }, extra));
     } catch (e) {
-      if (id === requestId.current) setError(chatErrorMessage(e));
+      if (current() && mounted.current) setErrors((all) => ({ ...all, [id]: { text: chatErrorMessage(e), end } }));
     } finally {
-      if (id === requestId.current) setSending(false);
+      if (current() && mounted.current) setPending((p) => ({ ...p, [id]: false }));
     }
-  }, []);
+  }, [commit]);
+
+  const openConversation = (id) => {
+    commit((s) => ({ ...s, activeId: id }));
+    setShowHistory(false);
+    setPicking(false);
+    setInput('');
+    stickToBottom.current = true;
+    // The conversation replaces the list (phones) or the picker: move focus with it.
+    setTimeout(() => scrollRef.current?.focus(), 0);
+  };
 
   const ask = (text) => {
     const prompt = (text || '').trim();
-    if (!prompt || sending) return;
-    const next = [...messages, { role: 'user', content: prompt }];
-    setMessages(next);
+    if (!prompt || sending || progress?.ended) return;
+    const message = { role: 'user', content: prompt };
+    let next;
+    if (active) next = commit((s) => appendMessage(s, active.id, message));
+    else next = commit((s) => addConversation(s, createConversation({ messages: [message] })));
     setInput('');
-    requestReply(next);
+    const conv = next.conversations.find((c) => c.id === next.activeId);
+    if (conv) requestReply(conv);
   };
 
+  // "New chat" keeps the current conversation in History and opens an empty one.
   const newChat = () => {
-    if (messages.length && !window.confirm('Start a new chat? This clears the current conversation.')) return;
-    requestId.current += 1; // drop any reply still in flight
-    clearChat();
-    setMessages([]);
-    setError('');
-    setSending(false);
+    commit((s) => ({ ...s, activeId: null }));
+    setShowHistory(false);
+    setPicking(false);
+    setInput('');
     stickToBottom.current = true;
     inputRef.current?.focus();
   };
 
+  const startInterview = useCallback((job) => {
+    const conv = createConversation({ type: 'interview', job });
+    if (!conv) return;
+    setPicking(false);
+    setShowHistory(false);
+    setInput('');
+    commit((s) => addConversation(s, conv));
+    requestReply(conv);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }, [commit, requestReply]);
+
+  // "Practise interview" on a job page lands here with the job to use.
+  useEffect(() => {
+    if (!practiceRequest || handledPractice.current === practiceRequest.key) return;
+    handledPractice.current = practiceRequest.key;
+    startInterview(practiceRequest.job);
+    onPracticeHandled?.();
+  }, [practiceRequest, startInterview, onPracticeHandled]);
+
+  const endInterview = () => {
+    if (interview && !sending && !progress.ended) requestReply(interview, { end: true });
+  };
+
+  const renameChat = (id, title) => commit((s) => renameConversation(s, id, title));
+
+  const deleteChat = (id) => {
+    const conv = storeRef.current.conversations.find((c) => c.id === id);
+    if (!conv) return;
+    const wasActive = storeRef.current.activeId === id;
+    tokens.current[id] = 0; // drop any reply still in flight
+    setPending((p) => ({ ...p, [id]: false }));
+    setErrors((e) => ({ ...e, [id]: null }));
+    commit((s) => removeConversation(s, id));
+    toast(`Deleted "${conversationTitle(conv)}".`, 'info', {
+      action: { label: 'Undo', onClick: () => commit((s) => restoreConversation(s, conv, wasActive && s.activeId === null)) },
+    });
+  };
+
+  const toggleHistory = () => {
+    setPicking(false);
+    setShowHistory((v) => !v);
+  };
+
   const last = messages[messages.length - 1];
-  // A trailing user message with nothing pending means the reply failed (or
-  // the page was reloaded mid-request): offer a retry instead of a dead end.
-  const unanswered = !sending && last?.role === 'user';
+  // No reply and nothing pending means the request failed (or the page was
+  // reloaded mid-request): offer a retry instead of a dead end.
+  const unanswered = !sending && !!active && (interview
+    ? !progress.ended && (messages.length === 0 || last?.role === 'user' || !!error)
+    : last?.role === 'user');
+  const retryEnd = !!error?.end || (interview && progress.answered >= progress.total);
+  const showStarters = !active && !sending;
+  const inputDisabled = !!progress?.ended;
+  const speaker = interview ? 'Interviewer' : 'Spotlight AI';
 
   return (
-    <div className="space-y-6 h-full flex flex-col">
-      <div className="flex items-start justify-between gap-4">
-        <div>
+    // Fills the window below the app's top bar (phones) and page padding, so the
+    // conversation scrolls inside the card and the input stays in view.
+    <div className="flex flex-col gap-4 sm:gap-5 h-[calc(100dvh-5.5rem)] sm:h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-4rem)] min-h-[34rem]">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
           <h1 className="text-3xl font-semibold text-ink tracking-tight">Pipeline chat</h1>
           <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
         </div>
-        <Button variant="secondary" onClick={newChat} disabled={!messages.length && !sending} className="min-h-11 shrink-0">
-          <Plus size={15} aria-hidden="true" /> New chat
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={toggleHistory}
+            aria-expanded={showHistory}
+            aria-controls="chat-history-panel"
+            className="min-h-11 lg:hidden"
+          >
+            <History size={15} aria-hidden="true" /> History
+            {store.conversations.length > 0 && <span className="text-ink-2 tabular-nums">{store.conversations.length}</span>}
+          </Button>
+          <Button variant="secondary" onClick={() => { setShowHistory(false); setPicking(true); }} aria-label="Practise interview" className="min-h-11">
+            <UserRoundSearch size={15} aria-hidden="true" />
+            <span className="sm:hidden">Practise</span>
+            <span className="hidden sm:inline">Practise interview</span>
+          </Button>
+          <Button variant="secondary" onClick={newChat} disabled={!active && !picking && !showHistory} aria-label="New chat" className="min-h-11">
+            <Plus size={15} aria-hidden="true" />
+            <span className="sm:hidden">New</span>
+            <span className="hidden sm:inline">New chat</span>
+          </Button>
+        </div>
       </div>
 
-      <div className="bg-surface border border-hairline rounded-xl p-4 flex-1 flex flex-col min-h-[500px]">
+      <div className="bg-surface border border-hairline rounded-xl flex-1 min-h-0 flex overflow-hidden">
+        <div
+          id="chat-history-panel"
+          className={`${showHistory ? 'flex' : 'hidden'} lg:flex flex-col min-h-0 w-full lg:w-72 lg:shrink-0 lg:border-r lg:border-hairline`}
+        >
+          <ConversationList
+            conversations={store.conversations}
+            activeId={activeId}
+            busyIds={pending}
+            onOpen={openConversation}
+            onRename={renameChat}
+            onDelete={deleteChat}
+            className="flex-1"
+          />
+        </div>
+
+        <div className={`${showHistory ? 'hidden lg:flex' : 'flex'} flex-1 min-w-0 min-h-0 flex-col`}>
+          {picking ? (
+            <JobPicker jobs={jobs} onPick={startInterview} onCancel={() => setPicking(false)} />
+          ) : (
+          <>
+          {interview && (
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-b border-hairline">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                  <UserRoundSearch size={15} aria-hidden="true" className="text-info shrink-0" />
+                  <span className="truncate">Interview practice</span>
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-2 truncate">
+                  <button
+                    type="button"
+                    onClick={() => onOpenJob?.(interview.job.id)}
+                    className={`font-medium text-ink underline decoration-hairline-strong underline-offset-4 hover:decoration-ink rounded-sm ${FOCUS_RING}`}
+                  >
+                    {interview.job.title || 'Untitled role'}
+                  </button>
+                  {interview.job.company ? ` at ${interview.job.company}` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="text-sm text-ink-2 tabular-nums whitespace-nowrap" aria-live="polite">
+                  {progress.ended
+                    ? `Finished · ${progress.answered} of ${progress.total} answered`
+                    : `Question ${progress.question} of ${progress.total}`}
+                </p>
+                {progress.ended ? (
+                  <Button variant="secondary" onClick={() => startInterview(interview.job)} className="min-h-11 whitespace-nowrap">
+                    <RotateCcw size={15} aria-hidden="true" /> Practise again
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={endInterview} disabled={sending || messages.length === 0} className="min-h-11 whitespace-nowrap">
+                    <CircleStop size={15} aria-hidden="true" /> End and get feedback
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 flex flex-col p-4">
         <div
           ref={scrollRef}
           onScroll={onScroll}
@@ -153,9 +356,9 @@ const ChatView = ({ onOpenJob }) => {
           aria-live="polite"
           aria-label="Conversation"
           tabIndex={0}
-          className={`flex-1 overflow-y-auto space-y-3 pb-2 pr-1 rounded-lg ${FOCUS_RING}`}
+          className={`flex-1 min-h-0 overflow-y-auto space-y-3 pb-2 pr-1 rounded-lg ${FOCUS_RING}`}
         >
-          {!messages.length && !sending && (
+          {showStarters && (
             <div className="space-y-3">
               {saved.length > 0 && (
                 <>
@@ -196,6 +399,15 @@ const ChatView = ({ onOpenJob }) => {
                   </button>
                 ))}
               </div>
+              <h2 className="text-xs font-semibold text-ink-muted px-1 pt-2">Get ready for an interview</h2>
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                className={`w-full sm:w-auto min-h-11 inline-flex items-center gap-2.5 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong transition-colors ${FOCUS_RING}`}
+              >
+                <UserRoundSearch size={15} aria-hidden="true" className="text-info shrink-0" />
+                Practise a mock interview for one of your jobs
+              </button>
             </div>
           )}
 
@@ -205,9 +417,9 @@ const ChatView = ({ onOpenJob }) => {
               className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-info-soft border-info-line ml-10' : 'bg-surface-2 border-hairline mr-4'}`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
+                <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : speaker}</div>
                 {m.role === 'assistant' && <CopyButton text={m.content} />}
-                {m.role === 'user' && (
+                {m.role === 'user' && !interview && (
                   <button
                     type="button"
                     onClick={() => toggleSaved(m.content)}
@@ -230,7 +442,8 @@ const ChatView = ({ onOpenJob }) => {
 
           {sending && (
             <div role="status" className="flex items-center gap-2 text-ink-2 text-sm p-3">
-              <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Thinking…
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+              {interview ? (messages.length ? 'The interviewer is replying…' : 'Preparing your first question…') : 'Thinking…'}
             </div>
           )}
 
@@ -240,17 +453,17 @@ const ChatView = ({ onOpenJob }) => {
                 <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="font-medium text-ink">Couldn&apos;t get a reply</div>
-                  <p className="mt-1 break-words">{error || 'No reply was received for your last message.'}</p>
+                  <p className="mt-1 break-words">{error?.text || (interview ? 'The interviewer did not reply.' : 'No reply was received for your last message.')}</p>
                 </div>
               </div>
-              <Button variant="secondary" onClick={() => requestReply(messages)} className="mt-3 min-h-11">
+              <Button variant="secondary" onClick={() => requestReply(active, { end: retryEnd })} className="mt-3 min-h-11">
                 <RotateCcw size={15} aria-hidden="true" /> Retry
               </Button>
             </div>
           )}
         </div>
 
-        {saved.length > 0 && messages.length > 0 && (
+        {saved.length > 0 && messages.length > 0 && !interview && (
           <details className="mt-3 rounded-lg border border-hairline bg-surface-2">
             <summary className={`min-h-11 px-3 flex items-center gap-2 text-sm text-ink-soft cursor-pointer rounded-lg ${FOCUS_RING}`}>
               <Bookmark size={14} aria-hidden="true" /> Saved prompts ({saved.length})
@@ -275,7 +488,7 @@ const ChatView = ({ onOpenJob }) => {
           className="mt-3 flex items-end gap-2"
           onSubmit={(e) => { e.preventDefault(); ask(input); }}
         >
-          <label htmlFor="chat-input" className="sr-only">Message Spotlight AI</label>
+          <label htmlFor="chat-input" className="sr-only">{interview ? 'Your answer' : 'Message Spotlight AI'}</label>
           <textarea
             id="chat-input"
             ref={inputRef}
@@ -285,15 +498,20 @@ const ChatView = ({ onOpenJob }) => {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input); }
             }}
-            placeholder="Ask about your pipeline, strategy, specific companies..."
-            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition"
+            disabled={inputDisabled}
+            maxLength={interview ? ANSWER_MAX_LENGTH : undefined}
+            placeholder={interview
+              ? (progress.ended ? 'This interview has finished.' : 'Type your answer…')
+              : 'Ask about your pipeline, strategy, specific companies...'}
+            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 disabled:cursor-not-allowed transition"
           />
-          <Button type="submit" disabled={sending || !input.trim()} loading={sending} className="min-h-11 min-w-20">
+          <Button type="submit" disabled={sending || inputDisabled || !input.trim()} loading={sending} className="min-h-11 min-w-20">
             {!sending && 'Send'}
           </Button>
         </form>
         <div className="mt-1.5 px-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <p className="text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.</p>
+          <p className="text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.{interview ? ' Practice stays in this browser.' : ''}</p>
+          {!interview && (
           <button
             type="button"
             onClick={() => toggleSaved(input)}
@@ -305,6 +523,11 @@ const ChatView = ({ onOpenJob }) => {
               ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved to your prompts</>
               : <><Bookmark size={14} aria-hidden="true" /> Save this prompt</>}
           </button>
+          )}
+        </div>
+          </div>
+          </>
+          )}
         </div>
       </div>
     </div>

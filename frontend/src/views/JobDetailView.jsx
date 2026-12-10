@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare, EyeOff } from 'lucide-react';
+import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
 import { API_BASE, api, cleanHtml, demoteHeadings, toast, isScored, formatRelative, formatLocal, openExternal, isHttpUrl } from '../lib';
@@ -28,7 +28,7 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';
 const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html).__html) });
 
-const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisional = false }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisional = false, onPractise }) => {
   const [job, setJob] = useState(initialJob);
   const [activeTab, setActiveTab] = useState('description');
   const tabRefs = useRef({});
@@ -215,6 +215,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
     primaryAction !== 'tailor' && { key: 'tailor', label: tailoring ? 'Tailoring…' : 'Tailor résumé', icon: FileText, busy: tailoring, onSelect: handleTailor },
     { key: 'cover', label: generatingCover ? 'Writing…' : 'Cover letter', icon: FileText, busy: generatingCover, onSelect: handleCoverLetter },
     primaryAction !== 'prep' && { key: 'prep', label: 'Interview prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
+    onPractise && { key: 'practise', label: 'Practise interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
     job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => openExternal(job.url) },
@@ -766,17 +767,29 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
         {activeTab === 'prep' && (
           <div className="text-ink-soft text-sm space-y-6 animate-in fade-in duration-300">
              <div className="bg-surface-2 p-6 rounded-xl border border-hairline">
-               <div className="flex justify-between items-center mb-6">
+               <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-3 mb-6">
                  <h2 className="text-xs font-semibold text-ink-muted">AI prep material</h2>
-                 <button 
-                   disabled={generatingPrep}
-                   onClick={handleGeneratePrep}
-                   className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-info-soft hover:bg-info/20 text-info border border-info-line text-xs font-medium transition-colors disabled:opacity-50">
-                    {generatingPrep ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} 
-                    {generatingPrep ? 'Generating…' : 'Generate questions'}
-                 </button>
+                 <div className="flex flex-wrap items-center gap-2">
+                   <button
+                     disabled={generatingPrep}
+                     onClick={handleGeneratePrep}
+                     className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-info-soft hover:bg-info/20 text-info border border-info-line text-xs font-medium transition-colors disabled:opacity-50">
+                      {generatingPrep ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
+                      {generatingPrep ? 'Generating…' : 'Generate questions'}
+                   </button>
+                   {onPractise && (
+                     <Button variant="secondary" size="sm" onClick={() => onPractise(job)}>
+                       <UserRoundSearch size={14} aria-hidden="true" /> Practise interview
+                     </Button>
+                   )}
+                 </div>
                </div>
-               
+               {onPractise && (
+                 <p className="-mt-3 mb-5 text-sm text-ink-2 max-w-[65ch]">
+                   Practise a mock interview in Chat: the AI plays the interviewer for this role, asks six questions one at a time and gives short feedback after each answer.
+                 </p>
+               )}
+
                {job.interview_notes ? (
                  <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
                ) : (
