@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   describeEstimate,
+  fitSummary,
   formatDays,
   num,
   percent,
@@ -236,7 +237,7 @@ describe('jobs-derived charts', () => {
       { ...scored, title: 'B', company: 'Y', score_total: 60 },
       { title: 'C', score_total: 50, salary_estimated_tc: 200000, score_breakdown: { role_fit: { ai_scored: false } } },
     ];
-    expect(shapeScatter(jobs)).toEqual([{ id: undefined, title: 'A', company: 'X', score: 72, roleFit: 0, comp: 120, remote: 'unknown', status: 'saved', lo: 100, hi: 140 }]);
+    expect(shapeScatter(jobs)).toEqual([{ id: undefined, title: 'A', company: 'X', score: 72, roleFit: 0, comp: 120, remote: 'unknown', status: 'saved', lo: 100, hi: 140, summary: '' }]);
   });
 });
 
@@ -302,5 +303,23 @@ describe('pay vs. score chart filters and axis choice', () => {
     expect(byFit[0]).toMatchObject({ score: 80, count: 2, key: '80|400' });
     expect(byFit[0].jobs[0]).toMatchObject({ id: 2, total: 72, roleFit: 80, remote: 'hybrid', status: 'applied' });
     expect(groupScatter(pts)[0]).toMatchObject({ score: 72, count: 2 });
+  });
+});
+
+describe('fitSummary', () => {
+  const job = (rf) => ({ score_breakdown: { role_fit: rf } });
+  it('takes the first sentence of the fit analysis', () => {
+    expect(fitSummary(job({ rationale: 'Strong overlap on Python 3.5 and Kubernetes. The scope is narrower.' })))
+      .toBe('Strong overlap on Python 3.5 and Kubernetes.');
+  });
+  it('caps long sentences with an ellipsis', () => {
+    const s = fitSummary(job({ rationale: 'A'.repeat(300) }), 50);
+    expect(s).toHaveLength(50);
+    expect(s.endsWith('…')).toBe(true);
+  });
+  it('falls back to matching skills, then to nothing', () => {
+    expect(fitSummary(job({ matching_skills: ['Python', 'Go', '', 3, 'Rust', 'SQL', 'C'] }))).toBe('Matches Python, Go, Rust, SQL');
+    expect(fitSummary(job({}))).toBe('');
+    expect(fitSummary(undefined)).toBe('');
   });
 });

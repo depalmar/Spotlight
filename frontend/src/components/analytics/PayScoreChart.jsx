@@ -66,13 +66,15 @@ const JobRows = ({ jobs, onOpenJob }) => (
               {j.company} · {REMOTE_LABELS[j.remote] || 'Unknown'} · {cap(j.status)}
             </span>
           </span>
-          <span className="shrink-0 text-right text-xs text-ink-2 tabular-nums">
+          {/* Why it fits: the first sentence of the AI fit analysis (wide screens only). */}
+          <span className="hidden md:block min-w-0 text-xs leading-snug text-ink-2 line-clamp-2">{j.summary}</span>
+          <span className="text-right text-xs text-ink-2 tabular-nums">
             <span className="block text-sm text-ink">{payText(j)}</span>
             Fit {j.roleFit} · Overall {j.total}
           </span>
         </>
       );
-      const row = 'w-full min-h-11 flex items-center justify-between gap-4 px-3 py-2.5 text-left';
+      const row = 'w-full min-h-11 grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(12rem,1fr)_minmax(0,1.4fr)_auto] items-center gap-x-6 px-3 py-2.5 text-left';
       return (
         <li key={j.id ?? `${j.title}-${j.company}`} className="bg-surface-2">
           {onOpenJob && j.id != null ? (

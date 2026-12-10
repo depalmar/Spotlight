@@ -258,6 +258,7 @@ export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
           <thead>
             <tr className="text-xs text-ink-2 border-b border-hairline">
               <th scope="col" className="pb-2 font-medium">Job</th>
+              <th scope="col" className="pb-2 px-3 font-medium hidden lg:table-cell">Why it fits</th>
               <th scope="col" className="pb-2 px-3 font-medium text-right whitespace-nowrap">Fit</th>
               <th scope="col" className="pb-2 px-3 font-medium text-right">Overall</th>
               <th scope="col" className="pb-2 pl-3 font-medium">Remote</th>
@@ -287,6 +288,9 @@ export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
                       <div className="py-1.5">{label}</div>
                     )}
                   </th>
+                  <td className="py-1 px-3 hidden lg:table-cell text-xs leading-snug text-ink-2">
+                    <span className="line-clamp-2 max-w-[70ch]">{j.summary || '—'}</span>
+                  </td>
                   <td className="py-1 px-3 text-right text-ink font-semibold tabular-nums">{score(j.roleFit)}</td>
                   <td className="py-1 px-3 text-right text-ink-2 tabular-nums">{score(j.total)}</td>
                   <td className={`py-1 pl-3 ${j.remoteUnknown ? 'text-warning font-medium' : 'text-ink-2'}`}>{j.remote}</td>

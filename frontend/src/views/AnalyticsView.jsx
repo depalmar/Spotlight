@@ -28,6 +28,7 @@ import {
   shapeFunnel,
   shapeHeader,
   shapeNextActions,
+  fitSummary,
   shapeScatter,
   shapeSkills,
   shapeTimeline,
@@ -75,6 +76,9 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
   const skills = shapeSkills(data);
   const timelineData = useMemo(() => shapeTimeline(jobList), [jobList]);
   const scatterData = useMemo(() => shapeScatter(jobList), [jobList]);
+  // Top matches come from /api/analytics; the one-line "why it fits" comes from the full job objects.
+  const jobsById = new Map(jobList.map((j) => [j.id, j]));
+  const topMatches = shapeTopMatches(data).map((r) => ({ ...r, summary: fitSummary(jobsById.get(r.id)) }));
 
   const gapHint = skills?.distinctGapPhrases
     ? `Skills job descriptions ask for that your profile does not show. ${skills.distinctGapPhrases} different gap ${plural(skills.distinctGapPhrases, 'phrase')} seen in total.`
@@ -113,7 +117,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       </div>
 
 
-      <TopMatchesPanel rows={shapeTopMatches(data)} available={Array.isArray(data?.top_matches)} onOpenJob={onOpenJob} />
+      <TopMatchesPanel rows={topMatches} available={Array.isArray(data?.top_matches)} onOpenJob={onOpenJob} />
 
       {/* One of the most useful views, so it sits near the top at full width. */}
       <Panel title="Pay vs. fit" hint="Which jobs pay best for how well they fit. Filter, then click a dot to see the jobs behind it.">
