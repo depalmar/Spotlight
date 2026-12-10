@@ -497,11 +497,14 @@ class TestAnalytics:
             "comp": {"real": 0, "placeholder": 3},
         }
         assert data["role_fit_buckets"] == {"0-19": 0, "20-39": 1, "40-59": 0, "60-79": 0, "80-100": 2}
-        assert data["skills"] == {
-            "matched": [{"skill": "Python", "count": 3}],
-            "gaps": [{"skill": "Kubernetes", "count": 3}],
-            "distinct_gap_phrases": 1,
-        }
+        skills = data["skills"]
+        assert skills["distinct_gap_phrases"] == 1
+        assert [(r["skill"], r["count"]) for r in skills["matched"]] == [("Python", 3)]
+        assert [(r["skill"], r["count"]) for r in skills["gaps"]] == [("Kubernetes", 3)]
+        # Per-fit bands and job ids (best fit first) for the three scored jobs: fits 85, 30 and 90.
+        gap = skills["gaps"][0]
+        assert gap["by_fit"] == {"strong": 2, "good": 0, "weak": 1}
+        assert gap["job_ids"] == [applied, strong, strong + 1]
         assert data["coverage"]["companies"] == [
             {"company": "Acme", "count": 2}, {"company": "Beta", "count": 2}, {"company": "Zeta", "count": 1},
         ]
