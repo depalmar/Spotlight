@@ -1,8 +1,10 @@
 """Job description extraction from URLs or raw HTML."""
 
 import logging
+import math
 import os
 import socket  # noqa: F401 - tests patch modules.extractor.socket.getaddrinfo
+import time
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -101,30 +103,77 @@ def extract_job_from_text(text: str) -> dict[str, Any]:
     return _normalize_extracted(data, text)
 
 
-def _assert_fetchable_url(url: str) -> None:
+def _assert_fetchable_url(url: str) -> str:
     """Reject non-HTTP(S) URLs, the app's own ports, and hosts with a non-public address.
 
     Guards the ingest path against SSRF, e.g. fetching the cloud metadata
     endpoint (169.254.169.254), the local API, or other internal services.
-    The rules live in ``modules/net_guard.py``.
+    The rules live in ``modules/net_guard.py``. Returns the URL with its host
+    in the canonical ASCII form that was checked.
     """
-    net_guard.assert_fetchable_url(url)
+    return net_guard.assert_fetchable_url(url)
 
 
-def _get_following_redirects(url: str, headers: dict, max_redirects: int = 5) -> httpx.Response:
-    """GET with manual redirect handling so every hop is SSRF-validated."""
-    current = url
-    for _ in range(max_redirects + 1):
-        response = httpx.get(current, headers=headers, follow_redirects=False, timeout=30.0)
-        if response.is_redirect:
-            location = response.headers.get("location")
-            if not location:
-                break
-            current = urljoin(str(response.url), location)
-            _assert_fetchable_url(current)
-            continue
-        response.raise_for_status()
-        return response
+# Limits for the plain-HTTP fetch of an untrusted page.
+MAX_PAGE_BYTES = 5 * 1024 * 1024  # decompressed bytes read from one page
+FETCH_DEADLINE_SECONDS = 45.0  # whole fetch, all redirect hops included
+_FETCH_TIMEOUT = httpx.Timeout(15.0, connect=10.0)
+# Longest page text kept as a job's description_raw (the model sees 8000 chars).
+MAX_DESCRIPTION_CHARS = 50_000
+
+
+def _make_client() -> httpx.Client:
+    """httpx client that only connects to validated public addresses (``net_guard.guarded_client``)."""
+    return net_guard.guarded_client(timeout=_FETCH_TIMEOUT)
+
+
+def _read_capped(response: httpx.Response, deadline: float) -> str:
+    """Read a streamed body up to MAX_PAGE_BYTES (after decompression) and decode it.
+
+    A longer page is cut off at the limit (its start is what matters for a job
+    posting); running past the overall deadline raises ``httpx.ReadTimeout``.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    for chunk in response.iter_bytes():
+        if time.monotonic() > deadline:
+            raise httpx.ReadTimeout("Page fetch took too long")
+        room = MAX_PAGE_BYTES - total
+        if len(chunk) >= room:
+            chunks.append(chunk[:room])
+            logger.warning("Page larger than %d bytes, keeping the start: %s", MAX_PAGE_BYTES, response.url)
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    body = b"".join(chunks)
+    try:
+        return body.decode(response.encoding or "utf-8", errors="replace")
+    except LookupError:
+        return body.decode("utf-8", errors="replace")
+
+
+def _get_following_redirects(url: str, headers: dict, max_redirects: int = 5) -> str:
+    """GET a page and return its text, with every redirect hop SSRF-validated.
+
+    The connection goes to an address that passed the guard (see
+    ``net_guard.guarded_client``), the body is streamed with a byte cap, and
+    the whole fetch has a deadline.
+    """
+    deadline = time.monotonic() + FETCH_DEADLINE_SECONDS
+    current = _assert_fetchable_url(url)
+    with _make_client() as client:
+        for _ in range(max_redirects + 1):
+            if time.monotonic() > deadline:
+                raise httpx.ReadTimeout("Page fetch took too long")
+            with client.stream("GET", current, headers=headers) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if not location:
+                        break
+                    current = _assert_fetchable_url(urljoin(str(response.url), location))
+                    continue
+                response.raise_for_status()
+                return _read_capped(response, deadline)
     raise httpx.RequestError(f"Too many redirects for {url}")
 
 
@@ -143,8 +192,7 @@ def _fetch_url(url: str) -> str:
         )
     }
     try:
-        response = _get_following_redirects(url, headers)
-        html = response.text
+        html = _get_following_redirects(url, headers)
     except (httpx.HTTPStatusError, httpx.RequestError) as e:
         status = getattr(getattr(e, "response", None), "status_code", None)
         logger.warning("httpx failed (%s): %s", status or "network error", url)
@@ -376,16 +424,69 @@ def _clean_html(html: str) -> str:
     return "\n".join(lines)
 
 
+# Plausible annual salary bounds (USD); anything outside is model noise.
+_SALARY_MIN = 1_000
+_SALARY_MAX = 10_000_000
+_REMOTE_POLICIES = frozenset({"remote", "hybrid", "onsite", "unknown"})
+
+
+def normalize_salary(value: Any) -> int | None:
+    """A salary from model output as a whole number in a plausible range, else None.
+
+    Accepts ints, finite floats and plain digit strings ("150000", "150,000");
+    rejects booleans, NaN/infinity, text such as "$150k", and out-of-range values.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        cleaned = value.strip().replace(",", "").replace("_", "")
+        if not cleaned.isdigit():
+            return None
+        value = int(cleaned)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        value = round(value)
+    if not isinstance(value, int):
+        return None
+    return value if _SALARY_MIN <= value <= _SALARY_MAX else None
+
+
+def _text_field(value: Any, default: str | None, max_len: int) -> str | None:
+    """A model-returned scalar as a single-line string (capped), or the default."""
+    if value is None or isinstance(value, (dict, list, bool)):
+        return default
+    text = " ".join(str(value).split())
+    return text[:max_len] if text else default
+
+
+def _str_list(value: Any, max_items: int = 50, max_len: int = 200) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    items = [" ".join(str(v).split())[:max_len] for v in value if isinstance(v, (str, int, float)) and not isinstance(v, bool)]
+    return [i for i in items if i][:max_items]
+
+
 def _normalize_extracted(data: dict[str, Any], raw_text: str) -> dict[str, Any]:
-    """Normalize extracted data into the standard job record format."""
+    """Normalize extracted data into the standard job record format.
+
+    Model output is untrusted: fields are coerced to the expected types,
+    salaries must be plausible whole numbers, and the stored page text is
+    capped at MAX_DESCRIPTION_CHARS.
+    """
+    if not isinstance(data, dict):
+        data = {}
+    remote_policy = str(data.get("remote_policy") or "unknown").strip().lower()
     return {
-        "title": data.get("title", "Unknown Title"),
-        "company": data.get("company", "Unknown Company"),
-        "location": data.get("location"),
-        "remote_policy": data.get("remote_policy", "unknown"),
-        "description_raw": raw_text,
-        "requirements": data.get("requirements", []),
-        "tech_stack": data.get("tech_stack", []),
-        "salary_posted_min": data.get("salary_min"),
-        "salary_posted_max": data.get("salary_max"),
+        # A missing key gets the placeholder; an explicit null stays empty so a
+        # caller-supplied title (the extension's tab title) can fill it in.
+        "title": _text_field(data.get("title"), None, 300) if "title" in data else "Unknown Title",
+        "company": _text_field(data.get("company"), None, 200) if "company" in data else "Unknown Company",
+        "location": _text_field(data.get("location"), None, 300),
+        "remote_policy": remote_policy if remote_policy in _REMOTE_POLICIES else "unknown",
+        "description_raw": raw_text[:MAX_DESCRIPTION_CHARS],
+        "requirements": _str_list(data.get("requirements")),
+        "tech_stack": _str_list(data.get("tech_stack")),
+        "salary_posted_min": normalize_salary(data.get("salary_min")),
+        "salary_posted_max": normalize_salary(data.get("salary_max")),
     }

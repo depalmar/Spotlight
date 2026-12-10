@@ -1,11 +1,22 @@
 import React, { useMemo } from 'react';
-import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
 
+import {
+  EXTERNAL_HOST_CLASS,
+  EXTERNAL_LINK_CLASS,
+  JOB_LINK_CLASS,
+  SAFE_HREF,
+  TABLE_WRAP_CLASS,
+  sanitizeMarkdownHtml,
+} from '../markdownSanitize';
+
 // Markdown renderer for AI-generated text (chat replies, tailoring/interview
-// notes). marked (GFM) -> HTML string -> DOMPurify allow-list. Raw HTML in the
-// source is escaped, never rendered, so the only tags that reach the DOM are
-// the ones marked itself produces from Markdown syntax.
+// notes). marked (GFM) -> HTML string -> DOMPurify allow-list. The source can
+// repeat text from untrusted job postings, so neither step is trusted on its
+// own: every text token is escaped here (marked passes some raw text through
+// unescaped, e.g. after an inline <kbd>/<pre> tag), and the sanitiser in
+// ../markdownSanitize.js independently limits classes, links, inputs and
+// buttons to the exact shapes this renderer emits.
 
 const esc = (s) =>
   String(s ?? '')
@@ -15,15 +26,36 @@ const esc = (s) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+// Text content: like esc, but an existing character reference (&amp;, &#58;)
+// is left as is so it displays as that character. Inside a text node an
+// entity can never become markup, so this is safe there (never in attributes).
+const escText = (s) =>
+  String(s ?? '')
+    .replace(/&(?!#?\w+;)/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const JOB_HREF = /^job:(\d+)$/i;
-const SAFE_HREF = /^(https?:\/\/|mailto:)/i;
+const CODE_LANG = /^[\w+-]+$/;
 
-const JOB_LINK_CLASS =
-  'inline text-left font-medium text-blue-400 underline underline-offset-2 hover:text-blue-300 rounded-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
-const TABLE_WRAP_CLASS = 'overflow-x-auto my-3 rounded-lg border border-hairline';
+// Host (or mail address) shown next to an external link, so a model-written
+// link always names where it goes.
+const linkDestination = (href) => {
+  if (/^mailto:/i.test(href)) return href.slice(7).split('?')[0];
+  try {
+    return new URL(href).host;
+  } catch {
+    return '';
+  }
+};
 
-const externalLink = (href, title, inner) =>
-  `<a href="${esc(href)}"${title ? ` title="${esc(title)}"` : ''} target="_blank" rel="noreferrer noopener">${inner}</a>`;
+const externalLink = (href, title, inner) => {
+  const dest = linkDestination(href);
+  const badge = dest ? `<span class="${EXTERNAL_HOST_CLASS}"> (${esc(dest)} ↗)</span>` : '';
+  return `<a href="${esc(href)}"${title ? ` title="${esc(title)}"` : ''} class="${EXTERNAL_LINK_CLASS}" target="_blank" rel="noopener noreferrer">${inner}${badge}</a>`;
+};
 
 const makeParser = (jobLinks) =>
   new Marked({
@@ -35,6 +67,21 @@ const makeParser = (jobLinks) =>
       html({ text, block }) {
         if (/^\s*<br\s*\/?>\s*$/i.test(text)) return '<br>';
         return block ? `<p>${esc(text)}</p>` : esc(text);
+      },
+      // Always escape, whatever marked's `escaped` flag says: in raw-block mode
+      // (after an inline <kbd>, <pre>, <code> or <script> tag) marked marks the
+      // raw source as already escaped and would emit it verbatim.
+      text(token) {
+        if (token.tokens) return this.parser.parseInline(token.tokens);
+        return escText(token.text);
+      },
+      // The info string is kept only when it is one plain word, so it cannot
+      // add classes (e.g. "x&#32;fixed&#32;inset-0" decodes to several names).
+      code({ text, lang }) {
+        const word = String(lang || '').trim().split(/\s+/)[0];
+        const cls = word && CODE_LANG.test(word) ? ` class="language-${word}"` : '';
+        const body = `${String(text ?? '').replace(/\n$/, '')}\n`;
+        return `<pre><code${cls}>${esc(body)}</code></pre>\n`;
       },
       link({ href, title, tokens }) {
         const inner = this.parser.parseInline(tokens);
@@ -62,21 +109,12 @@ const makeParser = (jobLinks) =>
 
 const PARSERS = { true: makeParser(true), false: makeParser(false) };
 
-const PURIFY_CONFIG = {
-  ALLOWED_TAGS: [
-    'p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'del', 'a', 'button',
-    'ul', 'ol', 'li', 'input', 'blockquote', 'pre', 'code', 'div',
-    'table', 'thead', 'tbody', 'tr', 'th', 'td',
-  ],
-  ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class', 'type', 'checked', 'disabled', 'align', 'start', 'data-job-id'],
-};
-
 const renderMarkdown = (source, { jobLinks = false } = {}) => {
   const html = PARSERS[Boolean(jobLinks)]
     .parse(String(source ?? ''))
     .replace(/<table>/g, `<div class="${TABLE_WRAP_CLASS}"><table>`)
     .replace(/<\/table>/g, '</table></div>');
-  return DOMPurify.sanitize(html, PURIFY_CONFIG);
+  return sanitizeMarkdownHtml(html);
 };
 
 // Typography: @tailwindcss/typography's dark scheme, tuned for a chat bubble /
@@ -88,6 +126,9 @@ const PROSE = [
   'prose-h1:text-lg prose-h2:text-base prose-h3:text-sm prose-h4:text-sm prose-h4:text-ink-2',
   'prose-p:my-2 prose-strong:text-white',
   'prose-a:text-blue-400 prose-a:underline prose-a:underline-offset-2 hover:prose-a:text-blue-300',
+  // External links: dashed underline, another hue and a muted host badge, unlike job buttons.
+  '[&_a.external-link]:text-sky-300 [&_a.external-link]:decoration-dashed',
+  '[&_.external-link-host]:text-xs [&_.external-link-host]:text-ink-2 [&_.external-link-host]:no-underline',
   '[&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-blue-400',
   'prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-li:marker:text-ink-2',
   '[&_li:has(>input)]:list-none [&_li>input]:mr-2 [&_li>input]:-ml-5 [&_li>input]:align-middle',

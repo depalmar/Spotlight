@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from typing import Any
 
 from config import CANDIDATE_PROFILE_PATH
@@ -85,10 +86,26 @@ def generate_interview_questions(job: dict[str, Any]) -> dict[str, list[str]]:
 
     validated: dict[str, list[str]] = {}
     for key in ["behavioral", "technical", "company_fit", "questions_to_ask"]:
-        items = result.get(key, [])
-        if isinstance(items, list):
-            validated[key] = [str(q) for q in items if q]
-        else:
-            validated[key] = []
+        items = result.get(key, []) if isinstance(result, dict) else []
+        validated[key] = [q for q in (_clean_question(i) for i in items) if q] if isinstance(items, list) else []
 
     return validated
+
+
+_MAX_QUESTION_CHARS = 600
+_LINKISH = re.compile(r"://|\bwww\.|!\[|\]\(|<\s*/?\s*[a-z]", re.IGNORECASE)
+
+
+def _clean_question(item: Any) -> str | None:
+    """One generated question as plain text, or None.
+
+    Model output is untrusted (the job description is in the prompt), so a
+    question that carries a URL, Markdown image or link, or HTML is dropped,
+    and the length is capped.
+    """
+    if not isinstance(item, (str, int, float)) or isinstance(item, bool):
+        return None
+    text = " ".join(str(item).split())
+    if not text or _LINKISH.search(text):
+        return None
+    return text[:_MAX_QUESTION_CHARS]

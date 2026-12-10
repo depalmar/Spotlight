@@ -2,7 +2,6 @@
 
 import json
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 from docx import Document
@@ -154,9 +153,12 @@ def generate_cover_letter_docx(text: str, output_path: str) -> None:
     closing_run = closing.add_run(contact.get("name", ""))
     closing_run.bold = True
 
-    # Ensure output directory exists
-    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    doc.save(output_path)
+    # Only inside output/ (or a temp folder), never a path built from job data.
+    from modules.output_paths import prepare_output_file, restrict
+
+    target = prepare_output_file(output_path)
+    doc.save(str(target))
+    restrict(target)
 
 
 

@@ -14,9 +14,11 @@ services:
     environment:
       # Host headers the API answers to. Through the mapping above a browser on
       # this machine sends "localhost:8001" or "127.0.0.1:8001", which are always
-      # allowed; "spotlight" lets other containers on the compose network reach
-      # it by service name. Add your LAN name or IP here when exposing it.
-      SPOTLIGHT_ALLOWED_HOSTS: "${SPOTLIGHT_ALLOWED_HOSTS:-localhost,127.0.0.1,spotlight}"
+      # allowed. The service name "spotlight" is NOT allowed by default: it is a
+      # single-label name the network's resolver can answer, which would reopen
+      # DNS rebinding. If another container must call the API by service name,
+      # set SPOTLIGHT_ALLOWED_HOSTS=spotlight together with SPOTLIGHT_API_SECRET.
+      SPOTLIGHT_ALLOWED_HOSTS: "${SPOTLIGHT_ALLOWED_HOSTS:-localhost,127.0.0.1}"
     volumes:
       - ./data:/app/data
       - ./output:/app/output

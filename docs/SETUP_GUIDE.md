@@ -178,6 +178,8 @@ Open **http://localhost:8501**.
 2. It posts to `http://localhost:8001` by default. To change it, open the extension's **Options** and set the ingest URL.
 3. On any job posting, click the Spotlight icon → **Save** → it appears in your dashboard, scored.
 
+The extension's ID is always `pkikdlcabkanbbnobifogdhongbkmggg` (fixed by the `key` in `extension/manifest.json`), and the API only accepts that ID. If you change the key, add the new ID to `SPOTLIGHT_EXTENSION_IDS` in `.env`.
+
 ---
 
 ## 4. Monitor (is it working?)

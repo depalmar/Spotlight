@@ -79,13 +79,146 @@ class TestHttpxRedirects:
         def dns(host, *_a, **_k):
             return _dns("10.0.0.7" if host == "internal.example" else "93.184.216.34")
 
-        first = httpx.Response(302, headers={"location": "http://internal.example/admin"},
-                               request=httpx.Request("GET", "https://jobs.example/1"))
+        calls: list[str] = []
+
+        def handler(request):
+            calls.append(str(request.url))
+            return httpx.Response(302, headers={"location": "http://internal.example/admin"})
+
+        def make_client():
+            return httpx.Client(transport=httpx.MockTransport(handler))
+
         with patch("socket.getaddrinfo", side_effect=dns), \
-             patch("modules.extractor.httpx.get", return_value=first) as get, \
+             patch("modules.extractor._make_client", side_effect=make_client), \
              pytest.raises(ValueError):
             extractor._get_following_redirects("https://jobs.example/1", {})
-        assert get.call_count == 1
+        assert calls == ["https://jobs.example/1"]
+
+
+class TestCanonicalHost:
+    @pytest.mark.parametrize(("host", "expected"), [
+        ("Example.COM", "example.com"),
+        ("faß.example", "xn--fa-hia.example"),     # IDNA 2008, as httpx; not "fass.example"
+        ("BÜCHER.example", "xn--bcher-kva.example"),
+        ("[::1]", "::1"),
+        ("127.0.0.1", "127.0.0.1"),
+    ])
+    def test_matches_what_httpx_sends(self, host, expected):
+        assert net_guard.canonical_host(host) == expected
+        if not host.startswith("["):
+            assert httpx.URL(f"http://{host}/").raw_host.decode("ascii") == expected
+
+    def test_invalid_idna_is_refused(self):
+        with pytest.raises(ValueError):
+            net_guard.canonical_host("\u2603.example")  # a snowman is not allowed in IDNA 2008
+
+    def test_url_is_rebuilt_with_the_a_label(self):
+        with patch("socket.getaddrinfo", return_value=_dns("93.184.216.34")) as dns:
+            url = net_guard.assert_fetchable_url("https://faß.example:8443/x?y=1")
+        assert url == "https://xn--fa-hia.example:8443/x?y=1"
+        assert dns.call_args.args[0] == "xn--fa-hia.example"
+
+
+class TestNewlyRefusedAddresses:
+    @pytest.mark.parametrize("address", [
+        "fec0::10",            # deprecated site-local
+        "::127.0.0.1",         # IPv4-compatible loopback
+        "::10.0.0.1",          # IPv4-compatible private
+        "::ffff:0:7f00:1",     # IPv4-translated loopback
+        "100::1",              # discard-only (reserved)
+    ])
+    def test_internal(self, address):
+        assert net_guard.is_public_ip(ipaddress.ip_address(address)) is False
+
+    def test_ipv4_compatible_public_is_judged_by_its_ipv4_part(self):
+        assert net_guard.is_public_ip(ipaddress.ip_address("::8.8.8.8")) is True
+
+
+class TestOwnAddresses:
+    def test_own_address_is_refused_whatever_the_port(self):
+        own = frozenset({ipaddress.ip_address("93.184.216.34")})
+        with patch.object(net_guard, "local_addresses", return_value=own), \
+             patch("socket.getaddrinfo", return_value=_dns("93.184.216.34")), pytest.raises(ValueError, match="this machine"):
+            net_guard.public_addresses("me.example", 443)
+
+    def test_ipv6_neighbours_in_the_own_64_are_refused(self):
+        own = [ipaddress.ip_address("2a01:4f8:1:2::10")]
+        assert net_guard.is_own_address(ipaddress.ip_address("2a01:4f8:1:2::99"), own) is True
+        assert net_guard.is_own_address(ipaddress.ip_address("2a01:4f8:1:3::99"), own) is False
+        assert net_guard.is_own_address(ipaddress.ip_address("::ffff:93.184.216.34"),
+                                        [ipaddress.ip_address("93.184.216.34")]) is True
+
+    def test_discovery_lists_host_addresses_without_network_io(self):
+        infos = [(socket.AF_INET, 0, 0, "", ("198.51.100.4", 0)), (socket.AF_INET6, 0, 0, "", ("fe80::1%3", 0, 0, 3))]
+        probe = MagicMock()
+        probe.__enter__.return_value = probe
+        probe.getsockname.return_value = ("198.51.100.5", 1234)
+        with patch("socket.getaddrinfo", return_value=infos), patch("socket.socket", return_value=probe):
+            found = net_guard._discover_local_addresses()
+        assert ipaddress.ip_address("198.51.100.4") in found
+        assert ipaddress.ip_address("198.51.100.5") in found
+        assert ipaddress.ip_address("fe80::1") in found
+
+
+class TestAddressPinner:
+    def test_second_lookup_is_never_made(self):
+        pinner = net_guard.AddressPinner()
+        answers = iter([_dns("93.184.216.34"), _dns("127.0.0.1")])
+        with patch("socket.getaddrinfo", side_effect=lambda *a, **k: next(answers)) as dns:
+            assert pinner.addresses_for("rebind.example", 80) == ["93.184.216.34"]
+            assert pinner.addresses_for("REBIND.example", 8080) == ["93.184.216.34"]
+        assert dns.call_count == 1
+
+    def test_own_port_is_checked_on_every_call(self):
+        pinner = net_guard.AddressPinner()
+        with patch("socket.getaddrinfo", return_value=_dns("93.184.216.34")):
+            pinner.addresses_for("ok.example", 80)
+            with pytest.raises(ValueError):
+                pinner.addresses_for("ok.example", 8001)
+
+
+class TestGuardedClient:
+    """The real transport: it connects to the validated address while the request keeps its name."""
+
+    def test_connects_to_the_validated_address_with_the_original_host_header(self):
+        seen_hosts: list[str] = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                seen_hosts.append(self.headers.get("Host"))
+                body = b"pinned ok"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        try:
+            with patch.object(net_guard, "public_addresses", return_value=["127.0.0.1"]) as check, \
+                 net_guard.guarded_client() as client:
+                response = client.get(f"http://pinned.example:{port}/job")
+            assert response.text == "pinned ok"
+            assert seen_hosts == [f"pinned.example:{port}"]
+            check.assert_called_once_with("pinned.example", port)
+        finally:
+            server.shutdown()
+
+    def test_refused_address_never_connects(self):
+        with patch("socket.getaddrinfo", return_value=_dns("10.0.0.1")), \
+             patch("socket.create_connection") as connect, \
+             net_guard.guarded_client() as client, pytest.raises(ValueError):
+            client.get("http://internal.example/")
+        connect.assert_not_called()
+
+    def test_environment_proxies_are_ignored(self, monkeypatch):
+        monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+        with net_guard.guarded_client() as client:
+            assert client._mounts == {} or all(v is None for v in client._mounts.values())
 
 
 # --- Egress proxy -----------------------------------------------------------
@@ -123,17 +256,17 @@ def two_servers():
     text = "<p>" + ("Senior engineer role with a long description. " * 20) + "</p>"
     public_routes = {
         "/job": (200, {"Content-Type": "text/html"},
-                 f"<html><body>{text}<img src='http://127.0.0.1:{internal_port}/secret'></body></html>".encode()),
-        "/redirect": (302, {"Location": f"http://127.0.0.1:{internal_port}/secret"}, b""),
+                 f"<html><body>{text}<img src='http://localhost:{internal_port}/secret'></body></html>".encode()),
+        "/redirect": (302, {"Location": f"http://localhost:{internal_port}/secret"}, b""),
         "/sub": (200, {"Content-Type": "text/html"},
                  f"<html><body>{text}<img src='/hop'></body></html>".encode()),
-        "/hop": (302, {"Location": f"http://127.0.0.1:{internal_port}/secret"}, b""),
+        "/hop": (302, {"Location": f"http://localhost:{internal_port}/secret"}, b""),
     }
     public, public_handler = _serve(public_routes)
     public_port = public.server_address[1]
 
     def fake_public_addresses(host, port):
-        if port == public_port:
+        if port == public_port and host != "localhost":
             return ["127.0.0.1"]
         raise ValueError(f"Refusing to fetch internal address for host {host!r}")
 
@@ -194,6 +327,17 @@ class TestEgressProxy:
                 sock.settimeout(10)
                 assert b"200" in sock.recv(4096)
         assert public_handler.hits == ["/job"]
+
+    def test_pins_the_first_answer_for_the_whole_render(self, two_servers):
+        """A page cannot move its own name to another address between connections."""
+        public_port, public_handler, _, _ = two_servers
+        with net_guard.EgressProxy() as proxy:
+            for _ in range(2):
+                reply = _via_proxy(proxy.url, (
+                    f"GET http://jobs.example:{public_port}/job HTTP/1.1\r\nHost: jobs.example\r\n\r\n").encode())
+                assert b"Senior engineer role" in reply
+        assert net_guard.public_addresses.call_count == 1
+        assert public_handler.hits == ["/job", "/job"]
 
     @pytest.mark.parametrize("request_line", [
         b"GET ftp://example.com/ HTTP/1.1\r\n\r\n",

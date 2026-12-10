@@ -11,7 +11,6 @@ import json
 import logging
 import re
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 from docx import Document
@@ -331,9 +330,12 @@ def generate_resume_docx(resume: dict[str, Any], output_path: str) -> None:
             if award.get("org"):
                 award_para.add_run(f"{_SEP}{award.get('org', '')}")
 
-    # Ensure output directory exists
-    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    doc.save(output_path)
+    # Only inside output/ (or a temp folder), never a path built from job data.
+    from modules.output_paths import prepare_output_file, restrict
+
+    target = prepare_output_file(output_path)
+    doc.save(str(target))
+    restrict(target)
 
 
 def _add_section_heading(doc: Document, text: str) -> None:

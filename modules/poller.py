@@ -252,8 +252,13 @@ def _extract_jobs_from_results(results: list[dict[str, Any]]) -> list[dict[str, 
 
 
 def _is_valid_job(job: dict) -> bool:
-    """Check if an extracted job dict has minimum required fields."""
-    return bool(job.get("title")) and bool(job.get("company")) and bool(job.get("url"))
+    """Check if an extracted job dict has minimum required fields and an http(s) URL."""
+    return (
+        isinstance(job, dict)
+        and bool(job.get("title"))
+        and bool(job.get("company"))
+        and db.is_http_url(job.get("url"))
+    )
 
 
 def _normalize_job(job: dict[str, Any]) -> dict[str, Any]:
@@ -321,7 +326,7 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
             continue
 
         job_url = job.get("url", "")
-        if not job_url or db.job_exists_by_url(job_url):
+        if not db.is_http_url(job_url) or db.job_exists_by_url(job_url):
             skipped += 1
             continue
         if db.find_duplicate_job(company, job.get("title"), job_url) is not None:

@@ -32,6 +32,9 @@ def main() -> None:
                 # whole LAN; override with API_HOST=0.0.0.0 only behind auth.
                 "--host", os.getenv("API_HOST", "127.0.0.1"),
                 "--port", str(WEBHOOK_PORT),
+                # The client address is the socket peer, never X-Forwarded-For:
+                # a local caller must not pick its own rate-limit bucket.
+                "--no-proxy-headers",
                 "--log-level", "info",
             ],
             cwd=os.path.dirname(os.path.abspath(__file__)),

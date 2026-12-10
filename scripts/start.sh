@@ -21,7 +21,7 @@ cleanup() { echo; echo "Stopping Spotlight..."; kill 0 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
 echo "→ API:       http://localhost:8001"
-"$PY" -m uvicorn api:app --host 127.0.0.1 --port 8001 &
+"$PY" -m uvicorn api:app --host 127.0.0.1 --port 8001 --no-proxy-headers &
 
 if [ -d frontend/node_modules ]; then
   echo "→ Dashboard: http://localhost:5173  (React)"

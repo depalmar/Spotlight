@@ -66,7 +66,20 @@ describe('Markdown', () => {
     const a = dom('[docs](https://example.com/a?b=1&c=2)').querySelector('a');
     expect(a.getAttribute('href')).toBe('https://example.com/a?b=1&c=2');
     expect(a.getAttribute('target')).toBe('_blank');
-    expect(a.getAttribute('rel')).toBe('noreferrer noopener');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('marks external links and names their destination host', () => {
+    const a = dom('[Apply here](https://jobs.evil.example/j?d=1)').querySelector('a');
+    expect(a.className).toBe('external-link');
+    expect(a.querySelector('.external-link-host').textContent).toContain('jobs.evil.example');
+    expect(a.textContent).toContain('Apply here');
+    const mail = dom('[mail me](mailto:hr@corp.example)').querySelector('a');
+    expect(mail.textContent).toContain('hr@corp.example');
+  });
+
+  it('keeps entities in text displayed as characters', () => {
+    expect(dom('Tom &amp; Jerry < 3').querySelector('p').textContent).toBe('Tom & Jerry < 3');
   });
 
   it('keeps the caller className and uses the compact scale for text-sm', () => {
@@ -96,7 +109,54 @@ describe('Markdown', () => {
     it('does not load remote images', () => {
       const el = dom('![chart](https://example.com/x.png)');
       expect(el.querySelector('img')).toBeNull();
-      expect(el.querySelector('a').textContent).toBe('chart');
+      expect(el.querySelector('a').firstChild.textContent).toBe('chart');
+    });
+
+    it('escapes raw text after an inline tag (marked raw-block mode)', () => {
+      const payload = 'Senior Engineer <kbd><a/href="https&#58;//evil.example/"class="fixed inset-0 z-50 bg-black/60">Session expired</a x>';
+      for (const props of [{}, { onOpenJob: () => {} }]) {
+        const el = dom(payload, props);
+        expect(el.querySelector('kbd')).toBeNull();
+        expect(el.querySelector('a')).toBeNull();
+        expect(el.querySelector('[class*="fixed"]')).toBeNull();
+        expect(el.textContent).toContain('Session expired');
+      }
+      const pre = dom('x <pre><input type="password"><button data-job-id="3">go</button>');
+      expect(pre.querySelector('input, button, pre')).toBeNull();
+    });
+
+    it('drops code-fence languages that are not a plain word', () => {
+      const el = dom('```x&#32;fixed&#32;inset-0&#32;z-50\nhi\n```');
+      expect(el.querySelector('code').getAttribute('class')).toBeNull();
+      expect(el.querySelector('[class*="fixed"]')).toBeNull();
+      expect(dom('```js\na\n```').querySelector('code').className).toBe('language-js');
+      expect(dom('```c++ extra\na\n```').querySelector('code').className).toBe('language-c++');
+      expect(dom('```js"onclick=x\na\n```').querySelector('code').getAttribute('class')).toBeNull();
+    });
+
+    it('never keeps data-*, aria-* or foreign class attributes', () => {
+      const el = dom('- [x] done\n\n[a](https://example.com)\n\n| a |\n|---|\n| b |');
+      for (const node of el.querySelectorAll('*')) {
+        for (const attr of node.attributes) {
+          expect(attr.name.startsWith('aria-')).toBe(false);
+          if (attr.name.startsWith('data-')) expect(node.nodeName).toBe('BUTTON');
+        }
+      }
+      const box = el.querySelector('input');
+      expect(box.getAttribute('type')).toBe('checkbox');
+      expect(box.hasAttribute('disabled')).toBe(true);
+    });
+  });
+
+  describe('job buttons', () => {
+    it('keep data-job-id and the job-link class, and look different from external links', () => {
+      const el = dom('[A](job:42) [B](https://example.com)', { onOpenJob: () => {} });
+      const btn = el.querySelector('button');
+      expect(btn.getAttribute('data-job-id')).toBe('42');
+      expect(btn.className).toContain('text-blue-400');
+      expect(el.querySelectorAll('button')).toHaveLength(1);
+      expect(el.querySelector('a').className).toBe('external-link');
+      expect(el.querySelector('a').className).not.toBe(btn.className);
     });
 
     it('cannot forge a job button from raw HTML', () => {

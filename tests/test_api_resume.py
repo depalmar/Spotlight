@@ -275,7 +275,9 @@ class TestTailoringFile:
         import api
         import config
 
-        assert api.OUTPUT_DIR != config.OUTPUT_DIR
+        real_output = config.BASE_DIR / "output"
+        assert real_output != api.OUTPUT_DIR
+        assert real_output != config.OUTPUT_DIR  # the generators' allowed folder is the test one too
 
 
 def test_tailoring_notes_parser_reads_both_formats():

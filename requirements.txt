@@ -3,11 +3,13 @@
 # minimum and let pip resolve the latest compatible release. (Exact pins were
 # reverted: they captured a build environment whose versions — e.g. pandas 3.0.3
 # — don't exist on public PyPI, which broke `pip install` on real machines.)
-streamlit>=1.30.0
+streamlit>=1.61.0        # 1.61 added server.allowedHosts (DNS-rebinding guard)
 fastapi>=0.132.0         # 0.132 rejects JSON bodies sent without a JSON Content-Type (CSRF via text/plain forms)
 pydantic>=2.0            # used directly in api.py (was only transitive via fastapi)
 uvicorn>=0.27.0
 httpx>=0.26.0
+httpcore>=1.0.0          # used directly by modules/net_guard.py (pinned-address transport)
+idna>=3.0                # host names are canonicalised exactly as httpx encodes them
 beautifulsoup4>=4.12.0
 python-docx>=1.1.0
 anthropic>=0.40.0
