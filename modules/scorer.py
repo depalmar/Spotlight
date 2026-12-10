@@ -443,28 +443,60 @@ def score_confidence(job: dict[str, Any], cfg: dict[str, Any] | None = None) -> 
     return flags
 
 
+# How the candidate wants to work (``work_arrangement`` in candidate_profile.json).
+# Missing or unknown => the default, which is the behaviour from before the setting existed.
+WORK_ARRANGEMENTS: tuple[str, ...] = ("remote_only", "remote_or_hybrid", "any")
+DEFAULT_WORK_ARRANGEMENT = "remote_or_hybrid"
+
+
+def work_arrangement(profile: dict[str, Any] | None = None) -> str:
+    """The profile's work arrangement: ``remote_only``, ``remote_or_hybrid`` or ``any``."""
+    if profile is None:
+        profile = _load_candidate_profile()
+    value = profile.get("work_arrangement") if isinstance(profile, dict) else None
+    return value if value in WORK_ARRANGEMENTS else DEFAULT_WORK_ARRANGEMENT
+
+
+def _in_preferred_region(location: str | None, preferred: Any) -> bool:
+    """True when ``location`` mentions one of the preferred regions (case-insensitive)."""
+    if not location or not isinstance(preferred, list):
+        return False
+    loc = location.lower()
+    markers = [str(m).strip().lower() for m in preferred if isinstance(m, str) and m.strip()]
+    return any(marker in loc for marker in markers)
+
+
 def _score_remote(remote_policy: str, location: str | None = None) -> float:
-    """Score remote/location flexibility (0-100)."""
+    """Score remote/location flexibility (0-100) for the profile's work arrangement.
+
+    Remote is 100 and an unknown policy a neutral 50 whatever the arrangement.
+
+    * ``remote_or_hybrid`` (default): hybrid 60; onsite 40 in a preferred
+      region, 10 elsewhere, 25 when the location is unknown.
+    * ``remote_only``: hybrid 15 and onsite 0, wherever the job is.
+    * ``any``: hybrid 85 and onsite 80 in a preferred region; elsewhere as
+      ``remote_or_hybrid``.
+    """
     policy = remote_policy.lower() if remote_policy else "unknown"
 
     if policy == "remote":
         return 100.0
+    if policy not in ("hybrid", "onsite"):
+        return 50.0
 
+    profile = _load_candidate_profile()
+    arrangement = work_arrangement(profile)
+    if arrangement == "remote_only":
+        return 15.0 if policy == "hybrid" else 0.0
+
+    in_region = _in_preferred_region(location, profile.get("preferred_regions"))
     if policy == "hybrid":
-        return 60.0
-
-    if policy == "onsite":
-        if location:
-            loc = location.lower()
-            profile = _load_candidate_profile()
-            preferred = profile.get("preferred_regions", [])
-            if preferred and any(marker in loc for marker in preferred):
-                return 40.0
-            return 10.0
+        return 85.0 if arrangement == "any" and in_region else 60.0
+    if not location:
         return 25.0  # Unknown onsite location
-
-    # unknown policy
-    return 50.0
+    if in_region:
+        return 80.0 if arrangement == "any" else 40.0
+    return 10.0
 
 
 def _score_role_fit(description: str, custom_factors: list[dict[str, str]] | None = None) -> dict[str, Any]:

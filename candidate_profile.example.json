@@ -56,6 +56,7 @@
     "wa",
     "washington"
   ],
+  "work_arrangement": "remote_or_hybrid",
   "role_fit_criteria": [
     {"criterion": "Core skills match", "weight": 40},
     {"criterion": "Domain focus: <describe your target domain, e.g. developer tools or fintech>", "weight": 30},

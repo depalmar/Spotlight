@@ -1,6 +1,8 @@
+import { useId } from 'react';
 import { Plus, X } from 'lucide-react';
 import TagInput from '../TagInput';
 import FieldHint from '../FieldHint';
+import { ARRANGEMENTS, arrangementOf, DEFAULT_ARRANGEMENT } from '../../workArrangement';
 import { criteriaTotal, ICON_BTN_CLS, INPUT_CLS, SMALL_BTN_CLS, toCriterionRow } from './settingsApi';
 
 // What the AI weighs when scoring role fit: [{criterion, weight}] rows.
@@ -63,9 +65,58 @@ export function CriteriaEditor({ criteria, onChange }) {
   );
 }
 
-// Skills, titles, regions and role-fit criteria. Used by Settings and the setup wizard.
+// Remote only / Remote or hybrid / Any: native radios, so arrow keys move the choice.
+export function WorkArrangementField({ value, onChange }) {
+  const name = useId();
+  const current = arrangementOf({ work_arrangement: value });
+  return (
+    <fieldset className="min-w-0">
+      <legend className="block text-sm font-medium text-ink-soft mb-1.5">Work arrangement</legend>
+      <div className="space-y-2">
+        {ARRANGEMENTS.map((a) => {
+          const selected = current === a.value;
+          return (
+            <label
+              key={a.value}
+              className={`flex items-start gap-3 min-h-11 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${
+                selected ? 'border-info-line bg-info-soft' : 'border-hairline-strong hover:bg-surface-3'
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={a.value}
+                checked={selected}
+                onChange={() => onChange(a.value)}
+                aria-describedby={`${name}-${a.value}`}
+                className="mt-1 w-4 h-4 shrink-0 accent-info"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-ink">
+                  {a.label}
+                  {a.value === DEFAULT_ARRANGEMENT && <span className="font-normal text-ink-2"> (default)</span>}
+                </span>
+                <span id={`${name}-${a.value}`} className="block text-sm leading-relaxed text-ink-2">{a.detail}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+const REGION_HINTS = {
+  remote_or_hybrid: 'Cities, states or countries. Onsite jobs here score higher; remote and hybrid jobs are not affected.',
+  any: 'Cities, states or countries. Onsite and hybrid jobs here score almost as high as remote.',
+};
+const REGIONS_UNUSED =
+  'Not used with Remote only: hybrid and onsite jobs score low wherever they are. Your regions are kept for when you change it.';
+
+// Skills, titles, work arrangement, regions and role-fit criteria. Used by Settings and the setup wizard.
 export default function ProfileFields({ profile, onProfileChange, criteria, onCriteriaChange }) {
   const set = (key) => (values) => onProfileChange({ ...profile, [key]: values });
+  const arrangement = arrangementOf(profile);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5 items-start">
       <TagInput
@@ -82,12 +133,15 @@ export default function ProfileFields({ profile, onProfileChange, criteria, onCr
         values={profile.target_titles}
         onChange={set('target_titles')}
       />
+      <WorkArrangementField value={arrangement} onChange={set('work_arrangement')} />
       <TagInput
         label="Preferred regions"
-        hint="Cities, states or countries. Onsite and hybrid jobs here score higher; remote jobs are not affected."
+        hint={REGION_HINTS[arrangement] || REGION_HINTS.remote_or_hybrid}
         placeholder="e.g. New York"
         values={profile.preferred_regions}
         onChange={set('preferred_regions')}
+        disabled={arrangement === 'remote_only'}
+        disabledNote={REGIONS_UNUSED}
       />
       <div className="lg:col-span-2 max-w-3xl">
         <CriteriaEditor criteria={criteria} onChange={onCriteriaChange} />

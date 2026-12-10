@@ -1,5 +1,6 @@
 // Non-component helpers shared by SettingsView and OnboardingView.
 import { api, API_BASE, DEFAULT_MODELS, resolveModel } from '../../lib';
+import { arrangementOf, DEFAULT_ARRANGEMENT, rememberArrangement } from '../../workArrangement';
 
 export const INPUT_CLS =
   'w-full min-h-10 bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition';
@@ -27,7 +28,9 @@ export const friendlyErr = (e) => {
 
 // ---- profile ---------------------------------------------------------------
 
-export const EMPTY_PROFILE = { core_skills: [], target_titles: [], preferred_regions: [], preferred_companies: [] };
+export const EMPTY_PROFILE = {
+  core_skills: [], target_titles: [], preferred_regions: [], preferred_companies: [], work_arrangement: DEFAULT_ARRANGEMENT,
+};
 
 const list = (v) => (Array.isArray(v) ? v.map((s) => String(s).trim()).filter(Boolean) : []);
 
@@ -36,6 +39,7 @@ export const profileFromApi = (p) => ({
   target_titles: list(p?.target_titles),
   preferred_regions: list(p?.preferred_regions),
   preferred_companies: list(p?.preferred_companies),
+  work_arrangement: arrangementOf(p),
 });
 
 // Client-side row ids for the role-fit criteria editor (stripped before save).
@@ -48,11 +52,20 @@ export const cleanCriteria = (rows) => (rows || [])
 export const criteriaTotal = (rows) =>
   Math.round((rows || []).reduce((sum, c) => sum + Math.max(0, Number(c.weight) || 0), 0) * 100) / 100;
 
-/** PUT the profile. All four lists are always sent: the API replaces omitted ones with []. */
-export const saveProfile = (profile, criteria) => api('/api/settings/profile', {
-  method: 'PUT',
-  body: JSON.stringify({ ...profileFromApi(profile), role_fit_criteria: cleanCriteria(criteria) }),
-});
+/**
+ * PUT the profile. All four lists are always sent: the API replaces omitted ones with [].
+ * Resolves to the API reply; `rescored` counts jobs re-scored without AI because
+ * the work arrangement or the preferred regions changed.
+ */
+export const saveProfile = async (profile, criteria) => {
+  const body = profileFromApi(profile);
+  const res = await api('/api/settings/profile', {
+    method: 'PUT',
+    body: JSON.stringify({ ...body, role_fit_criteria: cleanCriteria(criteria) }),
+  });
+  rememberArrangement(body.work_arrangement);
+  return res;
+};
 
 // ---- search config ---------------------------------------------------------
 

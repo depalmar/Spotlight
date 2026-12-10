@@ -14,7 +14,7 @@ from modules.ai_client import call_ai_json, sanitize_prompt_input
 from modules.ats_adapters import feed_url_problem, get_adapter
 from modules.remote_detect import apply_remote_detection
 from modules.salary import apply_salary
-from modules.scorer import score_job
+from modules.scorer import score_job, work_arrangement
 from modules.search import brave_search as _brave_search_shared
 
 logger = logging.getLogger(__name__)
@@ -139,6 +139,15 @@ def _run_scheduled_poll(search_queries: list[str]) -> dict[str, Any]:
     return _poll_all(search_queries)
 
 
+def _excluded_by_arrangement(job: dict[str, Any]) -> bool:
+    """Remote only: a result that is clearly onsite is not added (and costs no AI call).
+
+    Call after ``apply_remote_detection``. Hybrid and unknown results are kept;
+    they score low or neutral instead.
+    """
+    return job.get("remote_policy") == "onsite" and work_arrangement() == "remote_only"
+
+
 def _poll_all(search_queries: list[str]) -> dict[str, Any]:
     """Poll web-search queries (when a provider is configured) and direct ATS feeds."""
     from modules.search import search_is_configured
@@ -176,6 +185,9 @@ def _poll_all(search_queries: list[str]) -> dict[str, Any]:
                         continue
 
                     apply_remote_detection(job)
+                    if _excluded_by_arrangement(job):
+                        total_skipped += 1
+                        continue
                     scores = score_job(job)
                     job_id = db.create_job(
                         title=job.get("title", "Unknown Title"),
@@ -335,6 +347,9 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
 
         try:
             apply_remote_detection(job)
+            if _excluded_by_arrangement(job):
+                skipped += 1
+                continue
             apply_salary(job)  # ATS feeds carry the salary only inside the description text
             scores = score_job(job)
             job_id = db.create_job(

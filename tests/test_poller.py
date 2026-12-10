@@ -88,3 +88,65 @@ def test_scheduled_poll_reloads_config_first(tmp_db):
         poller._run_scheduled_poll(["q"])
     mock_reload.assert_called_once()
     mock_poll.assert_called_once_with(["q"])
+
+
+def _search_job(policy, n):
+    return {
+        "title": f"Engineer {n}", "company": f"Co{n}", "url": f"https://jobs.example/{n}",
+        "remote_policy": policy, "location": "Boston, MA", "description_summary": "Role.",
+        "requirements": [], "tech_stack": [], "salary_min": None, "salary_max": None,
+    }
+
+
+def _poll_search(results, arrangement):
+    with patch.object(config, "BRAVE_API_KEY", "test-key"), \
+         patch.object(poller, "work_arrangement", return_value=arrangement), \
+         patch.object(poller, "_brave_search_shared", return_value=[{"title": "t", "url": "u", "description": "d"}]), \
+         patch.object(poller, "_extract_jobs_from_results", return_value=results), \
+         patch.object(poller, "score_job", return_value={"score_total": 80.0}) as score, \
+         patch.object(poller, "_load_search_config", return_value={"direct_career_apis": []}), \
+         patch.object(poller, "_enrich_and_rescore"), \
+         patch.object(poller.time, "sleep"):
+        return poller._poll_all(["q"]), score
+
+
+def test_remote_only_skips_clearly_onsite_search_results(tmp_db):
+    results = [_search_job("onsite", 1), _search_job("hybrid", 2), _search_job("remote", 3), _search_job("unknown", 4)]
+    summary, score = _poll_search(results, "remote_only")
+    assert summary["added"] == 3
+    assert summary["skipped"] == 1
+    assert score.call_count == 3  # no AI spent on the skipped onsite result
+    assert not db.job_exists_by_url("https://jobs.example/1")
+    assert db.job_exists_by_url("https://jobs.example/2")
+
+
+def test_other_arrangements_keep_onsite_results(tmp_db):
+    for arrangement in ("remote_or_hybrid", "any"):
+        results = [_search_job("onsite", f"{arrangement}-1"), _search_job("remote", f"{arrangement}-2")]
+        summary, _ = _poll_search(results, arrangement)
+        assert summary["added"] == 2
+        assert summary["skipped"] == 0
+
+
+def test_remote_only_skips_onsite_ats_feed_jobs(tmp_db):
+    feed_jobs = [
+        {"title": "Senior Software Engineer", "url": "https://boards.example/1", "location": "Austin, TX (On-site)"},
+        {"title": "Senior Software Engineer II", "url": "https://boards.example/2", "location": "Remote - US"},
+    ]
+
+    class Adapter:
+        def fetch_jobs(self, url, company):
+            return [dict(j) for j in feed_jobs]
+
+    source = {"company": "Acme", "url": "https://boards.greenhouse.io/acme", "type": "greenhouse"}
+    with patch.object(poller, "work_arrangement", return_value="remote_only"), \
+         patch.object(poller, "get_adapter", return_value=Adapter()), \
+         patch.object(poller, "feed_url_problem", return_value=None), \
+         patch.object(poller, "_load_search_config", return_value={}), \
+         patch.object(poller, "score_job", return_value={"score_total": 70.0}) as score, \
+         patch.object(poller, "_enrich_and_rescore"):
+        added, skipped = poller._poll_career_api(source)
+    assert (added, skipped) == (1, 1)
+    score.assert_called_once()
+    assert db.job_exists_by_url("https://boards.example/2")
+    assert not db.job_exists_by_url("https://boards.example/1")
