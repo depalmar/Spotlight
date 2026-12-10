@@ -1,0 +1,5 @@
+# Reviewed false positives (gitleaks fingerprints).
+# extension/manifest.json: the extension's PUBLIC key, which fixes its ID; publishing it is intended.
+# tests/test_app_security.py: a made-up value used to test settings validation.
+810e0821b85c425bddfb1667e3549163fa02178f:extension/manifest.json:generic-api-key:6
+810e0821b85c425bddfb1667e3549163fa02178f:tests/test_app_security.py:generic-api-key:238
