@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="16" height="16"><rect width="64" height="64" rx="15" fill="#0E1526"/><path d="M16 16 L36 52 L52 36 Z" fill="#F2B544" opacity="0.32"/><circle cx="44" cy="44" r="11.3" fill="#F2B544"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32">
+  <defs><clipPath id="badge"><rect width="64" height="64" rx="15"/></clipPath></defs>
+  <g clip-path="url(#badge)">
+    <rect width="64" height="64" fill="#0E1526"/>
+    <polygon points="13,31 31,13 64,38 64,64 38,64" fill="#3B4A6B"/>
+    <polygon points="17,32 32,17 64,45 64,64 45,64" fill="#F5A524"/>
+    <polygon points="22,32 32,22 64,55 64,64 55,64" fill="#FFC145"/>
+    <polygon points="5,15 15,5 27,17 17,27" fill="#3B4A6B"/>
+    <circle cx="23" cy="23" r="9.5" fill="#FFC145" stroke="#3B4A6B" stroke-width="3.5"/>
+  </g>
+</svg>
