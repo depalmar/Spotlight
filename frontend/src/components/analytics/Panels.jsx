@@ -106,9 +106,11 @@ export const OverallMakeupPanel = ({ jobs, names }) => (
 
 // c + d. Skills, stacked by the fit of the jobs behind them. An older backend
 // sends no per-fit bands, so the rows fall back to one plain bar each.
+// `footer` (optional) renders under the list, e.g. the gaps' AI recommendations.
 export const SkillsPanel = ({
   title, hint, rows, available, emptyText, barClass, listLabel,
   kind = 'matched', scored = null, strongTotal = null, distinctGapPhrases = null, jobsById = new Map(), onOpenJob,
+  footer = null,
 }) => {
   const stacked = rows.length > 0 && rows.every((r) => r.byFit);
   const summary = stacked ? null : skillsSummary(rows, { kind, scored, distinctGapPhrases });
@@ -130,6 +132,7 @@ export const SkillsPanel = ({
           <HBarList rows={rows.slice(0, 8)} barClass={barClass} listLabel={listLabel} />
         </div>
       )}
+      {available && footer}
     </Panel>
   );
 };

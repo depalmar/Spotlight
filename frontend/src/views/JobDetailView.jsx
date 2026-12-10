@@ -26,6 +26,7 @@ import { notesToMarkdown } from '../notesFormat';
 import { splitSentences } from '../sentences';
 import InterviewDebriefs from '../components/debrief/InterviewDebriefs';
 import { peekDebriefOpen, requestDebriefOpen } from '../debriefs';
+import { GAP_RECS_ENDPOINT, requestGapRecsFocus, shapeGapRecommendations } from '../gapPlan';
 
 // Job page tabs. Ids double as the tabpanel suffix.
 const TABS = [
@@ -42,7 +43,7 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';
 const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html).__html) });
 
-const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob, onOpenFiles, onPlanPath }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob, onOpenFiles, onPlanPath, onOpenAnalytics }) => {
   const [job, setJob] = useState(initialJob);
   // A lesson in Chat links to its debrief: the page then opens on Interview prep.
   const [activeTab, setActiveTab] = useState(() => (peekDebriefOpen(initialJob.id) != null ? 'prep' : 'description'));
@@ -117,6 +118,21 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     }
   }, [job.id]);
   useEffect(() => { loadDocuments(); }, [loadDocuments]);
+
+  // Saved AI recommendations for recurring gaps (Analytics): which of this job's
+  // gaps have one. Free GET; an older backend without it answers 404 (no lines).
+  const hasGaps = Boolean(job.score_breakdown?.role_fit?.missing_skills?.length);
+  const [gapRecs, setGapRecs] = useState({ jobId: null, lines: [] });
+  useEffect(() => {
+    if (!hasGaps) return undefined;
+    let cancelled = false;
+    const jobId = job.id;
+    api(`${GAP_RECS_ENDPOINT}?job_id=${encodeURIComponent(jobId)}`)
+      .then((res) => { if (!cancelled) setGapRecs({ jobId, lines: shapeGapRecommendations(res)?.jobLines || [] }); })
+      .catch(() => { if (!cancelled) setGapRecs({ jobId, lines: [] }); });
+    return () => { cancelled = true; };
+  }, [job.id, hasGaps]);
+  const openGapRecs = () => { requestGapRecsFocus(); onOpenAnalytics(); };
   const documents = jobDocuments(job, docsState.jobId === job.id ? docsState.list : null);
   const notice = docNotice && docNotice.jobId === job.id ? docNotice : null;
 
@@ -539,6 +555,10 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
           { key: 'missing_skills', label: 'Identified gaps', text: 'text-ink' },
         ].filter(({ key }) => fit[key]?.length);
         const sentences = splitSentences(fit.rationale);
+        // Lines only for gaps the job still lists (a re-score can change them).
+        const closeLines = gapRecs.jobId === job.id
+          ? gapRecs.lines.filter((l) => (fit.missing_skills || []).includes(l.phrase))
+          : [];
         return (
           <div className="space-y-4 pt-4">
             {/* Strengths and gaps side by side (stacked on phones), the analysis below at full width. */}
@@ -552,6 +572,26 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                         <li key={item} className="px-2.5 py-1 rounded-md bg-surface-2 border border-hairline text-ink-soft text-xs leading-snug">{item}</li>
                       ))}
                     </ul>
+                    {key === 'missing_skills' && closeLines.length > 0 && (
+                      <div className="mt-4 pt-3 border-t border-hairline space-y-2">
+                        <ul className="space-y-1.5" aria-label="How to close these gaps">
+                          {closeLines.map((l) => (
+                            <li key={l.phrase} className="text-ink-soft leading-snug break-words">
+                              <span className="text-ink-2">How to close {l.phrase}:</span> {l.step.title}
+                            </li>
+                          ))}
+                        </ul>
+                        {onOpenAnalytics && (
+                          <button
+                            type="button"
+                            onClick={openGapRecs}
+                            className={`min-h-6 rounded-sm text-left text-info underline underline-offset-2 decoration-info/40 hover:decoration-info ${FOCUS}`}
+                          >
+                            See all recommendations
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -6,6 +6,7 @@ import NextActions from '../components/analytics/NextActions';
 import CompanyDataAction from '../components/analytics/CompanyDataAction';
 import PayScoreChart from '../components/analytics/PayScoreChart';
 import AiExposurePanel from '../components/analytics/AiExposurePanel';
+import GapRecommendations from '../components/analytics/GapRecommendations';
 import {
   ConfidencePanel,
   CoveragePanel,
@@ -196,6 +197,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
             distinctGapPhrases={skills?.distinctGapPhrases ?? null}
             jobsById={jobsById}
             onOpenJob={onOpenJob}
+            footer={<GapRecommendations />}
           />
         </div>
         <div data-testid="analytics-column" className="flex flex-col gap-6 min-w-0">

@@ -358,7 +358,7 @@ export default function App() {
             />
           )}
           {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} weekly={weekly} onCheckIn={startCheckIn} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} onPlanPath={() => handleNavigate('career')} />}
+          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} onPlanPath={() => handleNavigate('career')} onOpenAnalytics={() => handleNavigate('analytics')} />}
           {currentView === 'files' && <FilesView key={filesJob?.id ?? 'all'} initialJob={filesJob} onOpenJob={openJobById} onRefresh={fetchDashboardData} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
           {currentView === 'career' && <CareerPathView jobs={jobs} onOpenJob={openJobById} />}
