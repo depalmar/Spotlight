@@ -29,19 +29,21 @@ describe('theme', () => {
     expect(resolveTheme('system', false)).toBe('light');
   });
 
-  it('defaults to system and ignores junk in storage', () => {
-    expect(readThemeChoice()).toBe('system');
+  it('defaults to dark and ignores junk in storage', () => {
+    expect(readThemeChoice()).toBe('dark');
     window.localStorage.setItem(THEME_KEY, 'purple');
-    expect(readThemeChoice()).toBe('system');
+    expect(readThemeChoice()).toBe('dark');
   });
 
   it('stores the choice and applies data-theme and color-scheme', () => {
-    mockOs(true);
-    expect(applyTheme()).toBe('light');
-    expect(document.documentElement.dataset.theme).toBe('light');
-    setThemeChoice('dark');
-    expect(window.localStorage.getItem(THEME_KEY)).toBe('dark');
+    mockOs(true); // OS prefers light, but with nothing stored the default is dark
+    expect(applyTheme()).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.style.colorScheme).toBe('dark');
+    setThemeChoice('light');
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.style.colorScheme).toBe('light');
+    setThemeChoice('system');
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });

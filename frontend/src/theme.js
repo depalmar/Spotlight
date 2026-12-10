@@ -1,4 +1,4 @@
-// Theme preference: 'system' (default) | 'dark' | 'light', stored in localStorage.
+// Theme preference: 'system' | 'dark' (default) | 'light', stored in localStorage.
 // The resolved theme goes on <html data-theme="dark|light">. index.html runs a
 // tiny inline copy of resolveTheme before first paint so there is no flash.
 import { useSyncExternalStore } from 'react';
@@ -18,9 +18,9 @@ const darkQuery = () =>
 export function readThemeChoice() {
   try {
     const v = window.localStorage.getItem(THEME_KEY);
-    return VALID.has(v) ? v : 'system';
+    return VALID.has(v) ? v : 'dark';
   } catch {
-    return 'system';
+    return 'dark';
   }
 }
 
@@ -47,7 +47,7 @@ function emit() {
 }
 
 export function setThemeChoice(choice) {
-  const next = VALID.has(choice) ? choice : 'system';
+  const next = VALID.has(choice) ? choice : 'dark';
   try {
     window.localStorage.setItem(THEME_KEY, next);
   } catch {
