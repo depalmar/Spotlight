@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen, CheckCircle2, X } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
 import WorkArrangement from '../components/WorkArrangement';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
@@ -14,6 +14,8 @@ import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
 import AiExposure from '../components/job/AiExposure';
 import CompanyIntel from '../components/job/CompanyIntel';
+import DocumentsPanel from '../components/job/DocumentsPanel';
+import { downloadHref, jobDocuments, readyText } from '../components/job/jobDocuments';
 import AtsPanel from '../components/resume/AtsPanel';
 import MarkdownExportActions from '../components/MarkdownExportActions';
 import { markdownFileName, prepMarkdown } from '../markdownExport';
@@ -23,6 +25,7 @@ import { splitSentences } from '../sentences';
 // Job page tabs. Ids double as the tabpanel suffix.
 const TABS = [
   { id: 'description', label: 'Description' },
+  { id: 'documents', label: 'Documents' },
   { id: 'ats', label: 'ATS check' },
   { id: 'company', label: 'Company intel' },
   { id: 'contacts', label: 'Contacts' },
@@ -49,6 +52,10 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
   const [estimatingRisk, setEstimatingRisk] = useState(false);
   const [savingFields, setSavingFields] = useState(false);
   const [showFollowUpPrompt, setShowFollowUpPrompt] = useState(false);
+  // GET /api/jobs/{id}/documents, kept per job id; null list = not loaded or an older backend.
+  const [docsState, setDocsState] = useState({ jobId: null, list: null });
+  // After a successful tailor or cover-letter run: { kind } for the "ready" strip.
+  const [docNotice, setDocNotice] = useState(null);
 
   const [editingNotes, setEditingNotes] = useState(false);
   const refreshJob = async () => {
@@ -84,6 +91,19 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
   useEffect(() => {
     api(`/api/activity?job_id=${job.id}&limit=20`).then((rows) => setJobActivity(rows || [])).catch(() => setJobActivity([]));
   }, [job.id]);
+
+  const loadDocuments = useCallback(async () => {
+    const jobId = job.id;
+    try {
+      const res = await api(`/api/jobs/${jobId}/documents`);
+      setDocsState({ jobId, list: Array.isArray(res?.documents) ? res.documents : [] });
+    } catch {
+      setDocsState({ jobId, list: null });   // older backend: the job's file fields decide
+    }
+  }, [job.id]);
+  useEffect(() => { loadDocuments(); }, [loadDocuments]);
+  const documents = jobDocuments(job, docsState.jobId === job.id ? docsState.list : null);
+  const notice = docNotice && docNotice.jobId === job.id ? docNotice : null;
 
   // Optimistic field update (dates, remote policy); the server copy wins on
   // failure. Resolves to true when the PATCH succeeded.
@@ -145,12 +165,14 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     }
   };
 
+  // After a run, the "ready" strip offers the download in place; the file also
+  // stays listed on the Documents tab (and in More).
   const handleTailor = async () => {
     setTailoring(true);
     try {
       await api(`/api/jobs/${job.id}/tailor`, { method: 'POST' });
-      await refreshJob();
-      setActiveTab('notes');
+      await Promise.all([refreshJob(), loadDocuments()]);
+      setDocNotice({ kind: 'resume', jobId: job.id });
     } catch (e) { toastError('Could not tailor the résumé', e); }
     finally { setTailoring(false); }
   };
@@ -159,8 +181,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     setGeneratingCover(true);
     try {
       await api(`/api/jobs/${job.id}/cover-letter`, { method: 'POST' });
-      await refreshJob();
-      setActiveTab('notes');
+      await Promise.all([refreshJob(), loadDocuments()]);
+      setDocNotice({ kind: 'cover_letter', jobId: job.id });
     } catch (e) { toastError('Could not write the cover letter', e); }
     finally { setGeneratingCover(false); }
   };
@@ -423,6 +445,39 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
           {showFollowUpPrompt && (
             <FollowUpPrompt job={job} busy={savingFields} onSet={handleFollowUpIn7} onDismiss={() => setShowFollowUpPrompt(false)} />
           )}
+          {/* Result of a tailor / cover-letter run, in place. The live region is always
+              present (and holds only the message) so the result is announced once. */}
+          <p role="status" className="sr-only">{notice ? `${readyText(notice.kind)} It is also on the Documents tab.` : ''}</p>
+          {notice && (
+            <div data-testid="doc-ready" className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-success-line bg-success-soft text-sm">
+              <span className="flex items-center gap-2 min-w-0 font-medium text-ink">
+                <CheckCircle2 size={16} className="shrink-0 text-success" aria-hidden="true" />
+                {readyText(notice.kind)}
+                <span className="font-normal text-ink-2">It is also on the Documents tab.</span>
+              </span>
+              <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                <a
+                  href={downloadHref(job.id, notice.kind)}
+                  download
+                  className={`inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-9 px-4 rounded-lg text-sm font-medium bg-accent hover:bg-accent-hover text-on-accent transition-colors ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-canvas`}
+                >
+                  <Download size={15} aria-hidden="true" /> Download .docx
+                </a>
+                {activeTab !== 'documents' && (
+                  <Button type="button" variant="secondary" className="min-h-11 sm:min-h-9" onClick={() => selectTab('documents', true)}>Go to Documents</Button>
+                )}
+                <Button type="button" variant="ghost" className="min-h-11 sm:min-h-9" onClick={() => selectTab('notes', true)}>Open notes</Button>
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  onClick={() => setDocNotice(null)}
+                  className={`inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-3 transition-colors ${FOCUS}`}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -519,9 +574,27 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                 className={`relative shrink-0 min-h-11 px-2 text-sm font-medium whitespace-nowrap rounded-t-lg border-b-2 -mb-px transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${selected ? 'border-info text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}
               >
                 {t.label}
+                {t.id === 'documents' && documents.length > 0 && (
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-info-soft border border-info-line text-info text-xs font-semibold tabular-nums align-middle">
+                    {documents.length}
+                  </span>
+                )}
               </button>
             );
           })}
+        </div>
+
+        <div {...panelProps('documents')}>
+          {activeTab === 'documents' && (
+            <DocumentsPanel
+              jobId={job.id}
+              documents={documents}
+              onTailor={handleTailor}
+              onCoverLetter={handleCoverLetter}
+              tailoring={tailoring}
+              writing={generatingCover}
+            />
+          )}
         </div>
 
         <div {...panelProps('ats')}>
