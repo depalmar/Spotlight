@@ -7,7 +7,7 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 
 ## Features
 
-- **React Frontend** -- Dashboard with light, dark and system themes, real-time filtering, multi-select company filter, bulk delete, and salary columns
+- **React Frontend** -- Dashboard with dark (default), light and system themes, real-time filtering, multi-select company filter, bulk delete, and salary columns
 - **AI-Powered Extraction** -- Paste a job URL or raw HTML and get structured job data automatically
 - **Weighted Scoring** -- Jobs scored 0-100 based on remote policy, role fit, company health, and compensation
 - **Company Intelligence** -- Automatic enrichment via web search (Brave / Tavily / Serper) with AI analysis (Glassdoor, headcount, funding, risk flags)

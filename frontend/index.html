@@ -8,7 +8,7 @@
     <script>
       // Theme before first paint (see src/theme.js): spotlight.theme.v1 = system|dark|light.
       (function () {
-        var c = 'system', d = document.documentElement;
+        var c = 'dark', d = document.documentElement;
         try { c = localStorage.getItem('spotlight.theme.v1') || c; } catch (e) {}
         var t = c === 'light' || c === 'dark' ? c : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         d.dataset.theme = t; d.style.colorScheme = t;
