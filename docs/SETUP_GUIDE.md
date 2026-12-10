@@ -77,6 +77,8 @@ Copy-Item search_config.example.json search_config.json
 
 You can run the app immediately with the example data to explore the UI, then replace it with your own.
 
+There is a fifth, optional file: `ranking_config.json` (your ranking presets and custom factors). Do not copy it; Spotlight writes it when you save the Ranking section in Settings, and without it your `SCORING_WEIGHTS` apply. `ranking_config.example.json` is there only to show the format.
+
 ### 2b. Add your AI key (`.env`)
 
 Open **`.env`** and set **one** key, and point **`AI_PROVIDER`** at the matching provider:
@@ -198,7 +200,7 @@ If a job you saved never appears, check the backend terminal — extraction fail
 
 ## 5. Tune (make the scores fit you)
 
-Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCORING_WEIGHTS=remote,role_fit,company,comp`):
+Spotlight gives every job a **Fit** score (how well the role matches you; the default sort) and an **Overall** score from **0–100**. Overall is a weighted blend you control. The default weighting (in `.env` as `SCORING_WEIGHTS=remote,role_fit,company,comp`):
 
 | Factor | Weight | Tune via |
 |--------|--------|----------|
@@ -207,7 +209,9 @@ Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCO
 | Company stability | **20%** | Improves automatically with enrichment (needs a search key) |
 | Compensation | **10%** | `TARGET_COMP_FLOOR` / `TARGET_COMP_CEILING` in `.env` |
 
-- **Re-weight** by editing `SCORING_WEIGHTS` (four numbers that sum to 100), then restart the backend.
+- **Re-weight** in **Settings → Scoring → Ranking**: pick a preset (Balanced, Pay first, Remote first, or your own), switch factors on or off and move the sliders. The weights are scaled to 100 for you, a preview shows how your top five jobs would reorder, and saving re-ranks every job from its stored scores, so no AI credits are spent. Editing `SCORING_WEIGHTS` in `.env` still works: it is the "Custom" preset until you save Custom in Settings.
+- **Add your own factors** in the same place: up to five, each a short name plus one sentence saying what scores high (for example "Visa sponsorship: the posting says they sponsor visas"). New jobs are scored on them as part of the normal scoring call. For the jobs you already have, use **Score this factor for all jobs**; it shows a cost estimate first and makes one short AI call per job. Until a job is scored on a factor, the factor counts as a neutral 50.
+- **AI exposure** (optional): on a job page, **Estimate AI exposure** asks the AI how exposed the role is to automation and shows a level, a likelihood and the reasons. It is an estimate, not a measurement, and it only runs when you ask (one AI call per job; Analytics has **Estimate for top matches** with a cost estimate first). To let it affect Overall, switch on the **AI exposure** factor in a ranking preset; a lower risk then ranks higher.
 - **Resume** — keep `master_resume.json` accurate; the tailoring engine only reorders/selects from it.
 - **Automated discovery** — edit `search_config.json`:
   - `search_queries` — phrases to search (needs a search key).
@@ -248,5 +252,5 @@ Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCO
 ## Privacy & testers
 
 - A fresh clone contains **no personal data** — only `*.example` files.
-- Your `.env`, `data/` (database), `output/`, and your real `candidate_profile.json` / `master_resume.json` / `search_config.json` are all **gitignored**.
+- Your `.env`, `data/` (database), `output/`, and your real `candidate_profile.json` / `master_resume.json` / `search_config.json` / `ranking_config.json` are all **gitignored**.
 - **Never commit `.env` or your real config files.** See `.gitignore` for the full list.

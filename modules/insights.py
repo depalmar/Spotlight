@@ -9,8 +9,12 @@ from datetime import datetime, timezone
 from statistics import median
 from typing import Any
 
+from modules import ranking
+from modules.ai_risk import stored_ai_risk
 from modules.scorer import is_ai_scored, score_confidence
 from modules.skills import aggregate_skills
+
+_CLASSIC_ORDER: tuple[str, ...] = ("role_fit", "remote", "company", "comp")
 
 FUNNEL_STAGES: tuple[str, ...] = ("saved", "applied", "screen", "interview", "offer")
 EXIT_STATUSES: tuple[str, ...] = ("rejected", "withdrawn")
@@ -76,12 +80,29 @@ def next_actions(jobs: list[dict[str, Any]], today: str) -> dict[str, int]:
 
 
 def confidence_summary(scored_jobs: list[dict[str, Any]]) -> dict[str, Any]:
-    """How many AI-scored jobs have real vs placeholder data per score factor."""
+    """How many AI-scored jobs have real vs placeholder data per score factor.
+
+    Always the four classic factors, plus AI exposure and custom factors while
+    they are part of the active ranking preset (keyed like ``score_confidence``).
+    """
+    cfg = ranking.load_config()
     out: dict[str, Any] = {"scored": len(scored_jobs)}
-    flags = [score_confidence(j) for j in scored_jobs]
-    for factor in ("role_fit", "remote", "company", "comp"):
-        real = sum(1 for f in flags if f[factor])
+    flags = [score_confidence(j, cfg) for j in scored_jobs]
+    extras = [key for key in ranking.active_weights(cfg) if key not in _CLASSIC_ORDER]
+    for factor in (*_CLASSIC_ORDER, *extras):
+        real = sum(1 for f in flags if f.get(factor))
         out[factor] = {"real": real, "placeholder": len(flags) - real}
+    return out
+
+
+def ai_risk_summary(jobs: list[dict[str, Any]]) -> dict[str, int]:
+    """How many jobs have an AI-exposure estimate, by level."""
+    out = {"estimated": 0, "low": 0, "medium": 0, "high": 0}
+    for job in jobs:
+        risk = stored_ai_risk(job)
+        if risk is not None:
+            out["estimated"] += 1
+            out[risk["level"]] += 1
     return out
 
 
@@ -209,9 +230,20 @@ def top_matches(jobs: list[dict[str, Any]], limit: int = 8) -> list[dict[str, An
 
 
 def _weights() -> dict[str, int]:
-    """The active scoring weights, so the UI never hard-codes the defaults."""
-    import config
-    return {k: int(v) for k, v in config.SCORING_WEIGHTS.items()}
+    """The active preset's weights, so the UI never hard-codes the defaults.
+
+    The four classic factors are always present (0 when switched off); AI
+    exposure and custom factors appear while they are on.
+    """
+    active = ranking.active_weights()
+    return {**{k: active.get(k, 0) for k in ranking.CLASSIC_FACTORS},
+            **{k: w for k, w in active.items() if k not in ranking.CLASSIC_FACTORS}}
+
+
+def _ranking() -> dict[str, Any]:
+    """The active preset's name and its factors (``[{key, label, weight}]``, heaviest first)."""
+    cfg = ranking.load_config()
+    return {"preset": ranking.active_preset(cfg)["name"], "factors": ranking.active_factors(cfg)}
 
 
 def build_insights(
@@ -228,4 +260,6 @@ def build_insights(
         "funnel": funnel(jobs, history),
         "top_matches": top_matches(jobs),
         "weights": _weights(),
+        "ranking": _ranking(),
+        "ai_risk": ai_risk_summary(jobs),
     }

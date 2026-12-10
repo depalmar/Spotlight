@@ -16,11 +16,35 @@ export const ENV = {
   POLLING_ENABLED: 'false', POLLING_INTERVAL_HOURS: '6',
 };
 
+// GET /api/ranking as a fresh install answers it: Custom = SCORING_WEIGHTS, no custom factors.
+export const RANKING = {
+  active_preset: 'custom',
+  presets: [
+    { id: 'custom', name: 'Custom', builtin: false, weights: { remote: 40, role_fit: 30, company: 20, comp: 10 } },
+    { id: 'balanced', name: 'Balanced', builtin: true, weights: { remote: 25, role_fit: 35, company: 20, comp: 20 } },
+    { id: 'pay_first', name: 'Pay first', builtin: true, weights: { remote: 10, role_fit: 30, company: 10, comp: 50 } },
+    { id: 'remote_first', name: 'Remote first', builtin: true, weights: { remote: 60, role_fit: 25, company: 10, comp: 5 } },
+  ],
+  custom_factors: [],
+  active: {
+    name: 'Custom',
+    factors: [
+      { key: 'remote', label: 'Remote', weight: 40 }, { key: 'role_fit', label: 'Fit', weight: 30 },
+      { key: 'company', label: 'Company', weight: 20 }, { key: 'comp', label: 'Pay', weight: 10 },
+    ],
+  },
+  limits: { custom_factors: 5, factor_name: 40, factor_description: 200, presets: 12, preset_name: 40 },
+  coverage: {},
+  ai_risk_estimated: 0,
+  jobs: 0,
+};
+
 export const BASE_ROUTES = {
   '/api/settings/profile': profile,
   '/api/settings/search': search,
   '/api/settings/resume': resume,
   '/api/settings/env': ENV,
+  '/api/ranking': RANKING,
 };
 
 export function mockFetch(routes = BASE_ROUTES) {

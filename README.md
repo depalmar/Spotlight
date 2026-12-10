@@ -10,6 +10,8 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **React Frontend** -- Dashboard with dark (default), light and system themes, real-time filtering, multi-select company filter, bulk delete, and salary columns
 - **AI-Powered Extraction** -- Paste a job URL or raw HTML and get structured job data automatically
 - **Weighted Scoring** -- Jobs scored 0-100 based on remote policy, role fit, company health, and compensation
+- **Your Own Ranking** -- Named presets (three built in, plus your own) that decide what Overall is made of: switch factors on or off, weight them, and add up to five custom factors the AI scores from the posting ("Visa sponsorship", "Small team"). Switching presets re-ranks from stored scores, with no AI calls
+- **AI Exposure Estimate** -- On demand, an AI estimate of how exposed a role is to automation: a level, a likelihood and the reasons from the posting. An estimate, not a measurement; not part of Overall unless you switch it on
 - **Company Intelligence** -- Automatic enrichment via web search (Brave / Tavily / Serper) with AI analysis (Glassdoor, headcount, funding, risk flags)
 - **Resume Tailoring** -- AI generates tailored summaries, priority skills, talking points, and application strategy per job
 - **Cover Letter Generation** -- AI-written cover letters personalized to each role and company
@@ -163,6 +165,10 @@ Model defaults were last updated in Dec 2026. The choices offered in Settings li
 
 Defines your skills, target titles, and preferred regions for scoring. See `candidate_profile.example.json` for the full schema.
 
+### Ranking (`ranking_config.json`, optional)
+
+Your ranking presets and custom factors. You do not need to create it: without it the "Custom" preset is `SCORING_WEIGHTS` from `.env`, as before. It is written when you save the Ranking section in **Settings → Scoring**, and it is gitignored like the other personal config. `ranking_config.example.json` shows the shape (`active_preset`, `custom`, `presets`, `custom_factors`).
+
 ### Master Resume (`master_resume.json`)
 
 Your resume in structured JSON. Used for tailoring and cover letter generation. The AI reorders bullets to match each job but never modifies the content.
@@ -192,8 +198,9 @@ Spotlight is a single-user local app with no login. The short version:
 | `SPOTLIGHT_ATS_EXTRA_HOSTS` | unset | Extra hosts for ATS feed URLs. Feeds must be `https` on the vendor's host; others are skipped with a log line. |
 | `API_HOST` / `STREAMLIT_HOST` | `127.0.0.1` | Listen address for `run.py` (Streamlit also in the start scripts). The Docker image sets `0.0.0.0` inside the container. |
 | `SPOTLIGHT_CHROMIUM_SANDBOX` | `1` | `0` launches the headless browser without Chromium's sandbox. |
+| `SPOTLIGHT_RANKING_CONFIG` | `ranking_config.json` in the app folder | Where ranking presets and custom factors are saved. Docker Compose puts it in the data volume. |
 
-Settings saved from the UI are checked before they are written to `.env`: the pay targets must be whole numbers, the weights four numbers from 0 to 100, polling `true`/`false` and an interval of 1 to 168 hours, and no value may contain `$`, `{` or `}`. `.env` is read without `${VAR}` expansion.
+Settings saved from the UI are checked before they are written to `.env`: the pay targets must be whole numbers, the weights four numbers from 0 to 100, polling `true`/`false` and an interval of 1 to 168 hours, and no value may contain `$`, `{` or `}`. `.env` is read without `${VAR}` expansion. Ranking presets and custom factors get the same treatment before they are written to `ranking_config.json`: at most 5 custom factors, a name of up to 40 characters and a one-sentence description of up to 200, plain single-line text only.
 
 Details, the threat model and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
@@ -210,7 +217,7 @@ If you change or remove the `key` (for example to publish your own build, or bec
 
 ## Scoring Model
 
-Jobs are scored 0-100 with configurable weights:
+Every job gets two numbers. **Fit** is the AI's judgement of how well the role matches your profile; it is the match meter and the default sort. **Overall** is a weighted blend of factors that you choose. Out of the box:
 
 | Factor | Default Weight | Description |
 |-------|----------------|-------------|
@@ -219,9 +226,39 @@ Jobs are scored 0-100 with configurable weights:
 | Company Health | 20% | Glassdoor rating, headcount trend, funding |
 | Compensation | 10% | Salary relative to your target range |
 
-Weights are configurable via `SCORING_WEIGHTS` in `.env` or Settings. Role fit is an AI score weighed by the `role_fit_criteria` list in `candidate_profile.json` (editable under **Settings → Profile & Role Preferences → Role Fit Criteria**): each entry is a criterion plus a weight, and weights are scaled to sum to 100. Without that field the generic default is core skills 50%, title/seniority 25%, leadership/scope 25%. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
+Role fit is an AI score weighed by the `role_fit_criteria` list in `candidate_profile.json` (editable under **Settings → Profile & Role Preferences → Role Fit Criteria**): each entry is a criterion plus a weight, and weights are scaled to sum to 100. Without that field the generic default is core skills 50%, title/seniority 25%, leadership/scope 25%. Any factor without data scores a neutral 50; if the AI call fails, `score_breakdown.role_fit.ai_scored` is `false` and the job is effectively unscored.
 
 Each job returned by the API also carries `score_confidence` (`remote`, `role_fit`, `company`, `comp`): `true` when that factor was computed from real data, `false` when it is the neutral fallback. To fill gaps without spending AI tokens, `POST /api/jobs/detect-remote` classifies unknown remote policies from the location and description text with conservative rules. `POST /api/jobs/{id}/rescore` re-scores one job, `POST /api/rescore-all` accepts `{"only_unscored": true}`, and `GET /api/rescore-all/estimate` gives a rough token and cost estimate first (cost for Anthropic models only; it is an estimate, not a quote).
+
+### Ranking presets and custom factors
+
+**Settings → Scoring → Ranking** decides what Overall is made of. A preset is a set of factors plus weights:
+
+- **Presets.** Three are built in and read-only (Balanced, Pay first, Remote first). "Custom" starts as your `SCORING_WEIGHTS`, and you can save up to 12 more, rename them and delete them.
+- **Factors.** Remote, Fit, Company, Pay and AI exposure can each be switched on or off and weighted. At least one stays on. Weights are relative: they are scaled to whole percentages that sum to 100.
+- **Custom factors.** Up to five, each a name (40 characters) and one sentence saying what scores high (200 characters), for example "Visa sponsorship: the posting says they sponsor visas". The AI scores each one 0-100 per job with a one-line reason.
+- **Preview.** Before you save, the section shows how your top five jobs would reorder. It is computed in the browser from the factor scores each job already has.
+
+What a change costs:
+
+| Action | AI calls |
+|--------|----------|
+| Switch preset, change weights, switch a factor on or off | None. Saving recomputes every job's Overall from its stored factor scores (`PUT /api/ranking`). |
+| Add or reword a custom factor | None until you ask. The factor counts as a neutral 50 (flagged as a placeholder) until it is scored. "Score this factor for all jobs" shows a cost estimate, then makes one short call per job that covers all of that job's unscored custom factors (`POST /api/ranking/score-factors`). |
+| Score or re-score a job | One call, as before: custom factors are scored inside the role-fit call. |
+
+Per-job factor scores live in `score_breakdown`: the four original keys are unchanged, and `ai_risk`, `custom` (by factor id, with `score`, `reason`, `scored`) and `preset` are added. `score_confidence` gains a key for AI exposure and for each custom factor while it is part of the active preset.
+
+`SCORING_WEIGHTS` keeps working. With no `ranking_config.json`, or before you save the Custom preset in Settings, Custom is exactly those four weights (a `0` switches that factor off). After you save Custom in Settings the saved version is used; if you later edit `SCORING_WEIGHTS` by hand, the `.env` value takes over again.
+
+### AI exposure
+
+The job page has an **AI exposure** block: an AI estimate of how exposed the role is to automation, with a level (low, medium, high), a 0-100 likelihood, two or three reasons taken from the posting (which tasks are routine or automatable, which need judgement, people or physical presence) and, when the model offers one, a line on what would lower the risk. It is an estimate, not a measurement, and the UI says so wherever it appears.
+
+- It runs only when you ask: **Estimate AI exposure** on a job (`POST /api/jobs/{id}/ai-risk`), or **Estimate for top matches** in Analytics for jobs with a Fit of 70 or more (`GET /api/jobs/ai-risk-top/estimate` for the cost first, then `POST /api/jobs/ai-risk-top`; at most 100 jobs per run, one run at a time). It never runs when a job is added.
+- The reply is checked before it is stored: level, a numeric likelihood from 0 to 100, at least two reasons, each one plain line of at most 200 characters with no links or Markdown. A reply that fails is not stored.
+- It is not part of Overall by default. Switch on the **AI exposure** factor in a ranking preset to count it; the factor scores `100 - likelihood`, so a lower risk ranks higher.
+- The Dashboard shows it as small text under the job title, and Analytics shows the spread once five jobs have an estimate.
 
 ### Pipeline insights
 
@@ -240,6 +277,9 @@ Spotlight/
 |   |-- ai_client.py       # Multi-provider AI interface
 |   |-- extractor.py       # Job description extraction
 |   |-- scorer.py          # Weighted job scoring
+|   |-- ranking.py         # Ranking presets, custom factors, weights
+|   |-- factor_scoring.py  # AI scoring of custom ranking factors
+|   |-- ai_risk.py         # On-demand AI-exposure estimate
 |   |-- enrichment.py      # Company intelligence via web search
 |   |-- interview_prep.py  # AI interview question generator
 |   |-- poller.py          # Automated job discovery

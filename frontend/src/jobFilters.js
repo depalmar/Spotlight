@@ -75,12 +75,25 @@ export function totalOf(job) {
   return Number.isNaN(n) ? null : n;
 }
 
-// Which of remote/company/comp carry a neutral placeholder instead of real
-// data. Older rows without score_confidence report none.
+// Which parts of Overall (other than Fit) carry a neutral placeholder instead
+// of real data. Older rows without score_confidence report none.
+// - remote/company/comp are always reported by the server; one that is
+//   switched off in the active ranking preset (breakdown weight 0) is skipped.
+// - AI exposure ("ai_risk") and custom factors (by id) appear in
+//   score_confidence only while they are part of the preset.
 export function placeholderFactors(job) {
   const conf = job?.score_confidence;
   if (!conf || typeof conf !== 'object') return [];
-  return DATA_FACTORS.filter((f) => conf[f] === false);
+  const breakdown = job.score_breakdown && typeof job.score_breakdown === 'object' ? job.score_breakdown : {};
+  const classic = DATA_FACTORS.filter((f) => conf[f] === false && breakdown[f]?.weight !== 0);
+  const extra = Object.keys(conf).filter((f) => f !== 'role_fit' && !DATA_FACTORS.includes(f) && conf[f] === false);
+  return [...classic, ...extra];
+}
+
+// The words for a placeholder factor in a sentence ("No salary information").
+const PLACEHOLDER_NAMES = { remote: 'remote policy', company: 'company', comp: 'salary', ai_risk: 'AI exposure' };
+export function placeholderName(job, factor) {
+  return PLACEHOLDER_NAMES[factor] || String(job?.score_breakdown?.custom?.[factor]?.name || 'custom factor');
 }
 
 export const needsData = (job) => isScored(job) && placeholderFactors(job).length > 0;
@@ -211,14 +224,4 @@ export function remoteOverstated(job) {
     .filter((t) => typeof t === 'string').join('\n').toLowerCase();
   if (!text) return [];
   return OFFICE_HINTS.filter((w) => text.includes(w));
-}
-
-// SCORING_WEIGHTS ("40,30,20,10": remote, fit, company, pay) as numbers;
-// the defaults when it is missing or malformed.
-export const DEFAULT_WEIGHTS = { remote: 40, fit: 30, company: 20, comp: 10 };
-export function parseWeights(value) {
-  const parts = String(value ?? '').split(',').map((p) => Number(p.trim()));
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n) || n < 0)) return { ...DEFAULT_WEIGHTS };
-  const [remote, fit, company, comp] = parts;
-  return { remote, fit, company, comp };
 }

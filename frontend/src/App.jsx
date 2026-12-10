@@ -4,7 +4,7 @@ import { ErrorBoundary, Button } from './components/ui';
 import { API_BASE, api, toast } from './lib';
 import { errorText } from './errors';
 import { nextSetupStep, onboardingDoneCount, ONBOARDING_FLAGS, scoresProvisional } from './resumeForm';
-import { parseWeights } from './jobFilters';
+import { activeRanking } from './ranking';
 import Toaster from './components/Toaster';
 import { Logo, LogoLockup } from './components/Logo';
 import ThemeSwitcher from './components/ThemeSwitcher';
@@ -31,8 +31,10 @@ export default function App() {
   const [error, setError] = useState('');
   const [connectionDown, setConnectionDown] = useState(false);
   const [noKey, setNoKey] = useState(false);
-  // Scoring weights from Settings (null until read; the views fall back to the defaults).
-  const [weights, setWeights] = useState(null);
+  // The active ranking preset (factors and weights) arrives with the analytics
+  // payload, so it refreshes with the jobs. Null until read or on an older
+  // backend; the views then fall back to the default weights.
+  const ranking = activeRanking(analytics?.ranking);
   // Setup wizard: null until /api/onboarding/status answers (and for good if it
   // fails, e.g. an older backend) so the app then behaves exactly as before.
   const [onboarding, setOnboarding] = useState(null);
@@ -96,7 +98,6 @@ export default function App() {
           (env?.ANTHROPIC_AUTH === 'console' && env?.ANTHROPIC_CONSOLE_SIGNED_IN === 'true') ||
           env?.AI_PROVIDER === 'ollama'
         ));
-        if (env?.SCORING_WEIGHTS) setWeights(parseWeights(env.SCORING_WEIGHTS));
       })
       .catch(() => {});  // a down backend is covered by the connection banner
   };
@@ -353,10 +354,10 @@ export default function App() {
               onRefresh={fetchDashboardData}
             />
           )}
-          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} weights={weights} provisional={provisional} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} weights={weights || undefined} provisional={provisional} onPractise={practiseInterview} />}
+          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} />}
+          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
-          {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} />}
+          {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} jobs={jobs} onRankingChanged={fetchDashboardData} />}
           {currentView === 'chat' && <ChatView onOpenJob={openJobById} jobs={jobs} practiceRequest={practiceRequest} onPracticeHandled={clearPracticeRequest} />}
         </div>
         </ErrorBoundary>

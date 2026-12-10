@@ -11,6 +11,7 @@ import DateField from '../components/job/DateField';
 import FollowUpPopover from '../components/job/FollowUpPopover';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
+import AiExposure from '../components/job/AiExposure';
 import AtsPanel from '../components/resume/AtsPanel';
 import { notesToMarkdown } from '../notesFormat';
 
@@ -28,7 +29,7 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';
 const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html).__html) });
 
-const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisional = false, onPractise }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise }) => {
   const [job, setJob] = useState(initialJob);
   const [activeTab, setActiveTab] = useState('description');
   const tabRefs = useRef({});
@@ -40,6 +41,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
   const [tailoring, setTailoring] = useState(false);
   const [generatingCover, setGeneratingCover] = useState(false);
   const [scoring, setScoring] = useState(false);
+  const [estimatingRisk, setEstimatingRisk] = useState(false);
   const [savingFields, setSavingFields] = useState(false);
   const [showFollowUpPrompt, setShowFollowUpPrompt] = useState(false);
 
@@ -203,6 +205,21 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
       setScoring(false);
     }
     onRefresh?.();
+  };
+
+  // On demand only: one AI call. A failed or invalid reply stores nothing.
+  const handleEstimateRisk = async () => {
+    setEstimatingRisk(true);
+    try {
+      const updated = await api(`/api/jobs/${job.id}/ai-risk`, { method: 'POST' });
+      if (updated && updated.id === job.id) setJob(prev => ({ ...prev, ...updated }));
+      else await refreshJob();
+      onRefresh?.();
+    } catch (e) {
+      toastError('Could not estimate AI exposure', e);
+    } finally {
+      setEstimatingRisk(false);
+    }
   };
 
   const handleFollowUpIn7 = async () => {
@@ -409,13 +426,15 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
         <h2 className="text-xs font-semibold text-ink-muted">Score breakdown</h2>
         <ScoreBreakdown
           job={job}
-          weights={weights}
+          ranking={ranking}
           onEnrich={handleEnrich}
           enriching={enriching}
           onSetRemote={(policy) => saveFields({ remote_policy: policy }, 'Could not save the remote policy')}
           savingRemote={savingFields}
           onScoreNow={handleScoreNow}
           scoring={scoring}
+          onEstimateRisk={handleEstimateRisk}
+          estimatingRisk={estimatingRisk}
         />
       </div>
 
@@ -457,6 +476,13 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
         </div>
       </div>
       )}
+
+      <AiExposure
+        job={job}
+        onEstimate={handleEstimateRisk}
+        estimating={estimatingRisk}
+        weight={ranking?.factors?.find((f) => f.key === 'ai_risk')?.weight || 0}
+      />
 
       <div className="h-px bg-hairline"></div>
 

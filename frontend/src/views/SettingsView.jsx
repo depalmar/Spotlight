@@ -6,6 +6,7 @@ import ProfileFields from '../components/settings/ProfileFields';
 import SearchFields from '../components/settings/SearchFields';
 import ProviderConnection, { KeyField, KeyTest } from '../components/settings/AiProviderFields';
 import RescorePanel from '../components/settings/RescorePanel';
+import RankingSection from '../components/settings/RankingSection';
 import ResumeEditor, { ResumeSummary, ResumeUpload } from '../components/ResumeForm';
 import ResumeAtsCard from '../components/resume/ResumeAtsCard';
 import { Group, TextField } from '../components/settings/Fields';
@@ -16,6 +17,7 @@ import {
   profileFromApi, queriesFromApi, saveEnv, saveProfile, saveSearchQueries,
 } from '../components/settings/settingsApi';
 import { initResumeState, resumeFromState } from '../resumeForm';
+import { rankingFormFromApi, rankingPayload, rankingProblem } from '../ranking';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -41,18 +43,22 @@ const EMPTY_FORM = () => ({
   queries: [],
   resume: initResumeState({}),
   env: DEFAULT_ENV,
+  ranking: rankingFormFromApi(null, DEFAULT_ENV.SCORING_WEIGHTS),
 });
 
 // Comparable view of the form: what would actually be written on save.
+// SCORING_WEIGHTS is no longer edited here (the Ranking section replaced it);
+// it is sent back unchanged with the rest of the env.
 const snapshot = (f) => {
   const { preferred_companies: companies, ...profile } = f.profile;
-  const { SCORING_WEIGHTS, TARGET_COMP_FLOOR, TARGET_COMP_CEILING, POLLING_ENABLED, POLLING_INTERVAL_HOURS, ...aiEnv } = f.env;
+  const { SCORING_WEIGHTS: _unedited, TARGET_COMP_FLOOR, TARGET_COMP_CEILING, POLLING_ENABLED, POLLING_INTERVAL_HOURS, ...aiEnv } = f.env;
   return {
     profile: { profile, criteria: cleanCriteria(f.criteria) },
     companies,
     queries: f.queries.map((q) => q.trim()).filter(Boolean),
     resume: resumeFromState(f.resume),
-    scoring: { SCORING_WEIGHTS, TARGET_COMP_FLOOR, TARGET_COMP_CEILING },
+    scoring: { TARGET_COMP_FLOOR, TARGET_COMP_CEILING },
+    ranking: rankingPayload(f.ranking),
     polling: { POLLING_ENABLED, POLLING_INTERVAL_HOURS },
     aiEnv,
   };
@@ -68,8 +74,10 @@ const PROVIDER_OPTIONS = AI_PROVIDERS.map((p) => <option key={p.value} value={p.
  *   onDirtyChange(dirty)  - lets App warn before navigating away
  *   onRunSetup()          - "Run setup again" (App resets and opens the wizard)
  *   initialTab            - profile | resume | scoring | search | ai
+ *   jobs                  - the job list, for the ranking preview
+ *   onRankingChanged()    - the ranking was saved or factors were scored (App reloads jobs and weights)
  */
-const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
+const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingChanged }) => {
   const [tab, setTab] = useState(() => (isTab(initialTab) ? initialTab : storedTab() || 'profile'));
   const [form, setForm] = useState(EMPTY_FORM);
   const [saved, setSaved] = useState(form);
@@ -81,6 +89,8 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
   const [resumeValid, setResumeValid] = useState(true);
   const [resumeKey, setResumeKey] = useState(0);
   const [uploaded, setUploaded] = useState(null);
+  // Server-side facts about the ranking that are not part of the form: per-factor coverage, limits.
+  const [rankingMeta, setRankingMeta] = useState(null);
   const tests = useKeyTests();
   const tabRefs = useRef({});
 
@@ -94,19 +104,23 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
       api('/api/settings/search'),
       api('/api/settings/resume'),
       api('/api/settings/env'),
+      api('/api/ranking'),
     ]).then((results) => {
       if (cancelled) return;
-      const [p, s, r, e] = results.map((x) => (x.status === 'fulfilled' ? x.value : null));
+      const [p, s, r, e, k] = results.map((x) => (x.status === 'fulfilled' ? x.value : null));
+      const env = envFromApi(e);
       const next = {
         profile: profileFromApi(p),
         criteria: criteriaFromApi(p),
         queries: queriesFromApi(s),
         resume: initResumeState(r),
-        env: envFromApi(e),
+        env,
+        ranking: rankingFormFromApi(k, env.SCORING_WEIGHTS),
       };
       setForm(next);
       setSaved(next);
-      setLoadFailed(['profile', 'search', 'resume', 'env'].filter((_, i) => results[i].status === 'rejected'));
+      setRankingMeta(k);
+      setLoadFailed(['profile', 'search', 'resume', 'env', 'ranking'].filter((_, i) => results[i].status === 'rejected'));
       setLoaded(true);
     });
     return () => { cancelled = true; };
@@ -121,6 +135,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
     queries: !same(now.queries, was.queries),
     resume: !same(now.resume, was.resume),
     scoring: !same(now.scoring, was.scoring),
+    ranking: !same(now.ranking, was.ranking),
     polling: !same(now.polling, was.polling),
     aiEnv: !same(now.aiEnv, was.aiEnv),
   };
@@ -128,7 +143,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
   const tabDirty = {
     profile: changed.profile,
     resume: changed.resume || !resumeValid,
-    scoring: changed.scoring,
+    scoring: changed.scoring || changed.ranking,
     search: changed.companies || changed.queries || changed.polling,
     ai: changed.aiEnv,
   };
@@ -144,12 +159,11 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
   }, [dirty]);
 
   // ---- validation ----------------------------------------------------------
-  const weightParts = String(env.SCORING_WEIGHTS || '').split(',').map((s) => Number(s.trim()));
-  const weightsValid = weightParts.length === 4 && weightParts.every((n) => Number.isFinite(n) && n >= 0) && weightParts.reduce((a, b) => a + b, 0) === 100;
+  const rankingInvalid = changed.ranking ? rankingProblem(form.ranking, rankingMeta?.limits) : '';
   const compFloor = Number(env.TARGET_COMP_FLOOR);
   const compCeil = Number(env.TARGET_COMP_CEILING);
   const compValid = !(Number.isFinite(compFloor) && Number.isFinite(compCeil) && compFloor >= compCeil);
-  const invalidReason = !weightsValid ? 'Scoring weights must be four numbers that sum to 100 (Scoring tab).'
+  const invalidReason = rankingInvalid ? `${rankingInvalid} (Scoring tab, Ranking)`
     : !compValid ? 'Compensation floor must be less than the ceiling (Scoring tab).'
     : !resumeValid ? 'The résumé JSON is not valid (Résumé tab).'
     : '';
@@ -179,10 +193,24 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
       if (changed.resume && ok('resume')) await api('/api/settings/resume', { method: 'PUT', body: JSON.stringify(resumeFromState(snap.resume)) });
       let nextEnv = snap.env;
       if (envDirty && ok('env')) nextEnv = await saveEnv(snap.env);
+      // The server scales the weights to 100 and re-ranks every job without AI.
+      let nextRanking = snap.ranking;
+      let reranked = null;
+      if (changed.ranking && ok('ranking')) {
+        const res = await api('/api/ranking', { method: 'PUT', body: JSON.stringify(rankingPayload(snap.ranking)) });
+        nextRanking = rankingFormFromApi(res, nextEnv.SCORING_WEIGHTS);
+        reranked = Number(res?.rescored) || 0;
+        setRankingMeta(res);
+        onRankingChanged?.();
+      }
       // Masked keys / Console sign-in status come back from the re-read.
-      setForm((f) => ({ ...f, env: f.env === snap.env ? nextEnv : f.env }));
-      setSaved({ ...snap, env: nextEnv });
-      setSuccess('Settings saved.');
+      setForm((f) => ({
+        ...f,
+        env: f.env === snap.env ? nextEnv : f.env,
+        ranking: f.ranking === snap.ranking ? nextRanking : f.ranking,
+      }));
+      setSaved({ ...snap, env: nextEnv, ranking: nextRanking });
+      setSuccess(reranked ? `Settings saved. ${reranked} job${reranked === 1 ? '' : 's'} re-ranked without AI.` : 'Settings saved.');
     } catch (e) {
       setError(`Save failed: ${friendlyErr(e)}`);
     } finally {
@@ -207,7 +235,13 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
     setUploaded(resume);
   };
 
-  const failedNames = { profile: 'profile', search: 'search queries', resume: 'résumé', env: 'scoring, polling and AI settings' };
+  // After a custom factor was scored for all jobs: new coverage here, fresh jobs in App.
+  const onFactorsScored = () => {
+    api('/api/ranking').then(setRankingMeta).catch(() => {});
+    onRankingChanged?.();
+  };
+
+  const failedNames = { profile: 'profile', search: 'search queries', resume: 'résumé', env: 'scoring, polling and AI settings', ranking: 'ranking presets' };
 
   return (
     <div className={`animate-in fade-in duration-300 [&_p]:max-w-[75ch] ${!loaded ? 'opacity-60' : ''}`} aria-busy={!loaded}>
@@ -295,7 +329,18 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
       </div>
 
       <div role="tabpanel" id="settings-panel-scoring" aria-labelledby="settings-tab-scoring" hidden={tab !== 'scoring'} tabIndex={0} className={`rounded-lg space-y-8 ${FOCUS_RING}`}>
-        <Group legend="Scoring and compensation">
+        <Group legend="Ranking" hint="What Overall is made of. Fit stays the match meter and the default sort, whichever preset you use.">
+          <RankingSection
+            form={form.ranking}
+            saved={saved.ranking}
+            onChange={(ranking) => setForm((f) => ({ ...f, ranking }))}
+            meta={rankingMeta}
+            jobs={jobs}
+            readOnly={loadFailed.includes('ranking')}
+            onScored={onFactorsScored}
+          />
+        </Group>
+        <Group legend="Compensation targets">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <TextField
               label="Target comp floor ($)"
@@ -314,23 +359,17 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
               value={env.TARGET_COMP_CEILING}
               onChange={(e) => setEnv({ ...env, TARGET_COMP_CEILING: e.target.value })}
             />
-            <TextField
-              containerClassName="md:col-span-2"
-              label="Scoring weights (Remote, Role fit, Company, Comp)"
-              placeholder="40,30,20,10"
-              hint="Four comma-separated numbers that sum to 100. Order: Remote, Role fit, Company stability, Compensation."
-              error={!weightsValid ? 'Enter four numbers (Remote, Role fit, Company, Comp) that sum to 100.' : ''}
-              value={env.SCORING_WEIGHTS}
-              onChange={(e) => setEnv({ ...env, SCORING_WEIGHTS: e.target.value })}
-            />
           </div>
           <details className="mt-4 text-sm text-ink-2">
             <summary className={`cursor-pointer hover:text-ink rounded-sm py-1 ${FOCUS_RING}`}>How scoring works</summary>
             <ul className="mt-2 space-y-1 list-disc ml-5">
+              <li><b>Overall</b>: each factor that is on in your ranking preset, times its share. A factor with no data counts as a neutral 50.</li>
               <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10.</li>
-              <li><b>Role fit</b>: AI compares the job to your profile, weighing your <b>role-fit criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
+              <li><b>Fit</b>: AI compares the job to your profile, weighing your <b>role-fit criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
               <li><b>Company</b>: headcount trend, layoffs and funding signals (needs a search key to enrich).</li>
-              <li><b>Comp</b>: total comp vs your floor/ceiling: 100 at or above the ceiling, 60 at the floor; no salary data scores a neutral 50.</li>
+              <li><b>Pay</b>: total comp vs your floor/ceiling: 100 at or above the ceiling, 60 at the floor; no salary data scores a neutral 50.</li>
+              <li><b>AI exposure</b>: 100 minus the estimated likelihood, so a lower risk scores higher. It is an AI estimate made on demand, and it is off unless you switch it on.</li>
+              <li><b>Custom factors</b>: the AI scores each one 0 to 100 from the posting, with a one-line reason.</li>
             </ul>
           </details>
         </Group>

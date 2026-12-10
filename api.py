@@ -23,9 +23,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 import db
+from api_ranking import router as ranking_router
 from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
-from modules import ai_client, interview_practice, request_guard
+from modules import ai_client, interview_practice, ranking, request_guard
 from modules.ai_client import call_ai, call_ai_json
 from modules.dedupe import find_duplicate_groups
 from modules.extractor import extract_job, extract_job_from_html
@@ -83,6 +84,7 @@ _ingest_pending = 0
 
 app = FastAPI(title="Spotlight Webhook API")
 app.include_router(resume_router)
+app.include_router(ranking_router)  # ranking presets, custom factors, AI exposure (api_ranking.py)
 
 app.add_middleware(
     CORSMiddleware,
@@ -853,6 +855,7 @@ def _rescore_targets(only_unscored: bool) -> list[dict[str, Any]]:
 # models also bill their thinking as output tokens, so allow more for them.
 _EST_OUTPUT_TOKENS_PER_JOB = 400
 _EST_OUTPUT_TOKENS_PER_JOB_CLAUDE = 900
+_EST_OUTPUT_TOKENS_PER_FACTOR = 50  # each custom ranking factor adds a score and a one-line reason
 # Characters per token. Claude 4.7+ models use a tokenizer that produces roughly
 # 30% more tokens for the same text (per Anthropic's pricing page), so ~3, not 4.
 _EST_CHARS_PER_TOKEN = 4
@@ -874,6 +877,9 @@ async def api_rescore_estimate(only_unscored: bool = False) -> dict[str, Any]:
     is_claude = provider == "anthropic"
     chars_per_token = _EST_CHARS_PER_TOKEN_CLAUDE if is_claude else _EST_CHARS_PER_TOKEN
     out_per_job = _EST_OUTPUT_TOKENS_PER_JOB_CLAUDE if is_claude else _EST_OUTPUT_TOKENS_PER_JOB
+    # Custom ranking factors are scored in the same call: a longer prompt and reply.
+    custom_factors = ranking.custom_factors()
+    out_per_job += _EST_OUTPUT_TOKENS_PER_FACTOR * len(custom_factors)
 
     input_tokens = 0
     ai_jobs = 0
@@ -882,7 +888,7 @@ async def api_rescore_estimate(only_unscored: bool = False) -> dict[str, Any]:
         if len(description.strip()) < _MIN_SCORABLE_DESCRIPTION:
             continue  # too short to analyse: scored as a placeholder, no AI call
         ai_jobs += 1
-        input_tokens += len(build_role_fit_prompt(profile, description)) // chars_per_token
+        input_tokens += len(build_role_fit_prompt(profile, description, custom_factors)) // chars_per_token
     output_tokens = ai_jobs * out_per_job
 
     cost = ai_client.estimate_cost_usd(model, input_tokens, output_tokens) if is_claude else None
@@ -1519,8 +1525,8 @@ def _build_pipeline_context() -> str:
         f"Top companies: {top_companies}",
         "",
         "TOP JOBS (id | title | company | total score | role fit | status | remote | comp). "
-        "Role fit is how well the job matches the candidate. Total score also blends remote, company and pay, "
-        "which fall back to a neutral 50 when unknown, so prefer role fit when ranking matches:",
+        f"Role fit is how well the job matches the candidate. Total score is the user's ranking ({ranking.describe_active()}); "
+        "factors other than role fit fall back to a neutral 50 when unknown, so prefer role fit when ranking matches:",
     ]
     by_total = sorted(jobs, key=lambda x: (is_ai_scored(x), x.get("score_total") or 0), reverse=True)
     by_fit = sorted(jobs, key=lambda x: (is_ai_scored(x), x.get("score_role_fit") or 0), reverse=True)

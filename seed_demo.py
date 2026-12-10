@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import db
+from modules.ai_risk import level_for
 
 DEMO_SOURCE = "demo_seed"
 
@@ -130,6 +131,67 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          ["Go", "Python", "Kafka", "AWS", "Code review"], ["gRPC"],
          "Design the public API used by thousands of developers.", salary=(195_000, 245_000), company_score=77, days_ago=1),
 ]
+
+# Sample AI-exposure estimates (made up, like the jobs) for some of the top
+# matches, so the job page, the dashboard and the analytics panel have
+# something to show. slug -> (likelihood, reasons, what would lower the risk).
+_DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
+    "northwind/backend-1": (
+        38,
+        ["Routine service code and tests are work that current AI already drafts well.",
+         "Owning payment correctness, incidents and design trade-offs needs accountable human judgement."],
+        "Lean into system design and on-call ownership rather than ticket-sized coding.",
+    ),
+    "acme/staff-platform": (
+        24,
+        ["Leading architecture across teams depends on trust, negotiation and context that is not written down.",
+         "Infrastructure templates and reviews can be partly automated, but the decisions stay with the lead."],
+        "Keep the role centred on cross-team direction and mentoring.",
+    ),
+    "sentinel/seceng": (
+        31,
+        ["Writing and tuning detections is increasingly assisted by AI.",
+         "Running an incident means judgement under pressure and coordinating people.",
+         "Attackers adapt, so the work keeps changing."],
+        "Own incident command and adversary research, not only rule writing.",
+    ),
+    "bluebird/eng-manager": (
+        15,
+        ["Managing six people is relationship work: hiring, feedback and conflict.",
+         "Status reporting and planning documents are easy to automate, but they are a small part of the role."],
+        "Spend the time on people and priorities; let tools draft the reports.",
+    ),
+    "pixelworks/frontend": (
+        62,
+        ["Building standard React screens from a design is work AI tools already do quickly.",
+         "Polish for creative tools needs taste and close work with designers, which is harder to automate."],
+        "Move toward interaction design and performance work that needs a human eye.",
+    ),
+    "lumenforge/ai-devtools": (
+        35,
+        ["Much of the glue code around model calls can be generated.",
+         "Deciding what is safe to ship and how to evaluate it is judgement the posting puts on this role."],
+        "Own evaluation and safety decisions, the part the tools cannot sign off on.",
+    ),
+    "paperlane/billing": (
+        71,
+        ["Invoicing rules and subscription logic are well specified, repetitive and easy to test.",
+         "The posting describes little work with customers or other teams."],
+        "Take on ledger design and audit responsibility, where mistakes need an accountable owner.",
+    ),
+    "saltmarsh/api-platform": (
+        42,
+        ["Endpoint code and documentation are routine and automatable.",
+         "Designing a public API is a long-lived commitment to thousands of developers and needs human judgement."],
+        "Focus on API design and developer relationships.",
+    ),
+}
+for _sample in SAMPLE_JOBS:
+    _risk = _DEMO_AI_RISK.get(_sample["url"].removeprefix("https://demo.example/"))
+    if _risk:
+        _sample["ai_risk"] = {
+            "level": level_for(_risk[0]), "likelihood": _risk[0], "reasons": _risk[1], "mitigation": _risk[2],
+        }
 
 _STAGES = ["saved", "applied", "screen", "interview", "offer"]
 

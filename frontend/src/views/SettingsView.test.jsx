@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SettingsView from './SettingsView';
-import { BASE_ROUTES, flush, mockFetch } from './testUtils';
+import { BASE_ROUTES, flush, mockFetch, RANKING } from './testUtils';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,6 +19,10 @@ const mount = async (ui) => {
   await act(async () => { root.render(ui); await flush(); });
 };
 const click = async (el) => { await act(async () => { el.click(); await flush(); }); };
+const setValue = async (select, value) => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+  await act(async () => { setter.call(select, value); select.dispatchEvent(new Event('change', { bubbles: true })); await flush(); });
+};
 const key = async (el, k) => { await act(async () => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); await flush(); }); };
 const button = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name || b.getAttribute('aria-label') === name);
 const selectedTab = () => host.querySelector('[role="tab"][aria-selected="true"]');
@@ -56,7 +60,7 @@ describe('SettingsView smoke (renderToString)', () => {
     const html = renderToString(<SettingsView onRunSetup={() => {}} />);
     for (const text of [
       'Core skills', 'Target job titles', 'Preferred regions', 'Role-fit criteria', 'Target companies', 'Search queries',
-      'Target comp floor', 'Target comp ceiling', 'Scoring weights', 'How scoring works', 'Re-score',
+      'Target comp floor', 'Target comp ceiling', 'Ranking', 'Preset', 'Add custom factor', 'Preview: top', 'How scoring works', 'Re-score',
       'Enable automated polling', 'Poll interval', 'Primary extraction provider', 'Chat provider',
       'Gemini model', 'Claude model', 'GPT model', 'Anthropic API key', 'Claude Console sign-in', 'OpenAI API key',
       'Google (Gemini) API key', 'Web search provider', 'Brave Search API key', 'Tavily API key', 'Serper API key',
@@ -115,10 +119,71 @@ describe('SettingsView (mounted)', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('blocks saving invalid scoring weights with an announced error', async () => {
-    mockFetch({ ...BASE_ROUTES, '/api/settings/env': { ...BASE_ROUTES['/api/settings/env'], SCORING_WEIGHTS: '50,30,20,10' } });
+  it('saves a ranking change with one PUT and reports the AI-free re-rank', async () => {
+    const saved = {
+      ...RANKING, active_preset: 'pay_first', rescored: 12,
+      active: { name: 'Pay first', factors: [{ key: 'comp', label: 'Pay', weight: 50 }, { key: 'role_fit', label: 'Fit', weight: 30 }, { key: 'remote', label: 'Remote', weight: 10 }, { key: 'company', label: 'Company', weight: 10 }] },
+    };
+    const fetchMock = mockFetch({ ...BASE_ROUTES, 'PUT /api/ranking': saved });
+    const onRankingChanged = vi.fn();
+    await mount(<SettingsView initialTab="scoring" onRankingChanged={onRankingChanged} />);
+    expect(saveBar().textContent).toContain('No unsaved changes');
+
+    await setValue(host.querySelector('#settings-panel-scoring select'), 'pay_first');
+    expect(saveBar().textContent).toContain('Unsaved changes');
+    expect(host.querySelector('#settings-tab-scoring').textContent).toContain('unsaved changes');
+    expect(host.textContent).toContain('Built-in presets cannot be edited.');
+    expect(host.textContent).toContain('Saving switches to this preset and re-ranks your jobs from their stored scores. No AI is used.');
+
+    await click(button('Save'));
+    const writes = fetchMock.calls.filter((c) => c.method !== 'GET');
+    expect(writes.map((c) => `${c.method} ${c.path}`)).toEqual(['PUT /api/ranking']);   // .env is not rewritten
+    expect(writes[0].body).toEqual({
+      active_preset: 'pay_first',
+      custom_weights: { remote: 40, role_fit: 30, company: 20, comp: 10 },
+      presets: [],
+      custom_factors: [],
+    });
+    expect(saveBar().textContent).toContain('Settings saved. 12 jobs re-ranked without AI.');
+    expect(onRankingChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks saving an unfinished custom factor with an announced reason, and Discard removes it', async () => {
+    const fetchMock = mockFetch({ ...BASE_ROUTES, 'PUT /api/ranking': RANKING });
     await mount(<SettingsView initialTab="scoring" />);
-    expect(host.querySelector('#settings-panel-scoring [role="alert"]').textContent).toContain('sum to 100');
+    await click(button('Add custom factor'));
+    expect(saveBar().textContent).toContain('Factor name cannot be empty. (Scoring tab, Ranking)');
+    await click(button('Save'));
+    expect(saveBar().querySelector('[role="alert"]').textContent).toContain('Factor name cannot be empty.');
+    expect(fetchMock.calls.some((c) => c.method === 'PUT')).toBe(false);
+
+    await click(button('Discard'));
+    expect(saveBar().textContent).toContain('No unsaved changes');
+    expect(button('Add custom factor').disabled).toBe(false);
+    expect(host.textContent).toContain('0 of 5 custom factors');
+  });
+
+  it('shows the ranking read-only when it cannot be loaded, and never writes it', async () => {
+    const { '/api/ranking': _missing, ...routes } = BASE_ROUTES;
+    const fetchMock = mockFetch({ ...routes, 'PUT /api/settings/profile': { status: 'ok' } });
+    await mount(<SettingsView initialTab="scoring" />);
+    expect(host.querySelector('[role="alert"]').textContent).toContain('ranking presets');
+    expect(host.querySelector('#settings-panel-scoring select').disabled).toBe(true);
+    // The Custom preset falls back to SCORING_WEIGHTS so the screen still explains Overall.
+    expect(host.querySelector('[aria-label="Remote weight"]').value).toBe('40');
+    expect(fetchMock.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('previews the top jobs from the list it is given', async () => {
+    const job = (id, title, total, comp) => ({
+      id, title, company: 'Acme', score_total: total, score_remote: 50, score_role_fit: 70, score_company: 50, score_comp: comp,
+      score_breakdown: { role_fit: { ai_scored: true } }, score_confidence: { remote: true, role_fit: true, company: true, comp: true },
+    });
+    await mount(<SettingsView initialTab="scoring" jobs={[job(1, 'Modest pay', 60, 20), job(2, 'Great pay', 58, 100)]} />);
+    const rows = () => [...host.querySelectorAll('ol[aria-label="Top jobs with these weights"] li')].map((li) => li.textContent);
+    expect(rows()[0]).toContain('Great pay');   // 20+21+10+10 = 61 vs 53: the stored totals were stale
+    await setValue(host.querySelector('#settings-panel-scoring select'), 'remote_first');
+    expect(rows()).toHaveLength(2);
   });
 
   it('re-score shows the estimate and defaults to unscored jobs', async () => {

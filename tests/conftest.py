@@ -23,8 +23,11 @@ def tmp_db(tmp_path):
     db_path = tmp_path / "test.db"
     # Generated files (tailored resumes, tailoring_<id>.json) must never land in
     # the real output/ folder, where they could overwrite a user's saved work.
+    # The ranking config (presets, custom factors) is user configuration too:
+    # tests read and write a temp copy, never the real ranking_config.json.
     with patch("db.DB_PATH", db_path), patch("api.OUTPUT_DIR", tmp_path / "output"), \
-            patch("config.OUTPUT_DIR", tmp_path / "output"):
+            patch("config.OUTPUT_DIR", tmp_path / "output"), \
+            patch("config.RANKING_CONFIG_PATH", tmp_path / "ranking_config.json"):
         import db
         db._initialized = False
         db.ensure_initialized()
@@ -45,6 +48,9 @@ def _no_local_address_discovery():
 def _reset_background_runs():
     """The single-flight guards read module state; start every test with no run in progress."""
     import api
+    import api_ranking
+    api_ranking._factor_state = {}
+    api_ranking._risk_state = {}
     api._rescore_state = {}
     api._last_poll_result = {}
     api._enrich_state = {}

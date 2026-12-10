@@ -13,7 +13,10 @@ from config import DB_PATH
 logger = logging.getLogger(__name__)
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+
+# Columns stored as JSON text and parsed back into lists/dicts on read.
+JSON_FIELDS: frozenset[str] = frozenset({"requirements", "tech_stack", "contacts", "score_breakdown", "ai_risk"})
 
 
 def _now_iso() -> str:
@@ -63,7 +66,7 @@ VALID_COLUMNS: frozenset[str] = frozenset({
     "company_glassdoor_rating", "company_glassdoor_url",
     "company_headcount_trend", "company_recent_layoffs", "company_notes",
     "score_total", "score_remote", "score_role_fit", "score_company", "score_comp",
-    "score_breakdown",
+    "score_breakdown", "ai_risk",
     "tailored_resume_path", "cover_letter_path", "tailoring_notes",
     "status", "applied_date", "follow_up_date", "contacts",
     "interview_notes", "archived", "updated_at",
@@ -113,6 +116,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     score_company REAL,
     score_comp REAL,
     score_breakdown TEXT,  -- JSON
+    ai_risk TEXT,  -- JSON: on-demand AI-exposure estimate (level, likelihood, reasons)
 
     -- Tailoring
     tailored_resume_path TEXT,
@@ -170,6 +174,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     existing = {row[1] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()}
     migrations = [
         ("description_formatted", "TEXT"),
+        # v4: AI-exposure estimate (JSON, validated by modules/ai_risk.py before it is stored).
+        ("ai_risk", "TEXT"),
     ]
     for col, col_type in migrations:
         if col not in existing:
@@ -234,7 +240,7 @@ def create_job(
         raise ValueError(f"Refusing a job URL that is not http(s): {url[:100]!r}")
     _cap_description(kwargs)
     fields = {"title": title, "company": company, "url": url, "source": source}
-    json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    json_fields = JSON_FIELDS
     for key, value in kwargs.items():
         if key in json_fields and isinstance(value, (list, dict)):
             fields[key] = json.dumps(value)
@@ -308,7 +314,7 @@ def get_all_jobs(
 
 def update_job(job_id: int, **kwargs: Any) -> None:
     """Update fields on a job record."""
-    json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    json_fields = JSON_FIELDS
     _cap_description(kwargs)
     updates = {}
     for key, value in kwargs.items():
@@ -489,7 +495,7 @@ def delete_job(job_id: int) -> None:
 def _row_to_dict(row: sqlite3.Row) -> dict:
     """Convert a Row to a dict, parsing JSON fields."""
     d = dict(row)
-    json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    json_fields = JSON_FIELDS
     for field in json_fields:
         if d.get(field) and isinstance(d[field], str):
             with suppress(json.JSONDecodeError, TypeError):

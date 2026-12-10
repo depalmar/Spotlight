@@ -50,8 +50,9 @@ export function shapeNextActions(analytics) {
   };
 }
 
-// Weights come from the backend (`analytics.weights`, the user's SCORING_WEIGHTS);
-// when absent the label shows no percentage rather than a guessed default.
+// Weights come from the backend (`analytics.weights`, the active ranking
+// preset); when absent the label shows no percentage rather than a guessed
+// default. A built-in factor that is switched off reads "(off)".
 export const CONFIDENCE_FACTORS = [
   { key: 'role_fit', name: 'Fit' },
   { key: 'remote', name: 'Remote' },
@@ -60,22 +61,45 @@ export const CONFIDENCE_FACTORS = [
 ];
 
 export function factorLabel(name, weight) {
+  if (weight === null || weight === undefined || weight === '') return name;
   const w = Number(weight);
-  return Number.isFinite(w) && w >= 0 ? `${name} ${w}%` : name;
+  if (!Number.isFinite(w) || w < 0) return name;
+  return w === 0 ? `${name} (off)` : `${name} ${w}%`;
 }
 
 // -> [{ key, label, real, placeholder, total, realPct }] or null.
+// The four built-in factors first, then AI exposure and custom factors while
+// they are part of the active preset (`analytics.ranking.factors`).
 export function shapeConfidence(analytics) {
   const c = analytics?.confidence;
   if (!isObj(c)) return null;
   const weights = isObj(analytics?.weights) ? analytics.weights : {};
-  return CONFIDENCE_FACTORS.map(({ key, name }) => {
-    const label = factorLabel(name, weights[key]);
+  const extras = (Array.isArray(analytics?.ranking?.factors) ? analytics.ranking.factors : [])
+    .filter((f) => isObj(f) && typeof f.key === 'string' && !CONFIDENCE_FACTORS.some((x) => x.key === f.key))
+    .map((f) => ({ key: f.key, name: String(f.label || f.key), weight: f.weight }));
+  return [...CONFIDENCE_FACTORS.map((f) => ({ ...f, weight: weights[f.key] })), ...extras].map(({ key, name, weight }) => {
+    const label = factorLabel(name, weight);
     const real = num(c[key]?.real);
     const placeholder = num(c[key]?.placeholder);
     const total = real + placeholder;
     return { key, label, real, placeholder, total, realPct: percent(real, total) };
   });
+}
+
+// AI-exposure estimates by level. -> { estimated, enough, rows: [{ label, count, pct }] } or null.
+// `enough` = at least AI_RISK_MIN_JOBS estimates, the point where a distribution says something.
+export const AI_RISK_MIN_JOBS = 5;
+export function shapeAiRisk(analytics) {
+  const r = analytics?.ai_risk;
+  if (!isObj(r)) return null;
+  const counts = [['Low', num(r.low)], ['Medium', num(r.medium)], ['High', num(r.high)]];
+  const estimated = num(r.estimated);
+  const max = Math.max(0, ...counts.map(([, n]) => n));
+  return {
+    estimated,
+    enough: estimated >= AI_RISK_MIN_JOBS,
+    rows: counts.map(([label, count]) => ({ label, count, pct: percent(count, max) })),
+  };
 }
 
 export const ROLE_FIT_BUCKETS = ['0-19', '20-39', '40-59', '60-79', '80-100'];

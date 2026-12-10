@@ -1,4 +1,11 @@
-"""Weighted job scoring engine with AI-based role fit analysis."""
+"""Weighted job scoring engine with AI-based role fit analysis.
+
+Overall = the active ranking preset's weighted sum over its factors
+(``modules/ranking.py``): the four classic factors scored here, AI exposure
+(``modules/ai_risk.py``) and the user's custom factors
+(``modules/factor_scoring.py``). Without a ranking config that is the four
+classic factors weighted by ``SCORING_WEIGHTS``.
+"""
 
 import json
 import logging
@@ -9,6 +16,7 @@ from typing import Any
 
 import config
 from config import CANDIDATE_PROFILE_PATH
+from modules import ai_risk, factor_scoring, ranking
 from modules.ai_client import call_ai_json, sanitize_prompt_input
 from modules.text_safety import safe_model_markdown
 
@@ -120,15 +128,36 @@ def get_role_fit_criteria(profile: dict[str, Any]) -> list[dict[str, Any]]:
     return criteria
 
 
-def build_role_fit_prompt(profile: dict[str, Any], description: str) -> str:
-    """Build the role-fit prompt from the candidate profile and a job description."""
+_REPLY_HEADING = "Respond ONLY with valid JSON:"
+_REPLY_LAST_FIELD = '  "rationale": "2-3 sentence explanation"\n'
+
+
+def build_role_fit_prompt(
+    profile: dict[str, Any], description: str, custom_factors: list[dict[str, str]] | None = None
+) -> str:
+    """Build the role-fit prompt from the candidate profile and a job description.
+
+    With ``custom_factors`` (the user's ranking factors) the same call also
+    scores them: their instructions go before the reply format and a
+    ``custom_factors`` field is added to it. Without them the prompt is
+    exactly the role-fit prompt.
+    """
     criteria_text = "\n".join(
         f"- {sanitize_prompt_input(c['criterion'])} ({c['weight']}%)"
         for c in get_role_fit_criteria(profile)
     )
     profile_for_prompt = {k: v for k, v in profile.items() if k != "role_fit_criteria"}
+    template = ROLE_FIT_PROMPT
+    if custom_factors:
+        # Added to the template before any untrusted text is substituted in.
+        template = template.replace(
+            _REPLY_HEADING, factor_scoring.prompt_section(custom_factors) + "\n\n" + _REPLY_HEADING
+        ).replace(
+            _REPLY_LAST_FIELD,
+            _REPLY_LAST_FIELD.rstrip("\n") + ",\n  " + factor_scoring.json_field(custom_factors) + "\n",
+        )
     return (
-        ROLE_FIT_PROMPT.replace("{profile_json}", json.dumps(profile_for_prompt, indent=2))
+        template.replace("{profile_json}", json.dumps(profile_for_prompt, indent=2))
         .replace("{criteria}", criteria_text)
         .replace("{jd_text}", sanitize_prompt_input(_JD_MARKERS.sub("", description[:6000])))
     )
@@ -170,47 +199,105 @@ def is_ai_scored(job: dict[str, Any]) -> bool:
     return not _UNSCORED_RATIONALE_RE.match(str(role_fit.get("rationale") or ""))
 
 
-def score_job(job: dict[str, Any]) -> dict[str, Any]:
+def score_job(job: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     """Calculate weighted composite score for a job.
 
     Args:
         job: Job record dict with at least description_raw, remote_policy,
              and optionally salary/company enrichment fields.
+        cfg: Ranking configuration (``ranking.load_config()`` when omitted).
 
     Returns:
         Dict with score_total, individual scores, and breakdown.
     """
-    remote_score = _score_remote(job.get("remote_policy", "unknown"), job.get("location"))
-    role_fit_result = _score_role_fit(job.get("description_raw", ""))
-    role_fit_score = role_fit_result.get("score", 50)
+    cfg = cfg or ranking.load_config()
+    # Every defined custom factor is scored in the role-fit call, in or out of
+    # the active preset, so switching presets later needs no AI.
+    role_fit_result = _score_role_fit(job.get("description_raw", ""), ranking.custom_factors(cfg))
+    role_fit = {
+        "score": role_fit_result.get("score", 50),
+        "matching_skills": role_fit_result.get("matching_skills", []),
+        "missing_skills": role_fit_result.get("missing_skills", []),
+        "ai_relevance": role_fit_result.get("ai_relevance", "unknown"),
+        "title_alignment": role_fit_result.get("title_alignment", "unknown"),
+        "rationale": role_fit_result.get("rationale", ""),
+        # False => role fit is a neutral placeholder (no JD or AI call failed),
+        # so score_total is not a real assessment. UI shows "Not scored".
+        "ai_scored": bool(role_fit_result.get("ai_scored", False)),
+    }
+    return _assemble(job, role_fit, role_fit_result.get("custom_factors"), cfg)
+
+
+def _custom_entries(
+    job: dict[str, Any], factors: list[dict[str, str]], fresh: dict[str, dict[str, Any]] | None
+) -> dict[str, dict[str, Any]]:
+    """One breakdown entry per defined custom factor.
+
+    A fresh score wins; else the stored score for the same wording (``fp``) is
+    kept; else the factor is a neutral 50 marked ``scored: False``.
+    """
+    stored = _stored_breakdown(job).get("custom")
+    stored = stored if isinstance(stored, dict) else {}
+    out: dict[str, dict[str, Any]] = {}
+    for factor in factors:
+        new = (fresh or {}).get(factor["id"])
+        old = stored.get(factor["id"])
+        entry: dict[str, Any] = {"score": 50, "reason": "", "scored": False}
+        if isinstance(new, dict) and "score" in new:
+            entry = {"score": new["score"], "reason": str(new.get("reason") or ""), "scored": True}
+        elif isinstance(old, dict) and old.get("scored") is True and old.get("fp") == factor["fp"]:
+            score = old.get("score")
+            if isinstance(score, (int, float)) and not isinstance(score, bool) and 0 <= score <= 100:
+                entry = {"score": score, "reason": str(old.get("reason") or ""), "scored": True}
+        entry["name"] = factor["name"]
+        entry["fp"] = factor["fp"]
+        out[factor["id"]] = entry
+    return out
+
+
+def _assemble(
+    job: dict[str, Any],
+    role_fit: dict[str, Any],
+    fresh_custom: dict[str, dict[str, Any]] | None,
+    cfg: dict[str, Any],
+) -> dict[str, Any]:
+    """Score fields for a job from a role-fit result and the active ranking preset.
+
+    Remote, company and pay are computed from the job's data; AI exposure comes
+    from the stored estimate (neutral 50 without one). A factor that is off in
+    the active preset keeps its breakdown entry with weight 0.
+    """
+    remote_score = _score_remote(job.get("remote_policy") or "unknown", job.get("location"))
     company_score = _score_company(job)
     comp_score = _score_comp(job)
+    role_fit_score = role_fit.get("score", 50)
+    risk_score, risk_estimated = ai_risk.factor_score(job)
+    custom = _custom_entries(job, ranking.custom_factors(cfg), fresh_custom)
 
-    weights = config.SCORING_WEIGHTS
-    total = (
-        remote_score * weights["remote"] / 100
-        + role_fit_score * weights["role_fit"] / 100
-        + company_score * weights["company"] / 100
-        + comp_score * weights["comp"] / 100
-    )
-
-    breakdown = {
-        "remote": {"score": remote_score, "weight": weights["remote"]},
-        "role_fit": {
-            "score": role_fit_score,
-            "weight": weights["role_fit"],
-            "matching_skills": role_fit_result.get("matching_skills", []),
-            "missing_skills": role_fit_result.get("missing_skills", []),
-            "ai_relevance": role_fit_result.get("ai_relevance", "unknown"),
-            "title_alignment": role_fit_result.get("title_alignment", "unknown"),
-            "rationale": role_fit_result.get("rationale", ""),
-            # False => role fit is a neutral placeholder (no JD or AI call failed),
-            # so score_total is not a real assessment. UI shows "Not scored".
-            "ai_scored": bool(role_fit_result.get("ai_scored", False)),
-        },
-        "company": {"score": company_score, "weight": weights["company"]},
-        "comp": {"score": comp_score, "weight": weights["comp"]},
+    weights = ranking.active_weights(cfg)
+    scores: dict[str, float] = {
+        "remote": remote_score, "role_fit": role_fit_score, "company": company_score,
+        "comp": comp_score, "ai_risk": risk_score,
+        **{factor_id: entry["score"] for factor_id, entry in custom.items()},
     }
+    total = sum(scores[key] * weight for key, weight in weights.items() if key in scores) / 100
+
+    breakdown: dict[str, Any] = {
+        "remote": {"score": remote_score, "weight": weights.get("remote", 0)},
+        "role_fit": {**role_fit, "score": role_fit_score, "weight": weights.get("role_fit", 0)},
+        "company": {"score": company_score, "weight": weights.get("company", 0)},
+        "comp": {"score": comp_score, "weight": weights.get("comp", 0)},
+    }
+    if risk_estimated or "ai_risk" in weights:
+        breakdown["ai_risk"] = {
+            "score": risk_score, "weight": weights.get("ai_risk", 0), "estimated": risk_estimated,
+        }
+    if custom:
+        for factor_id, entry in custom.items():
+            entry["weight"] = weights.get(factor_id, 0)
+        breakdown["custom"] = custom
+    preset = ranking.active_preset(cfg)
+    breakdown["preset"] = {"id": preset["id"], "name": preset["name"]}
 
     return {
         "score_total": round(total, 1),
@@ -233,18 +320,22 @@ def _stored_breakdown(job: dict[str, Any]) -> dict[str, Any]:
     return breakdown if isinstance(breakdown, dict) else {}
 
 
-def rescore_without_ai(job: dict[str, Any]) -> dict[str, Any]:
+def rescore_without_ai(
+    job: dict[str, Any],
+    cfg: dict[str, Any] | None = None,
+    custom_scores: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Recompute a job's scores without calling AI.
 
     Remote, company and comp are recomputed from the job's current data and
-    the current weights; the stored role-fit score and analysis are reused
+    the active preset's weights; the stored role-fit score and analysis, the
+    stored custom-factor scores and the stored AI-exposure estimate are reused
     as-is. A job that was never AI-scored keeps a neutral role-fit placeholder
     (``ai_scored`` false), so it still reads as "not scored".
-    """
-    remote_score = _score_remote(job.get("remote_policy") or "unknown", job.get("location"))
-    company_score = _score_company(job)
-    comp_score = _score_comp(job)
 
+    ``custom_scores`` (validated ``{factor id: {score, reason}}``) replaces the
+    stored scores of those factors, for a run that scored only them.
+    """
     stored = _stored_breakdown(job).get("role_fit")
     role_fit = dict(stored) if isinstance(stored, dict) else {
         "matching_skills": [],
@@ -262,27 +353,25 @@ def rescore_without_ai(job: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError):
         role_fit_score = 50.0
 
-    weights = config.SCORING_WEIGHTS
-    total = (
-        remote_score * weights["remote"] / 100
-        + role_fit_score * weights["role_fit"] / 100
-        + company_score * weights["company"] / 100
-        + comp_score * weights["comp"] / 100
-    )
-    role_fit.update({"score": role_fit_score, "weight": weights["role_fit"]})
-    return {
-        "score_total": round(total, 1),
-        "score_remote": remote_score,
-        "score_role_fit": role_fit_score,
-        "score_company": company_score,
-        "score_comp": comp_score,
-        "score_breakdown": {
-            "remote": {"score": remote_score, "weight": weights["remote"]},
-            "role_fit": role_fit,
-            "company": {"score": company_score, "weight": weights["company"]},
-            "comp": {"score": comp_score, "weight": weights["comp"]},
-        },
-    }
+    role_fit["score"] = role_fit_score
+    return _assemble(job, role_fit, custom_scores, cfg or ranking.load_config())
+
+
+def unscored_custom_factors(
+    job: dict[str, Any], cfg: dict[str, Any] | None = None, only: set[str] | None = None
+) -> list[dict[str, str]]:
+    """The defined custom factors (optionally only the ids in ``only``) that this
+    job has no score for in their current wording."""
+    custom = _stored_breakdown(job).get("custom")
+    custom = custom if isinstance(custom, dict) else {}
+    missing: list[dict[str, str]] = []
+    for factor in ranking.custom_factors(cfg):
+        if only is not None and factor["id"] not in only:
+            continue
+        entry = custom.get(factor["id"])
+        if not (isinstance(entry, dict) and entry.get("scored") is True and entry.get("fp") == factor["fp"]):
+            missing.append(factor)
+    return missing
 
 
 def ai_call_failed(scores: dict[str, Any]) -> bool:
@@ -328,20 +417,30 @@ def _has_comp_data(job: dict[str, Any]) -> bool:
     )
 
 
-def score_confidence(job: dict[str, Any]) -> dict[str, bool]:
+def score_confidence(job: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str, bool]:
     """Per-factor flag: was the score computed from real data (True) or is it
     the neutral fallback (False)?
 
     Derived from the job's data, not from "score == 50": a real analysis can
-    legitimately land on 50.
+    legitimately land on 50. Always has the four classic factors; AI exposure
+    (``ai_risk``) and custom factors (by id) are added while they are part of
+    the active preset: False until the job has an estimate / a score for the
+    factor's current wording.
     """
     policy = job.get("remote_policy")
-    return {
+    flags = {
         "remote": isinstance(policy, str) and policy.strip().lower() in _KNOWN_REMOTE_POLICIES,
         "role_fit": is_ai_scored(job),
         "company": _has_company_data(job),
         "comp": _has_comp_data(job),
     }
+    cfg = cfg or ranking.load_config()
+    extras = [key for key in ranking.active_weights(cfg) if key not in flags]
+    if extras:
+        unscored = {f["id"] for f in unscored_custom_factors(job, cfg)}
+        for key in extras:
+            flags[key] = ai_risk.factor_score(job)[1] if key == "ai_risk" else key not in unscored
+    return flags
 
 
 def _score_remote(remote_policy: str, location: str | None = None) -> float:
@@ -368,19 +467,26 @@ def _score_remote(remote_policy: str, location: str | None = None) -> float:
     return 50.0
 
 
-def _score_role_fit(description: str) -> dict[str, Any]:
-    """Score role fit using Claude analysis against master profile."""
+def _score_role_fit(description: str, custom_factors: list[dict[str, str]] | None = None) -> dict[str, Any]:
+    """Score role fit using Claude analysis against master profile.
+
+    With ``custom_factors`` the same call scores them too; the validated
+    scores come back under ``custom_factors`` (``{id: {score, reason}}``).
+    """
     if not description or len(description.strip()) < 50:
         return {"score": 50, "ai_scored": False, "rationale": "Insufficient job description for analysis."}
 
-    prompt = build_role_fit_prompt(_load_candidate_profile(), description)
+    prompt = build_role_fit_prompt(_load_candidate_profile(), description, custom_factors)
 
     try:
         result = call_ai_json(prompt, system=ROLE_FIT_SYSTEM)
         if not isinstance(result, dict):
             raise ValueError("role-fit reply is not a JSON object")
+        custom_raw = result.pop("custom_factors", None)
         validated = _validate_role_fit_result(result)
         validated["ai_scored"] = True
+        if custom_factors:
+            validated["custom_factors"] = factor_scoring.validate_custom_scores(custom_raw, custom_factors)
         return validated
     except Exception as e:
         logger.error("Role fit scoring failed: %s", e)

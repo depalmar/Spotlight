@@ -19,6 +19,9 @@ services:
       # DNS rebinding. If another container must call the API by service name,
       # set SPOTLIGHT_ALLOWED_HOSTS=spotlight together with SPOTLIGHT_API_SECRET.
       SPOTLIGHT_ALLOWED_HOSTS: "${SPOTLIGHT_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      # Ranking presets and custom factors are written by the app, so keep them in
+      # the data volume: they survive a rebuild like the database does.
+      SPOTLIGHT_RANKING_CONFIG: "/app/data/ranking_config.json"
     volumes:
       - ./data:/app/data
       - ./output:/app/output
