@@ -262,7 +262,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     onPractise && { key: 'practise', label: 'Practise interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
-    onOpenFiles && { key: 'documents', label: 'Documents', icon: FolderOpen, onSelect: () => onOpenFiles(job) },
+    onOpenFiles && { key: 'documents', label: 'Show in Files', icon: FolderOpen, onSelect: () => onOpenFiles(job) },
     job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => openExternal(job.url) },
     { key: 'not-interested', label: 'Not interested', icon: EyeOff, separated: true, onSelect: () => removeJob('not-interested') },
     { key: 'delete', label: 'Delete', icon: Trash2, destructive: true, onSelect: () => removeJob('delete') },
