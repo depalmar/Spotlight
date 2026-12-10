@@ -188,7 +188,7 @@ class TestMigration:
         with db.get_db() as conn:
             assert "ai_risk" in {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
             version = conn.execute("SELECT value FROM schema_meta WHERE key = 'schema_version'").fetchone()[0]
-        assert version == str(db.SCHEMA_VERSION) == "5"
+        assert version == str(db.SCHEMA_VERSION) and db.SCHEMA_VERSION >= 4
         old = db.get_all_jobs()[0]
         assert old["title"] == "Old" and old["ai_risk"] is None
         db.update_job(old["id"], ai_risk=GOOD)

@@ -13,7 +13,7 @@ from config import DB_PATH
 logger = logging.getLogger(__name__)
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # Columns stored as JSON text and parsed back into lists/dicts on read.
 JSON_FIELDS: frozenset[str] = frozenset({"requirements", "tech_stack", "contacts", "score_breakdown", "ai_risk"})
@@ -204,6 +204,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
 
     _migrate_resume_overrides(conn)  # per-job accepted résumé bullet rewrites (block at end of file)
     _migrate_interview_debriefs(conn)  # v5: interview debriefs (block at end of file)
+    _migrate_career_plans(conn)  # v6: saved career-path plans with progress (block at end of file)
 
 
 def init_db() -> None:
@@ -739,3 +740,120 @@ def delete_debrief(debrief_id: int) -> bool:
     ensure_initialized()
     with get_db() as conn:
         return conn.execute("DELETE FROM interview_debriefs WHERE id = ?", (debrief_id,)).rowcount > 0
+
+
+# ===========================================================================
+# Career-path plans (schema v6)
+#
+# One row per AI plan the user asked for. A table, not a JSON column on jobs:
+# a plan belongs to the user rather than to one job, it keeps a baseline of the
+# gap counts it was made from (for Re-check), and progress changes one action
+# at a time. ``plan`` and ``baseline`` are JSON validated by
+# modules/career_path.py before they are written and again when read;
+# ``progress`` maps action ids (s1a2) to in_progress | done. Only the newest
+# ``MAX_CAREER_PLANS`` rows are kept.
+# ===========================================================================
+
+MAX_CAREER_PLANS = 10
+
+CAREER_PLANS_SQL = """
+CREATE TABLE IF NOT EXISTS career_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target TEXT NOT NULL,
+    target_kind TEXT NOT NULL,
+    target_job_id INTEGER,
+    months INTEGER NOT NULL,
+    current_role TEXT,
+    plan TEXT NOT NULL,
+    baseline TEXT NOT NULL,
+    progress TEXT NOT NULL DEFAULT '{}',
+    model TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)
+"""
+
+
+def _migrate_career_plans(conn: sqlite3.Connection) -> None:
+    """Migration step: create the career_plans table (idempotent)."""
+    conn.execute(CAREER_PLANS_SQL)
+
+
+def _career_plan_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    d = dict(row)
+    for field in ("plan", "baseline", "progress"):
+        with suppress(json.JSONDecodeError, TypeError):
+            d[field] = json.loads(d[field]) if isinstance(d[field], str) else d[field]
+    return d
+
+
+def create_career_plan(
+    *, target: str, target_kind: str, target_job_id: int | None, months: int, current_role: str | None,
+    plan: dict[str, Any], baseline: dict[str, Any], model: str | None,
+) -> int:
+    """Store a validated plan; returns its id. Older plans beyond ``MAX_CAREER_PLANS`` are removed."""
+    ensure_initialized()
+    now = _now_iso()
+    with get_db() as conn:
+        cursor = conn.execute(
+            "INSERT INTO career_plans (target, target_kind, target_job_id, months, current_role, plan, baseline, "
+            "progress, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?)",
+            (target, target_kind, target_job_id, months, current_role, json.dumps(plan), json.dumps(baseline),
+             model, now, now),
+        )
+        plan_id = cursor.lastrowid
+        conn.execute(
+            "DELETE FROM career_plans WHERE id NOT IN (SELECT id FROM career_plans ORDER BY id DESC LIMIT ?)",
+            (MAX_CAREER_PLANS,),
+        )
+        return plan_id
+
+
+def get_career_plan(plan_id: int) -> dict[str, Any] | None:
+    ensure_initialized()
+    with get_db() as conn:
+        return _career_plan_row(conn.execute("SELECT * FROM career_plans WHERE id = ?", (plan_id,)).fetchone())
+
+
+def get_latest_career_plan() -> dict[str, Any] | None:
+    ensure_initialized()
+    with get_db() as conn:
+        return _career_plan_row(conn.execute("SELECT * FROM career_plans ORDER BY id DESC LIMIT 1").fetchone())
+
+
+def set_career_plan_progress(plan_id: int, action_id: str, state: str) -> dict[str, Any] | None:
+    """Set one action's state (``not_started`` removes it). Returns the updated row, None if unknown.
+
+    Read-modify-write inside one IMMEDIATE transaction, so two quick clicks
+    cannot overwrite each other.
+    """
+    ensure_initialized()
+    with get_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT progress FROM career_plans WHERE id = ?", (plan_id,)).fetchone()
+        if row is None:
+            return None
+        try:
+            progress = json.loads(row["progress"] or "{}")
+        except (json.JSONDecodeError, TypeError):
+            progress = {}
+        if not isinstance(progress, dict):
+            progress = {}
+        if state == "not_started":
+            progress.pop(action_id, None)
+        else:
+            progress[action_id] = state
+        conn.execute(
+            "UPDATE career_plans SET progress = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(progress), _now_iso(), plan_id),
+        )
+        return _career_plan_row(conn.execute("SELECT * FROM career_plans WHERE id = ?", (plan_id,)).fetchone())
+
+
+def delete_career_plan(plan_id: int) -> bool:
+    """Remove a plan; False when there was none with that id."""
+    ensure_initialized()
+    with get_db() as conn:
+        return conn.execute("DELETE FROM career_plans WHERE id = ?", (plan_id,)).rowcount > 0

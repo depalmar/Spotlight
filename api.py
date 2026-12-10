@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 import db
+from api_career import router as career_router
 from api_debriefs import router as debriefs_router
 from api_files import router as files_router
 from api_ranking import router as ranking_router
@@ -89,6 +90,7 @@ app.include_router(resume_router)
 app.include_router(ranking_router)  # ranking presets, custom factors, AI exposure (api_ranking.py)
 app.include_router(files_router)  # generated documents in output/ (api_files.py)
 app.include_router(debriefs_router)  # interview debriefs, AI feedback, lessons (api_debriefs.py)
+app.include_router(career_router)  # career path, compensation, negotiation practice (api_career.py)
 
 app.add_middleware(
     CORSMiddleware,

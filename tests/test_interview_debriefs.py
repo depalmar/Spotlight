@@ -102,7 +102,7 @@ class TestMigration:
         assert {"job_id", "interview_date", "stage", "questions", "answer_notes", "rating", "do_differently",
                 "feedback", "created_at", "updated_at"} <= cols
         assert "idx_interview_debriefs_job" in indexes
-        assert version == str(db.SCHEMA_VERSION) == "5"
+        assert version == str(db.SCHEMA_VERSION) and db.SCHEMA_VERSION >= 5
 
     def test_migration_is_idempotent_and_keeps_rows(self, client):
         job_id = make_job()
