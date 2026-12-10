@@ -57,6 +57,16 @@ cd frontend && npm ci && cd ..
 
 ## 2. Configure
 
+**Most people can skip this section.** Start the app (section 3) and open `http://localhost:5173`: the setup wizard asks for everything below and saves it for you. You can change it all later under **Settings**:
+
+- **AI & keys:** paste one AI key, or choose Claude Console sign-in or a local Ollama. **Test** checks a key before you save it, and the cost guide shows roughly what each model costs per action.
+- **Résumé:** upload a Word file, or fill in the form.
+- **Profile:** core skills, target titles, preferred regions, work arrangement and role-fit criteria.
+- **Scoring:** comp targets (the pay card can suggest them from your pipeline) and ranking.
+- **Search:** an optional search key and Firecrawl key.
+
+The rest of this section is the **advanced** way: setting the same things in files, for scripted installs, Docker, or if you prefer a text editor. The app reads and writes the same files, so the two ways mix freely.
+
 ### 2a. Copy the example files (one-time)
 
 **Linux / macOS:**
@@ -102,7 +112,7 @@ This file is the **source of truth** for tailored resumes and cover letters. Thr
 
 - **Edit the file** — open `master_resume.json` and replace the placeholders, keeping the structure: `contact`, `summary`, `experience` (array of `{title, company, dates, bullets[]}`), `education` (array of `{degree, school, year}`), `certifications` (array), `skills` (`languages`/`frameworks`/`infrastructure`/`tools`).
 - **Let an AI convert it** — paste your resume into Claude/ChatGPT with: *"Convert this resume into a JSON object with keys contact, summary, experience, education, certifications, skills (valid JSON only, no markdown)."* Save the result as `master_resume.json` (strip any ```` ```json ```` fences).
-- **Use the Settings UI** — in the app, **Settings → Resume → Paste text → Convert to JSON**, or **Upload JSON**.
+- **Use the Settings UI** — in the app, **Settings → Résumé**: upload a Word file (one AI call converts it), or fill in the form.
 
 > Spotlight **reorders and selects** your bullets per job — it **never rewrites your wording**.
 
@@ -176,11 +186,13 @@ Open **http://localhost:8501**.
 
 ### (Optional) Chrome extension — one-click "save job"
 
-1. Chrome → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the **`extension/`** folder.
-2. It posts to `http://localhost:8001` by default. To change it, open the extension's **Options** and set the ingest URL.
-3. On any job posting, click the Spotlight icon → **Save** → it appears in your dashboard, scored.
+You don't need it: **Add job** in the dashboard takes a URL or pasted text. The extension only saves you the copy and paste. When you click its button, it sends the open tab's address, title and visible text to your local API. It does nothing until you click it, it can't see other tabs, your history or your cookies, and its only host permissions are `localhost` and `127.0.0.1`. The README's "Chrome extension (optional)" section has the full list of what it can and can't do.
 
-The extension's ID is always `pkikdlcabkanbbnobifogdhongbkmggg` (fixed by the `key` in `extension/manifest.json`), and the API only accepts that ID. If you change the key, add the new ID to `SPOTLIGHT_EXTENSION_IDS` in `.env`.
+1. Chrome → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the **`extension/`** folder.
+2. It posts to `http://localhost:8001/ingest` by default. To change it, open the extension's **Options** and set the ingest URL.
+3. On any job posting, click the Spotlight icon → **Save Job to Spotlight** → it appears in your dashboard, scored.
+
+The extension's ID is always `pkikdlcabkanbbnobifogdhongbkmggg` (fixed by the `key` in `extension/manifest.json`), and the API only accepts that ID. If you change the key, add the new ID to `SPOTLIGHT_EXTENSION_IDS` in `.env`. The extension doesn't send `SPOTLIGHT_API_SECRET`, so it stops working if you set one.
 
 ---
 
