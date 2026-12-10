@@ -19,6 +19,9 @@ DB_PATH = DATA_DIR / "spotlight.db"
 MASTER_RESUME_PATH = BASE_DIR / "master_resume.json"
 CANDIDATE_PROFILE_PATH = BASE_DIR / "candidate_profile.json"
 SEARCH_CONFIG_PATH = BASE_DIR / "search_config.json"
+# Ranking presets and custom factors (modules/ranking.py). Optional: without it
+# SCORING_WEIGHTS below is the active "Custom" preset.
+RANKING_CONFIG_PATH = BASE_DIR / "ranking_config.json"
 
 # AI Configuration
 # Providers: anthropic, gemini, openai

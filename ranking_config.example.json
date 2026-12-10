@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "active_preset": "p_00000001",
+  "custom": {
+    "weights": { "remote": 40, "role_fit": 30, "company": 20, "comp": 10 },
+    "env_stamp": "40,30,20,10"
+  },
+  "presets": [
+    {
+      "id": "p_00000001",
+      "name": "Future-proof",
+      "weights": { "role_fit": 45, "ai_risk": 25, "cf_00000001": 15, "comp": 15 }
+    }
+  ],
+  "custom_factors": [
+    {
+      "id": "cf_00000001",
+      "name": "Visa sponsorship",
+      "description": "The posting says they sponsor visas"
+    }
+  ]
+}

@@ -26,6 +26,8 @@ master_resume.json
 master_resume.backup*.json
 candidate_profile.json
 search_config.json
+ranking_config.json
+ranking_config.json.tmp
 
 # Personal resume files
 *_Full_Resume.docx
