@@ -688,6 +688,40 @@ def api_generate_interview_prep(job_id: int) -> dict[str, Any]:
         raise _server_error(e) from e
 
 
+@app.get("/api/jobs/{job_id}/interview-prep.docx")
+def api_interview_prep_docx(job_id: int) -> FileResponse:
+    """The job's interview prep notes as a .docx (no AI call).
+
+    Built in a temporary folder and removed after sending, like the ATS résumé
+    export; the file name comes from the job id only.
+    """
+    import tempfile
+
+    from starlette.background import BackgroundTask
+
+    from api_resume import _cleanup
+    from modules.notes_docx import notes_to_docx
+
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    notes = job.get("interview_notes") or ""
+    if not notes.strip():
+        raise HTTPException(status_code=404, detail="No interview prep yet. Generate questions first.")
+    title = " at ".join(p for p in (str(job.get("title") or "").strip(), str(job.get("company") or "").strip()) if p)
+    try:
+        out_path = str(Path(tempfile.mkdtemp(prefix="spotlight-prep-")) / "interview-prep.docx")
+        notes_to_docx(notes, out_path, title=f"Interview prep: {title}" if title else "Interview prep")
+    except Exception as e:
+        raise _server_error(e) from e
+    return FileResponse(
+        out_path,
+        filename=f"interview-prep-{job_id}.docx",
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        background=BackgroundTask(_cleanup, out_path),
+    )
+
+
 class PracticeMessage(BaseModel):
     """One turn of a mock interview, as kept in the browser."""
 

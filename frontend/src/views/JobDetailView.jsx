@@ -13,10 +13,12 @@ import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
 import AiExposure from '../components/job/AiExposure';
 import AtsPanel from '../components/resume/AtsPanel';
+import MarkdownExportActions from '../components/MarkdownExportActions';
+import { markdownFileName, prepMarkdown } from '../markdownExport';
 import { notesToMarkdown } from '../notesFormat';
+import { splitSentences } from '../sentences';
 
 // Job page tabs. Ids double as the tabpanel suffix.
-import { splitSentences } from '../sentences';
 const TABS = [
   { id: 'description', label: 'Description' },
   { id: 'ats', label: 'ATS check' },
@@ -827,7 +829,16 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                )}
 
                {job.interview_notes ? (
-                 <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
+                 <>
+                   <MarkdownExportActions
+                     className="mb-3"
+                     what="interview prep"
+                     markdown={prepMarkdown(job)}
+                     fileName={markdownFileName('interview-prep', job)}
+                     docxHref={`${API_BASE}/api/jobs/${job.id}/interview-prep.docx`}
+                   />
+                   <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
+                 </>
                ) : (
                  <div className="p-8 text-center text-ink-muted border border-dashed border-hairline rounded-xl leading-relaxed">
                    Click <strong className="text-ink-soft">Generate questions</strong> to create 10-12 targeted interview questions based on this job and your résumé.

@@ -8,6 +8,7 @@ import {
 } from '../chatStorage';
 import ConversationList from '../components/chat/ConversationList';
 import JobPicker from '../components/chat/JobPicker';
+import PracticeExport from '../components/chat/PracticeExport';
 import { addPrompt, isSaved, loadPrompts, removePrompt } from '../promptLibrary';
 
 const STARTER_PROMPTS = [
@@ -335,6 +336,7 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
                     ? `Finished · ${progress.answered} of ${progress.total} answered`
                     : `Question ${progress.question} of ${progress.total}`}
                 </p>
+                <PracticeExport conversation={interview} />
                 {progress.ended ? (
                   <Button variant="secondary" onClick={() => startInterview(interview.job)} className="min-h-11 whitespace-nowrap">
                     <RotateCcw size={15} aria-hidden="true" /> Practise again
