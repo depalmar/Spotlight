@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { addTags } from '../resumeForm';
+import FieldHint from './FieldHint';
 
 // Tag input: type and press Enter or comma, paste a comma/line separated list,
 // Backspace in the empty box removes the last tag. `values` is a string array.
@@ -76,7 +77,7 @@ export default function TagInput({ label, hint, values, onChange, placeholder = 
           onBlur={() => { if (text.trim()) commit(text); }}
         />
       </div>
-      {hint && <p id={`${id}-hint`} className="text-xs text-ink-2 mt-1.5">{hint}</p>}
+      <FieldHint id={`${id}-hint`} className="mt-1.5">{hint}</FieldHint>
       <span className="sr-only" aria-live="polite">{announce}</span>
     </div>
   );

@@ -145,7 +145,7 @@ function FactorEditor({ factor, limits, isNew, onChange, onDone, onCancel }) {
           onChange={(e) => onChange({ name: e.target.value })}
           onKeyDown={onKey}
         />
-        <p id={`${id}-name-hint`} className={nameError ? 'text-xs text-danger mt-1.5' : HINT_CLS} role={nameError ? 'alert' : undefined}>
+        <p id={`${id}-name-hint`} className={nameError ? 'text-sm leading-relaxed text-danger mt-1.5' : HINT_CLS} role={nameError ? 'alert' : undefined}>
           {nameError || `${factor.name.length} of ${limits.factor_name} characters`}
         </p>
       </div>
@@ -163,7 +163,7 @@ function FactorEditor({ factor, limits, isNew, onChange, onDone, onCancel }) {
           onChange={(e) => onChange({ description: e.target.value })}
           onKeyDown={onKey}
         />
-        <p id={`${id}-desc-hint`} className={descError ? 'text-xs text-danger mt-1.5' : HINT_CLS} role={descError ? 'alert' : undefined}>
+        <p id={`${id}-desc-hint`} className={descError ? 'text-sm leading-relaxed text-danger mt-1.5' : HINT_CLS} role={descError ? 'alert' : undefined}>
           {descError || `One sentence. ${factor.description.length} of ${limits.factor_description} characters`}
         </p>
       </div>
@@ -347,7 +347,7 @@ export default function RankingSection({ form, saved, onChange, meta, jobs = [],
               </Button>
               <Button type="button" variant="ghost" className="min-h-10" onClick={() => setNaming(null)}>Cancel</Button>
             </div>
-            <p id={`${id}-preset-name-hint`} className={presetNameError ? 'text-xs text-danger mt-1.5' : HINT_CLS} role={presetNameError ? 'alert' : undefined}>
+            <p id={`${id}-preset-name-hint`} className={presetNameError ? 'text-sm leading-relaxed text-danger mt-1.5' : HINT_CLS} role={presetNameError ? 'alert' : undefined}>
               {presetNameError || (naming === 'new' ? `Starts as a copy of ${preset.name}. Nothing is stored until you save.` : 'Nothing is stored until you save.')}
             </p>
           </div>
@@ -437,9 +437,9 @@ export default function RankingSection({ form, saved, onChange, meta, jobs = [],
                     </span>
                   </div>
                 </div>
-                {!isEditing && row.hint && <p className="text-xs text-ink-2 mt-1.5 ml-8 max-w-[75ch] break-words">{row.hint}</p>}
+                {!isEditing && row.hint && <p className="text-sm leading-relaxed text-ink-2 mt-1.5 ml-8 max-w-[75ch] break-words">{row.hint}</p>}
                 {row.key === 'ai_risk' && row.on && (
-                  <p className="text-xs text-ink-2 mt-1 ml-8 max-w-[75ch]">
+                  <p className="text-sm leading-relaxed text-ink-2 mt-1 ml-8 max-w-[75ch]">
                     Counts only for jobs with an estimate; the others get a neutral 50. Estimate from a job page or from Analytics.
                   </p>
                 )}
@@ -483,7 +483,7 @@ export default function RankingSection({ form, saved, onChange, meta, jobs = [],
             >
               <Plus size={13} aria-hidden="true" /> Add custom factor
             </button>
-            <span className="text-xs text-ink-2 tabular-nums">
+            <span className="text-sm leading-relaxed text-ink-2 tabular-nums">
               {form.customFactors.length} of {limits.custom_factors} custom factors. The AI scores each one from the posting, with a one-line reason.
             </span>
           </div>

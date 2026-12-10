@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import TagInput from '../TagInput';
+import FieldHint from '../FieldHint';
 import { criteriaTotal, ICON_BTN_CLS, INPUT_CLS, SMALL_BTN_CLS, toCriterionRow } from './settingsApi';
 
 // What the AI weighs when scoring role fit: [{criterion, weight}] rows.
@@ -10,10 +11,10 @@ export function CriteriaEditor({ criteria, onChange }) {
   return (
     <fieldset className="min-w-0">
       <legend className="block text-sm font-medium text-ink-soft mb-1.5">Role-fit criteria</legend>
-      <p className="text-xs text-ink-2 mb-2">
+      <FieldHint className="mb-2">
         What the AI weighs when scoring how well a job fits you. Weights are relative; they&apos;re scaled to 100 when scoring.
         {!rows.length && ' None set, so the default is used: core skills 50, title/seniority 25, leadership/scope 25.'}
-      </p>
+      </FieldHint>
       <ol className="space-y-2">
         {rows.map((c, i) => (
           <li key={c._id} className="flex items-center gap-1.5">

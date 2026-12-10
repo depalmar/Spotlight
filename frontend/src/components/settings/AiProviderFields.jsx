@@ -70,7 +70,7 @@ export function KeyTest({ provider, tests, label = 'Test saved key', needsSave =
       >
         {busy ? 'Testing…' : label}
       </button>
-      {needsSave && !busy && <span className="text-xs text-ink-2">Tests the saved settings. Save first if you just changed them.</span>}
+      {needsSave && !busy && <span className="text-sm leading-relaxed text-ink-2">Tests the saved settings. Save first if you just changed them.</span>}
       <TestResult result={tests.results[provider]} />
     </div>
   );

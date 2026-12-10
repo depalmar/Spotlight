@@ -399,7 +399,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               />
               <span>
                 <span className="block text-sm font-medium text-ink-soft">Enable automated polling</span>
-                <span className="block text-xs text-ink-2">Automatically search for new jobs on a schedule.</span>
+                <span className="block text-sm leading-relaxed text-ink-2">Automatically search for new jobs on a schedule.</span>
               </span>
             </label>
             <TextField
