@@ -1,10 +1,13 @@
-# Spotlight
+<h1>
+  <img src="docs/logo.svg" alt="" width="40" height="40" align="absmiddle">
+  Spotlight
+</h1>
 
 AI-powered job search intelligence platform. Ingests job listings, scores them against your profile, and generates tailored resumes and cover letters.
 
 ## Features
 
-- **React Frontend** -- Modern dark-themed dashboard with real-time filtering, multi-select company filter, bulk delete, and salary columns
+- **React Frontend** -- Dashboard with light, dark and system themes, real-time filtering, multi-select company filter, bulk delete, and salary columns
 - **AI-Powered Extraction** -- Paste a job URL or raw HTML and get structured job data automatically
 - **Weighted Scoring** -- Jobs scored 0-100 based on remote policy, role fit, company health, and compensation
 - **Company Intelligence** -- Automatic enrichment via web search (Brave / Tavily / Serper) with AI analysis (Glassdoor, headcount, funding, risk flags)
