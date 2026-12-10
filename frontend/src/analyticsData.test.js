@@ -128,9 +128,12 @@ describe('shapeBars / shapeSkills', () => {
     expect(shapeBars(Array.from({ length: 12 }, (_, i) => ({ skill: `s${i}`, count: i + 1 })), 'skill')).toHaveLength(8);
   });
 
-  it('shapes partial skills objects', () => {
+  it('shapes partial skills objects (older backend: no fit bands or job ids)', () => {
     expect(shapeSkills({ skills: { gaps: [{ skill: 'kql', count: 3 }] } })).toEqual({
-      matched: [], gaps: [{ label: 'kql', count: 3, pct: 100 }], distinctGapPhrases: null,
+      matched: [],
+      gaps: [{ label: 'kql', count: 3, pct: 100, share: null, byFit: null, jobIds: null }],
+      distinctGapPhrases: null,
+      scored: null,
     });
   });
 });

@@ -100,6 +100,22 @@
   --color-nav-settings: var(--nav-settings);
   --color-nav-setup: var(--nav-setup);
   --color-on-nav: var(--on-nav);
+
+  /* Analytics charts. series-1..5: categorical, fixed order, never cycled
+     (blue, aqua, violet, magenta, green; no amber or orange, which mean match
+     and warning). series-fit: the amber Fit segment. series-other: the neutral
+     for Unknown / Other / Closed. band-*: one-hue ramp for the fit bands.
+     Checked with the dataviz validate_palette.js against each theme's surface. */
+  --color-series-fit: var(--series-fit);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-other: var(--series-other);
+  --color-band-weak: var(--band-weak);
+  --color-band-good: var(--band-good);
+  --color-band-strong: var(--band-strong);
 }
 
 /*
@@ -180,6 +196,20 @@
   --nav-settings: #14a88e;
   --nav-setup: #e76624;
   --on-nav: #0e1526; /* icon on the active (filled) chip: 5.5:1 or more on every hue */
+
+  /* Chart series on --surface (#16203a): every slot inside the dark lightness
+     band and >= 3:1; adjacent pairs clear CVD and normal-vision separation. */
+  --series-fit: #c0913d;
+  --series-1: #338ced;
+  --series-2: #00a888;
+  --series-3: #9887ef;
+  --series-4: #e24d8b;
+  --series-5: #0aac23;
+  --series-other: #687080; /* 3.24:1; separated from slots 1-3 */
+  /* The meter's own steps pass as an ordinal ramp on the dark surface. */
+  --band-weak: var(--meter-weak);
+  --band-good: var(--meter-good);
+  --band-strong: var(--meter-strong);
 }
 
 :root[data-theme='light'] {
@@ -250,6 +280,21 @@
   --nav-settings: #00897b;
   --nav-setup: #c2510f;
   --on-nav: #ffffff; /* 4.3:1 or more on every hue */
+
+  /* Chart series on white. Fit, aqua and magenta sit under 3:1, so every chart
+     that uses them also has a table view and hover/focus readouts. */
+  --series-fit: #e39a00;
+  --series-1: #257de0;
+  --series-2: #00b894;
+  --series-3: #6a4ce2;
+  --series-4: #ee7fac;
+  --series-5: #008a17;
+  --series-other: #b8bec9;
+  /* The light meter steps are too close for chart marks (weak is 1.5:1 on
+     white), so the fit-band ramp is a deeper amber: one hue, >= 0.06 apart. */
+  --band-weak: #eba941;
+  --band-good: #d59525;
+  --band-strong: #c08000;
 }
 
 /* Tinted panel backgrounds and borders, derived from each semantic colour. */
