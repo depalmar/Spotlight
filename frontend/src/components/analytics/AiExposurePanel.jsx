@@ -7,6 +7,10 @@ import { Button } from '../ui';
 import { EmptyNote, HBarList, Panel } from './Panels';
 
 const count = (n, one, many) => `${n} ${plural(n, one, many)}`;
+const monthName = (ym) => {
+  const [y, m] = String(ym).split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+};
 
 /**
  * "Estimate for top matches": AI exposure for every job with a Fit of 70 or
@@ -118,7 +122,31 @@ const AiExposurePanel = ({ summary, onRefresh }) => {
       hint="An AI estimate of how exposed each role is to automation, made on demand. Not a measurement."
     >
       {summary.enough ? (
-        <HBarList rows={summary.rows} barClass="bg-ink-2/60" listLabel="Jobs by estimated AI exposure" />
+        <>
+          <HBarList rows={summary.rows} barClass="bg-ink-2/60" listLabel="Jobs by estimated AI exposure" />
+          {summary.byRole.length > 0 && (
+            <div className="mt-5">
+              <h3 className="text-sm font-semibold text-ink">By kind of role</h3>
+              <p className="mt-0.5 text-sm text-ink-2">Average estimated likelihood that AI automates much of the role, from your own estimates.</p>
+              <HBarList
+                rows={summary.byRole.map((r) => ({ label: `${r.family} (${count(r.count, 'job')})`, count: `${r.avg}%`, pct: r.avg, aria: `${r.family}: average ${r.avg}% over ${count(r.count, 'job')}` }))}
+                barClass="bg-ink-2/60"
+                listLabel="Average AI exposure by kind of role"
+              />
+            </div>
+          )}
+          {summary.byMonth.length > 1 && (
+            <div className="mt-5">
+              <h3 className="text-sm font-semibold text-ink">Over time</h3>
+              <p className="mt-0.5 text-sm text-ink-2">Average likelihood of the estimates made each month. It moves with the jobs you estimate, not with the market.</p>
+              <HBarList
+                rows={summary.byMonth.map((m) => ({ label: `${monthName(m.month)} (${count(m.count, 'estimate')})`, count: `${m.avg}%`, pct: m.avg, aria: `${monthName(m.month)}: average ${m.avg}% over ${count(m.count, 'estimate')}` }))}
+                barClass="bg-ink-2/60"
+                listLabel="Average AI exposure of the estimates made each month"
+              />
+            </div>
+          )}
+        </>
       ) : (
         <EmptyNote>
           {summary.estimated === 0

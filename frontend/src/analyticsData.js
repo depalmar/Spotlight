@@ -113,10 +113,19 @@ export function shapeAiRisk(analytics) {
   const counts = [['Low', num(r.low)], ['Medium', num(r.medium)], ['High', num(r.high)]];
   const estimated = num(r.estimated);
   const max = Math.max(0, ...counts.map(([, n]) => n));
+  // Trends from the user's own estimates: by kind of role and by month.
+  const byRole = (Array.isArray(r.by_role) ? r.by_role : [])
+    .filter((row) => isObj(row) && typeof row.family === 'string' && num(row.count) > 0)
+    .map((row) => ({ family: row.family, count: num(row.count), avg: Math.max(0, Math.min(100, num(row.avg_likelihood))) }));
+  const byMonth = (Array.isArray(r.by_month) ? r.by_month : [])
+    .filter((row) => isObj(row) && /^\d{4}-\d{2}$/.test(String(row.month)) && num(row.count) > 0)
+    .map((row) => ({ month: row.month, count: num(row.count), avg: Math.max(0, Math.min(100, num(row.avg_likelihood))) }));
   return {
     estimated,
     enough: estimated >= AI_RISK_MIN_JOBS,
     rows: counts.map(([label, count]) => ({ label, count, pct: percent(count, max) })),
+    byRole,
+    byMonth,
   };
 }
 

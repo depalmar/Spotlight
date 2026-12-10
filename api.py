@@ -2718,6 +2718,45 @@ def api_put_profile(profile: ProfileRequest) -> dict[str, Any]:
         rescored = rescore_all_without_ai(ranking.load_config())
     return {"status": "ok", "rescored": rescored}
 
+class TargetTitleRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
+@app.post("/api/settings/profile/target-titles")
+def api_add_target_title(payload: TargetTitleRequest) -> dict[str, Any]:
+    """Add one target title to the profile (Career path's "Add a target title").
+
+    Plain one-line text only (it is placed in scoring prompts); a title already
+    in the list, in any letter case, is not added twice. Returns the titles.
+    Nothing is re-scored: the remote score does not depend on titles.
+    """
+    import json
+
+    from modules.text_safety import one_line
+
+    title = one_line(payload.title, 80)
+    if not title or "://" in title or any(ch in title for ch in "${}<>`\\"):
+        raise HTTPException(status_code=422, detail="Use a plain job title, without links or symbols like $ { } < >.")
+    existing: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        with open(CANDIDATE_PROFILE_PATH, encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            existing = loaded
+    titles = [t for t in existing.get("target_titles") or [] if isinstance(t, str) and t.strip()]
+    if len(titles) >= 20 and title.lower() not in {t.lower() for t in titles}:
+        raise HTTPException(status_code=422, detail="You have 20 target titles, the most Spotlight keeps. Remove one in Settings first.")
+    if title.lower() not in {t.lower() for t in titles}:
+        titles.append(title)
+        existing["target_titles"] = titles
+        with open(CANDIDATE_PROFILE_PATH, "w", encoding="utf-8") as f:
+            json.dump(existing, f, indent=2)
+        with contextlib.suppress(Exception):
+            from modules.scorer import _load_candidate_profile
+            _load_candidate_profile.cache_clear()
+    return {"status": "ok", "title": next(t for t in titles if t.lower() == title.lower()), "target_titles": titles}
+
+
 @app.get("/api/settings/search")
 async def api_get_search():
     try:

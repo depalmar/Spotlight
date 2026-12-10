@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, Check, ChevronRight, Loader2, RefreshCw, Route, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, ChevronRight, Loader2, RefreshCw, Route, Sparkles, Plus } from 'lucide-react';
 import { api, formatLocal, formatRelative } from '../lib';
 import { errorText, toastError } from '../errors';
 import { Button, MatchMeter } from '../components/ui';
@@ -82,6 +82,28 @@ function TargetPicker({ data, request, jobs, onRequest }) {
   const id = useId();
   const titles = data?.target_titles || [];
   const [draft, setDraft] = useState(request.mode === 'custom' ? request.title : '');
+  // "Add a target title": saved to the profile, then picked here.
+  const [adding, setAdding] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [addError, setAddError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const addTitle = async (e) => {
+    e.preventDefault();
+    const title = newTitle.trim();
+    if (!title || saving) return;
+    setSaving(true);
+    setAddError('');
+    try {
+      const res = await api('/api/settings/profile/target-titles', { method: 'POST', body: JSON.stringify({ title }) });
+      setAdding(false);
+      setNewTitle('');
+      onRequest({ mode: 'profile', title: res?.title || title });
+    } catch (err) {
+      setAddError(errorText('Could not add the title', err));
+    } finally {
+      setSaving(false);
+    }
+  };
   const jobOptions = useMemo(() => {
     const list = (jobs || [])
       .filter((j) => j && j.id != null && !j.archived)
@@ -142,9 +164,29 @@ function TargetPicker({ data, request, jobs, onRequest }) {
           </select>
         </div>
       )}
-      {!titles.length && request.mode !== 'profile' && (
-        <p className="text-sm text-ink-2">Add target titles in Settings › Profile to pick from them here.</p>
-      )}
+      {(request.mode === 'profile' || !titles.length) && (adding ? (
+        <form className="space-y-2" onSubmit={addTitle}>
+          <label htmlFor={`${id}-new-title`} className="block text-sm font-medium text-ink-soft">New target title</label>
+          <div className="flex gap-2">
+            <input
+              id={`${id}-new-title`} value={newTitle} maxLength={80} autoFocus placeholder="For example: Principal Engineer"
+              onChange={(e) => setNewTitle(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setAdding(false); setAddError(''); } }}
+              className={CONTROL}
+            />
+            <Button type="submit" variant="secondary" className="min-h-11 sm:min-h-9 shrink-0" disabled={!newTitle.trim() || saving}>
+              {saving ? 'Adding…' : 'Add'}
+            </Button>
+            <Button type="button" variant="ghost" className="min-h-11 sm:min-h-9 shrink-0" onClick={() => { setAdding(false); setAddError(''); }}>Cancel</Button>
+          </div>
+          <p className="text-sm text-ink-2">Saved to your profile, so scoring uses it too.</p>
+          {addError && <p role="alert" className="text-sm text-danger">{addError}</p>}
+        </form>
+      ) : (
+        <button type="button" onClick={() => setAdding(true)} className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 text-sm text-info hover:text-ink rounded-sm ${FOCUS}`}>
+          <Plus size={15} aria-hidden="true" /> Add a target title
+        </button>
+      ))}
     </div>
   );
 }

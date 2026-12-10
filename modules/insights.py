@@ -4,6 +4,7 @@ Everything here takes plain job dicts (as returned by ``db.get_all_jobs``) and
 status-history rows, so it can be unit-tested without a database.
 """
 
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from statistics import median
@@ -95,14 +96,74 @@ def confidence_summary(scored_jobs: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def ai_risk_summary(jobs: list[dict[str, Any]]) -> dict[str, int]:
-    """How many jobs have an AI-exposure estimate, by level."""
-    out = {"estimated": 0, "low": 0, "medium": 0, "high": 0}
+# Kinds of role, checked in this order; the first whose words appear in the
+# title wins. Deterministic and local: a title is matched on whole words.
+ROLE_FAMILIES: list[tuple[str, tuple[str, ...]]] = [
+    ("Engineering management", ("manager", "director", "head of", "vp", "vice president")),
+    ("Security", ("security", "cybersecurity", "detection", "threat", "safeguards", "grc", "trust and safety", "incident response")),
+    ("AI and machine learning", ("machine learning", "ml", "ai", "agent", "agents", "inference", "model", "models", "llm", "research")),
+    ("Data", ("data", "analytics")),
+    ("Infrastructure and platform", ("infrastructure", "platform", "reliability", "sre", "devops", "cloud", "distributed systems", "systems")),
+    ("Product and front end", ("frontend", "front end", "front-end", "fullstack", "full stack", "full-stack", "product", "ui")),
+    ("Software engineering", ("engineer", "developer", "programmer")),
+]
+OTHER_FAMILY = "Other roles"
+# A breakdown row needs at least this many estimates to be shown.
+MIN_FAMILY_ESTIMATES = 2
+
+
+def role_family(title: Any) -> str:
+    """The kind of role a job title names (ROLE_FAMILIES), or "Other roles"."""
+    text = " " + re.sub(r"[^a-z0-9+]+", " ", str(title or "").lower()) + " "
+    for family, words in ROLE_FAMILIES:
+        if any(f" {w.replace('-', ' ')} " in text for w in words):
+            return family
+    return OTHER_FAMILY
+
+
+def ai_risk_summary(jobs: list[dict[str, Any]]) -> dict[str, Any]:
+    """How many jobs have an AI-exposure estimate, by level, plus two trends from
+    the user's own estimates (never market data):
+
+    - ``by_role``: per kind of role (``role_family``) with at least
+      ``MIN_FAMILY_ESTIMATES`` estimates: count, average likelihood and levels,
+      most estimates first;
+    - ``by_month``: per calendar month the estimates were made (``estimated_at``),
+      oldest first, only when they span two months or more.
+    """
+    out: dict[str, Any] = {"estimated": 0, "low": 0, "medium": 0, "high": 0}
+    families: dict[str, dict[str, Any]] = {}
+    months: dict[str, list[float]] = {}
     for job in jobs:
         risk = stored_ai_risk(job)
-        if risk is not None:
-            out["estimated"] += 1
-            out[risk["level"]] += 1
+        if risk is None:
+            continue
+        out["estimated"] += 1
+        out[risk["level"]] += 1
+        likelihood = float(risk["likelihood"])
+        fam = families.setdefault(role_family(job.get("title")), {"likelihoods": [], "low": 0, "medium": 0, "high": 0})
+        fam["likelihoods"].append(likelihood)
+        fam[risk["level"]] += 1
+        month = str(risk.get("estimated_at") or "")[:7]
+        if re.fullmatch(r"\d{4}-\d{2}", month):
+            months.setdefault(month, []).append(likelihood)
+    out["by_role"] = sorted(
+        (
+            {
+                "family": name,
+                "count": len(f["likelihoods"]),
+                "avg_likelihood": round(sum(f["likelihoods"]) / len(f["likelihoods"])),
+                "low": f["low"], "medium": f["medium"], "high": f["high"],
+            }
+            for name, f in families.items()
+            if len(f["likelihoods"]) >= MIN_FAMILY_ESTIMATES
+        ),
+        key=lambda r: (-r["count"], r["family"]),
+    )
+    out["by_month"] = (
+        [{"month": m, "count": len(v), "avg_likelihood": round(sum(v) / len(v))} for m, v in sorted(months.items())]
+        if len(months) >= 2 else []
+    )
     return out
 
 

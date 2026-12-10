@@ -105,7 +105,20 @@ describe('saved views', () => {
     expect(ids(jobs.filter((j) => matchesView(j, 'interviews', today)))).toEqual([2]);
     // Seven days back (Dec 3) is out, as in the sidebar's count.
     expect(ids(jobs.filter((j) => matchesView(j, 'week', today)))).toEqual([1, 4]);
-    expect(SAVED_VIEWS.filter((v) => v.sidebarOnly).map((v) => v.id)).toEqual(['active', 'interviews', 'week']);
+    expect(SAVED_VIEWS.filter((v) => v.sidebarOnly).map((v) => v.id)).toEqual([
+      'active', 'interviews', 'week', 'policy-remote', 'policy-hybrid', 'policy-onsite', 'policy-unknown',
+    ]);
+  });
+  it('has a view per work arrangement for the Analytics remote policy split', () => {
+    const jobs = [
+      { id: 1, remote_policy: 'Remote' }, { id: 2, remote_policy: 'hybrid' }, { id: 3, remote_policy: 'onsite' },
+      { id: 4, remote_policy: 'unknown' }, { id: 5 }, { id: 6, remote_policy: 'flexible' },
+    ];
+    const ids_ = (view) => ids(jobs.filter((j) => matchesView(j, view, '2026-12-10')));
+    expect(ids_('policy-remote')).toEqual([1]);
+    expect(ids_('policy-hybrid')).toEqual([2]);
+    expect(ids_('policy-onsite')).toEqual([3]);
+    expect(ids_('policy-unknown')).toEqual([4, 5, 6]);
   });
   it('combines views with search, status, company and remote filters', () => {
     expect(ids(filterJobs(JOBS, { view: 'top-matches', search: 'staff' }, TODAY))).toEqual([1]);

@@ -71,11 +71,27 @@ describe('shapeAiRisk / AiExposurePanel', () => {
     expect(shapeAiRisk({ ai_risk: { estimated: 8, low: 4, medium: 3, high: 1 } })).toEqual({
       estimated: 8, enough: true,
       rows: [{ label: 'Low', count: 4, pct: 100 }, { label: 'Medium', count: 3, pct: 75 }, { label: 'High', count: 1, pct: 25 }],
+      byRole: [], byMonth: [],
     });
     expect(shapeAiRisk({ ai_risk: { estimated: 4, low: 4 } }).enough).toBe(false);
     expect(shapeAiRisk({ ai_risk: { estimated: 5, low: 5 } }).enough).toBe(true);
     expect(shapeAiRisk({})).toBeNull();
     expect(shapeAiRisk({ ai_risk: 'x' })).toBeNull();
+  });
+
+  it('shows exposure by kind of role and over time, from the user\'s own estimates', () => {
+    const summary = shapeAiRisk({ ai_risk: {
+      estimated: 8, low: 4, medium: 3, high: 1,
+      by_role: [{ family: 'Security', count: 5, avg_likelihood: 31 }, { family: 'Data', count: 2, avg_likelihood: 140 }, { family: 'x', count: 0 }],
+      by_month: [{ month: '2026-11', count: 3, avg_likelihood: 40 }, { month: '2026-12', count: 5, avg_likelihood: 35 }, { month: 'bad', count: 2 }],
+    } });
+    expect(summary.byRole).toEqual([{ family: 'Security', count: 5, avg: 31 }, { family: 'Data', count: 2, avg: 100 }]);
+    expect(summary.byMonth.map((m) => m.month)).toEqual(['2026-11', '2026-12']);
+    const html = strip(renderToString(<AiExposurePanel summary={summary} />));
+    expect(html).toContain('By kind of role');
+    expect(html).toContain('aria-label="Security: average 31% over 5 jobs"');
+    expect(html).toContain('Over time');
+    expect(html).toContain('not with the market');
   });
 
   it('shows the distribution with counts written out once enough jobs have an estimate', () => {
