@@ -38,8 +38,9 @@ const RenameField = ({ title, onDone }) => {
 /**
  * Saved conversations, newest first. Each row opens its conversation; the row
  * menu renames (inline, Enter saves, Escape cancels) or deletes it.
+ * `headerAction` sits next to the History heading (the chat's collapse toggle).
  */
-const ConversationList = ({ conversations = [], activeId = null, busyIds = {}, onOpen, onRename, onDelete, className = '' }) => {
+const ConversationList = ({ id, conversations = [], activeId = null, busyIds = {}, onOpen, onRename, onDelete, headerAction = null, className = '' }) => {
   const [renaming, setRenaming] = useState(null);
   const rowRefs = useRef({});
   const headingRef = useRef(null);
@@ -52,10 +53,13 @@ const ConversationList = ({ conversations = [], activeId = null, busyIds = {}, o
   };
 
   return (
-    <nav aria-label="Chat history" className={`flex flex-col min-h-0 ${className}`}>
-      <h2 ref={headingRef} tabIndex={-1} className="shrink-0 px-4 pt-4 pb-2 text-sm font-semibold text-ink focus:outline-hidden">
-        History
-      </h2>
+    <nav id={id} aria-label="Chat history" className={`flex flex-col min-h-0 ${className}`}>
+      <div className="shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 pt-3 pb-1.5">
+        <h2 ref={headingRef} tabIndex={-1} className="py-1 text-sm font-semibold text-ink focus:outline-hidden">
+          History
+        </h2>
+        {headerAction}
+      </div>
       {conversations.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-ink-2">
           No saved chats yet. Conversations are kept in this browser, up to 50.

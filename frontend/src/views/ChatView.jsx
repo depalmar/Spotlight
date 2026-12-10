@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AlertCircle, Bookmark, BookmarkCheck, CalendarCheck, Check, CircleStop, Copy, History, Loader2, Plus, RotateCcw, UserRoundSearch, X } from 'lucide-react';
+import {
+  AlertCircle, Bookmark, BookmarkCheck, CalendarCheck, Check, ChevronRight, CircleStop, Copy, GraduationCap, History, Loader2,
+  PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, UserRoundSearch, X,
+} from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
 import { api, toast } from '../lib';
 import {
@@ -9,15 +12,19 @@ import {
 import ConversationList from '../components/chat/ConversationList';
 import JobPicker from '../components/chat/JobPicker';
 import PracticeExport from '../components/chat/PracticeExport';
+import TextSizeControl from '../components/chat/TextSizeControl';
+import LessonsOverview from '../components/debrief/LessonsOverview';
 import { addPrompt, isSaved, loadPrompts, removePrompt } from '../promptLibrary';
 import { CHATS_SAVED, checkInPayload, goalSummary, weekLabel } from '../goals';
+import { CHAT_TEXT, useChatPrefs } from '../chatPrefs';
+import { requestDebriefOpen } from '../debriefs';
 
 const STARTER_PROMPTS = [
   'Which 5 jobs should I apply to first?',
   'What skills am I missing most often?',
   'Which applications need a follow-up?',
-  'Summarise my pipeline',
-  'How should I prioritise this week?',
+  'Summarize my pipeline',
+  'How should I prioritize this week?',
   'Which companies appear most in my pipeline?',
 ];
 
@@ -28,12 +35,18 @@ const HISTORY_TURNS = 10; // messages sent to the API as context
 const ANSWER_MAX_LENGTH = 6000; // the interview endpoint's per-message cap
 const CHECKIN_MAX_LENGTH = 4000; // the check-in endpoint's per-message cap
 const CHECKIN_HISTORY = 20; // messages sent with each check-in turn (the endpoint's limit)
-const INPUT_MAX_HEIGHT = 136; // about five lines of text-sm plus padding
 const NO_MESSAGES = [];
 const CHATS_CHANGED = 'spotlight-chats-changed';
 const STICK_THRESHOLD = 80; // px from the bottom that still counts as "at the bottom"
+// The conversation column: wide enough to use a collapsed History's space,
+// capped so lines stay readable on very wide windows.
+const COLUMN = 'w-full max-w-[72rem] mx-auto';
+const TABS = [
+  { id: 'chat', label: 'Conversations' },
+  { id: 'lessons', label: 'Lessons learned' },
+];
 
-const CopyButton = ({ text }) => {
+const CopyButton = ({ text, meta = 'text-xs' }) => {
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -54,7 +67,7 @@ const CopyButton = ({ text }) => {
       type="button"
       onClick={copy}
       aria-label={copied ? 'Copied to clipboard' : 'Copy reply as Markdown'}
-      className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
+      className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md ${meta} text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
     >
       {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
@@ -73,7 +86,12 @@ const ChatView = ({
   const [saved, setSaved] = useState(() => loadPrompts());
   const [showHistory, setShowHistory] = useState(false); // phones: the list replaces the conversation
   const [picking, setPicking] = useState(false);
-  const toggleSaved = (text) => setSaved((list) => (isSaved(list, text) ? removePrompt(list, text) : addPrompt(list, text)));
+  const [tab, setTab] = useState('chat');
+  // History collapsed to a rail (desktop) and the message text size, kept in this browser.
+  const [prefs, setPrefs] = useChatPrefs();
+  const text = CHAT_TEXT[prefs.textSize] || CHAT_TEXT.default;
+  const collapsed = prefs.historyCollapsed;
+  const toggleSaved = (value) => setSaved((list) => (isSaved(list, value) ? removePrompt(list, value) : addPrompt(list, value)));
 
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -85,6 +103,10 @@ const ChatView = ({
   const warnedFull = useRef(false);
   const handledPractice = useRef(null);
   const handledCheckIn = useRef(null);
+  const tabRefs = useRef({});
+  const collapseRef = useRef(null);
+  const expandRef = useRef(null);
+  const refocusToggle = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -137,7 +159,7 @@ const ChatView = ({
   useEffect(() => {
     const el = scrollRef.current;
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [messages, sending, error, activeId]);
+  }, [messages, sending, error, activeId, tab, prefs.textSize]);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -149,12 +171,25 @@ const ChatView = ({
     const el = inputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, INPUT_MAX_HEIGHT)}px`;
-  }, [input]);
+    el.style.height = `${Math.min(el.scrollHeight, text.inputMax)}px`;
+  }, [input, text.inputMax]);
+
+  // Collapsing or expanding History moves the focus to the control that undoes it.
+  useEffect(() => {
+    if (!refocusToggle.current) return;
+    refocusToggle.current = false;
+    (collapsed ? expandRef : collapseRef).current?.focus();
+  }, [collapsed]);
+
+  const toggleCollapsed = () => {
+    refocusToggle.current = true;
+    setPrefs({ historyCollapsed: !collapsed });
+  };
 
   // Ask for the next reply in a conversation. A pipeline chat must end with the
-  // user message to answer; an interview may be empty (start) or ending (`end`);
-  // a check-in may be empty (the coach opens) and sends this week's numbers.
+  // user message to answer; an interview may be empty (start) or ending (`end`)
+  // and sends its focus lines, if any; a check-in may be empty (the coach
+  // opens) and sends this week's numbers.
   const requestReply = useCallback(async (conv, { end = false, week = null } = {}) => {
     const id = conv.id;
     const token = ++seq.current;
@@ -168,7 +203,7 @@ const ChatView = ({
       const res = conv.type === 'interview'
         ? await api(`/api/jobs/${encodeURIComponent(conv.job.id)}/interview-practice`, {
           method: 'POST',
-          body: JSON.stringify({ history, end }),
+          body: JSON.stringify({ history, end, ...(conv.focus?.length ? { focus: conv.focus } : {}) }),
         })
         : conv.type === 'check-in'
         ? await api('/api/chat/check-in', {
@@ -199,13 +234,13 @@ const ChatView = ({
     setTimeout(() => scrollRef.current?.focus(), 0);
   };
 
-  const ask = (text) => {
-    const prompt = (text || '').trim();
-    if (!prompt || sending || progress?.ended || staleCheckIn) return;
-    const message = { role: 'user', content: prompt };
+  const ask = (prompt) => {
+    const message = (prompt || '').trim();
+    if (!message || sending || progress?.ended || staleCheckIn) return;
+    const entry = { role: 'user', content: message };
     let next;
-    if (active) next = commit((s) => appendMessage(s, active.id, message));
-    else next = commit((s) => addConversation(s, createConversation({ messages: [message] })));
+    if (active) next = commit((s) => appendMessage(s, active.id, entry));
+    else next = commit((s) => addConversation(s, createConversation({ messages: [entry] })));
     setInput('');
     const conv = next.conversations.find((c) => c.id === next.activeId);
     if (conv) requestReply(conv, { week: weekly?.progress });
@@ -214,16 +249,20 @@ const ChatView = ({
   // "New chat" keeps the current conversation in History and opens an empty one.
   const newChat = () => {
     commit((s) => ({ ...s, activeId: null }));
+    setTab('chat');
     setShowHistory(false);
     setPicking(false);
     setInput('');
     stickToBottom.current = true;
-    inputRef.current?.focus();
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
-  const startInterview = useCallback((job) => {
-    const conv = createConversation({ type: 'interview', job });
+  // A mock interview for one job. `focus` (optional) holds the user's notes
+  // from a real interview's debrief, sent with every turn.
+  const startInterview = useCallback((job, focus = null) => {
+    const conv = createConversation({ type: 'interview', job, focus });
     if (!conv) return;
+    setTab('chat');
     setPicking(false);
     setShowHistory(false);
     setInput('');
@@ -237,6 +276,7 @@ const ChatView = ({
     if (!weekly) return;
     const conv = createConversation({ type: 'check-in', week: weekly.week.start });
     if (!conv) return;
+    setTab('chat');
     setPicking(false);
     setShowHistory(false);
     setInput('');
@@ -253,11 +293,11 @@ const ChatView = ({
     onCheckInHandled?.();
   }, [checkInRequest, weekly, startCheckIn, onCheckInHandled]);
 
-  // "Practise interview" on a job page lands here with the job to use.
+  // "Practice interview" or "Practice this" on a job page lands here with the job (and focus) to use.
   useEffect(() => {
     if (!practiceRequest || handledPractice.current === practiceRequest.key) return;
     handledPractice.current = practiceRequest.key;
-    startInterview(practiceRequest.job);
+    startInterview(practiceRequest.job, practiceRequest.focus);
     onPracticeHandled?.();
   }, [practiceRequest, startInterview, onPracticeHandled]);
 
@@ -285,6 +325,31 @@ const ChatView = ({
     setShowHistory((v) => !v);
   };
 
+  const pickJob = () => {
+    setTab('chat');
+    setShowHistory(false);
+    setPicking(true);
+  };
+
+  const selectTab = (id, focus = false) => {
+    if (id === 'chat') stickToBottom.current = true;
+    setTab(id);
+    if (focus) tabRefs.current[id]?.focus();
+  };
+  const onTabKey = (e) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const to = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i - 1 + TABS.length) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    selectTab(TABS[to].id, true);
+  };
+
+  // A lesson links back to its debrief on the job page (Interview prep tab).
+  const openDebrief = (jobId, debriefId) => {
+    requestDebriefOpen(jobId, debriefId);
+    onOpenJob?.(jobId);
+  };
+
   const last = messages[messages.length - 1];
   // No reply and nothing pending means the request failed (or the page was
   // reloaded mid-request): offer a retry instead of a dead end.
@@ -299,27 +364,30 @@ const ChatView = ({
   const speaker = interview ? 'Interviewer' : checkIn ? 'Coach' : 'Spotlight AI';
   const plainChat = !interview && !checkIn;
   const weekGoals = weekly ? weekly.progress.goals.filter((g) => g.active) : [];
+  const count = store.conversations.length;
 
   return (
     // Fills the window below the app's top bar (phones) and page padding, so the
     // conversation scrolls inside the card and the input stays in view.
-    <div className="flex flex-col gap-4 sm:gap-5 h-[calc(100dvh-5.5rem)] sm:h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-4rem)] min-h-[34rem]">
+    <div className="flex flex-col gap-4 h-[calc(100dvh-5.5rem)] sm:h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-4rem)] min-h-[34rem]">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold text-ink tracking-tight">Pipeline chat</h1>
           <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={toggleHistory}
-            aria-expanded={showHistory}
-            aria-controls="chat-history-panel"
-            className="min-h-11 lg:hidden"
-          >
-            <History size={15} aria-hidden="true" /> History
-            {store.conversations.length > 0 && <span className="text-ink-2 tabular-nums">{store.conversations.length}</span>}
-          </Button>
+          {tab === 'chat' && (
+            <Button
+              variant="secondary"
+              onClick={toggleHistory}
+              aria-expanded={showHistory}
+              aria-controls="chat-history-panel"
+              className="min-h-11 lg:hidden"
+            >
+              <History size={15} aria-hidden="true" /> History
+              {count > 0 && <span className="text-ink-2 tabular-nums">{count}</span>}
+            </Button>
+          )}
           {weekly && (
             <Button variant="secondary" onClick={startCheckIn} aria-label="Weekly check-in" className="min-h-11">
               <CalendarCheck size={15} aria-hidden="true" />
@@ -327,12 +395,12 @@ const ChatView = ({
               <span className="hidden sm:inline">Weekly check-in</span>
             </Button>
           )}
-          <Button variant="secondary" onClick={() => { setShowHistory(false); setPicking(true); }} aria-label="Practise interview" className="min-h-11">
+          <Button variant="secondary" onClick={pickJob} aria-label="Practice interview" className="min-h-11">
             <UserRoundSearch size={15} aria-hidden="true" />
-            <span className="sm:hidden">Practise</span>
-            <span className="hidden sm:inline">Practise interview</span>
+            <span className="sm:hidden">Practice</span>
+            <span className="hidden sm:inline">Practice interview</span>
           </Button>
-          <Button variant="secondary" onClick={newChat} disabled={!active && !picking && !showHistory} aria-label="New chat" className="min-h-11">
+          <Button variant="secondary" onClick={newChat} disabled={tab === 'chat' && !active && !picking && !showHistory} aria-label="New chat" className="min-h-11">
             <Plus size={15} aria-hidden="true" />
             <span className="sm:hidden">New</span>
             <span className="hidden sm:inline">New chat</span>
@@ -340,25 +408,108 @@ const ChatView = ({
         </div>
       </div>
 
-      <div className="bg-surface border border-hairline rounded-xl flex-1 min-h-0 flex overflow-hidden">
+      <div className="shrink-0 flex items-end justify-between gap-3 border-b border-hairline">
+      <div role="tablist" aria-label="Chat" onKeyDown={onTabKey} className="flex items-center gap-1 sm:gap-3">
+        {TABS.map((t) => {
+          const selected = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              ref={(el) => { tabRefs.current[t.id] = el; }}
+              type="button"
+              role="tab"
+              id={`chat-tab-${t.id}`}
+              aria-selected={selected}
+              aria-controls={`chat-panel-${t.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectTab(t.id)}
+              className={`shrink-0 min-h-11 px-2 text-sm font-medium whitespace-nowrap rounded-t-lg border-b-2 -mb-px transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${selected ? 'border-info text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      {/* Message text size (Default / Large), from small tablets up; phones keep the 16 px default. */}
+      {tab === 'chat' && (
+        <div className="hidden sm:block pb-1.5">
+          <TextSizeControl value={prefs.textSize} onChange={(size) => setPrefs({ textSize: size })} />
+        </div>
+      )}
+      </div>
+
+      <div
+        role="tabpanel"
+        id="chat-panel-lessons"
+        aria-labelledby="chat-tab-lessons"
+        hidden={tab !== 'lessons'}
+        tabIndex={0}
+        className={`bg-surface border border-hairline rounded-xl flex-1 min-h-0 overflow-y-auto ${FOCUS_RING}`}
+      >
+        <LessonsOverview
+          active={tab === 'lessons'}
+          onOpenJob={onOpenJob}
+          onOpenDebrief={openDebrief}
+          onPractice={startInterview}
+        />
+      </div>
+
+      <div
+        role="tabpanel"
+        id="chat-panel-chat"
+        aria-labelledby="chat-tab-chat"
+        hidden={tab !== 'chat'}
+        className="bg-surface border border-hairline rounded-xl flex-1 min-h-0 flex overflow-hidden"
+      >
         <div
           id="chat-history-panel"
-          className={`${showHistory ? 'flex' : 'hidden'} lg:flex flex-col min-h-0 w-full lg:w-72 lg:shrink-0 lg:border-r lg:border-hairline`}
+          className={`${showHistory ? 'flex' : 'hidden'} lg:flex flex-col min-h-0 w-full ${collapsed ? 'lg:w-14' : 'lg:w-72'} lg:shrink-0 lg:border-r lg:border-hairline`}
         >
+          {/* Desktop, collapsed: a narrow rail with the control that brings History back. */}
+          <div className={`hidden ${collapsed ? 'lg:flex' : ''} flex-col items-center gap-1 pt-3`}>
+            <button
+              ref={expandRef}
+              type="button"
+              onClick={toggleCollapsed}
+              aria-expanded="false"
+              aria-controls="chat-history-list"
+              aria-label={count ? `Show history, ${count} conversation${count === 1 ? '' : 's'}` : 'Show history'}
+              title="Show history"
+              className={`w-10 h-10 inline-flex items-center justify-center rounded-lg text-ink-2 hover:text-ink hover:bg-surface-3 transition-colors ${FOCUS_RING}`}
+            >
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            </button>
+            {count > 0 && <span aria-hidden="true" className="text-xs text-ink-2 tabular-nums">{count}</span>}
+          </div>
           <ConversationList
+            id="chat-history-list"
             conversations={store.conversations}
             activeId={activeId}
             busyIds={pending}
             onOpen={openConversation}
             onRename={renameChat}
             onDelete={deleteChat}
-            className="flex-1"
+            className={`flex-1 ${collapsed ? 'lg:hidden' : ''}`}
+            headerAction={(
+              <button
+                ref={collapseRef}
+                type="button"
+                onClick={toggleCollapsed}
+                aria-expanded="true"
+                aria-controls="chat-history-list"
+                aria-label="Hide history"
+                title="Hide history"
+                className={`hidden lg:inline-flex w-9 h-9 items-center justify-center rounded-lg text-ink-2 hover:text-ink hover:bg-surface-3 transition-colors ${FOCUS_RING}`}
+              >
+                <PanelLeftClose size={17} aria-hidden="true" />
+              </button>
+            )}
           />
         </div>
 
         <div className={`${showHistory ? 'hidden lg:flex' : 'flex'} flex-1 min-w-0 min-h-0 flex-col`}>
           {picking ? (
-            <JobPicker jobs={jobs} onPick={startInterview} onCancel={() => setPicking(false)} />
+            <JobPicker jobs={jobs} onPick={(job) => startInterview(job)} onCancel={() => setPicking(false)} />
           ) : (
           <>
           {interview && (
@@ -378,6 +529,17 @@ const ChatView = ({
                   </button>
                   {interview.job.company ? ` at ${interview.job.company}` : ''}
                 </p>
+                {interview.focus?.length > 0 && (
+                  <details className="group mt-1 text-sm text-ink-2">
+                    <summary className={`w-fit flex items-center gap-1 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-sm hover:text-ink ${FOCUS_RING}`}>
+                      <ChevronRight size={14} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-90" />
+                      Focused on {interview.focus.length} note{interview.focus.length === 1 ? '' : 's'} from your debrief
+                    </summary>
+                    <ul className="mt-1.5 pl-9 list-disc space-y-0.5 text-ink-soft marker:text-ink-muted max-w-[80ch]">
+                      {interview.focus.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  </details>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="text-sm text-ink-2 tabular-nums whitespace-nowrap" aria-live="polite">
@@ -387,8 +549,8 @@ const ChatView = ({
                 </p>
                 <PracticeExport conversation={interview} />
                 {progress.ended ? (
-                  <Button variant="secondary" onClick={() => startInterview(interview.job)} className="min-h-11 whitespace-nowrap">
-                    <RotateCcw size={15} aria-hidden="true" /> Practise again
+                  <Button variant="secondary" onClick={() => startInterview(interview.job, interview.focus)} className="min-h-11 whitespace-nowrap">
+                    <RotateCcw size={15} aria-hidden="true" /> Practice again
                   </Button>
                 ) : (
                   <Button variant="secondary" onClick={endInterview} disabled={sending || messages.length === 0} className="min-h-11 whitespace-nowrap">
@@ -430,8 +592,9 @@ const ChatView = ({
           aria-live="polite"
           aria-label="Conversation"
           tabIndex={0}
-          className={`flex-1 min-h-0 overflow-y-auto space-y-3 pb-2 pr-1 rounded-lg ${FOCUS_RING}`}
+          className={`flex-1 min-h-0 overflow-y-auto pb-2 pr-1 rounded-lg ${FOCUS_RING}`}
         >
+          <div className={`${COLUMN} space-y-3`}>
           {showStarters && (
             <div className="space-y-3">
               {saved.length > 0 && (
@@ -474,14 +637,24 @@ const ChatView = ({
                 ))}
               </div>
               <h2 className="text-xs font-semibold text-ink-muted px-1 pt-2">Get ready for an interview</h2>
-              <button
-                type="button"
-                onClick={() => setPicking(true)}
-                className={`w-full sm:w-auto min-h-11 inline-flex items-center gap-2.5 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong transition-colors ${FOCUS_RING}`}
-              >
-                <UserRoundSearch size={15} aria-hidden="true" className="text-info shrink-0" />
-                Practise a mock interview for one of your jobs
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPicking(true)}
+                  className={`w-full sm:w-auto min-h-11 inline-flex items-center gap-2.5 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong transition-colors ${FOCUS_RING}`}
+                >
+                  <UserRoundSearch size={15} aria-hidden="true" className="text-info shrink-0" />
+                  Practice a mock interview for one of your jobs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectTab('lessons')}
+                  className={`w-full sm:w-auto min-h-11 inline-flex items-center gap-2.5 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong transition-colors ${FOCUS_RING}`}
+                >
+                  <GraduationCap size={15} aria-hidden="true" className="text-info shrink-0" />
+                  Review the lessons from your real interviews
+                </button>
+              </div>
             </div>
           )}
 
@@ -491,14 +664,14 @@ const ChatView = ({
               className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-info-soft border-info-line ml-10' : 'bg-surface-2 border-hairline mr-4'}`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : speaker}</div>
-                {m.role === 'assistant' && <CopyButton text={m.content} />}
+                <div className={`${text.meta} text-ink-2 font-semibold`}>{m.role === 'user' ? 'You' : speaker}</div>
+                {m.role === 'assistant' && <CopyButton text={m.content} meta={text.meta} />}
                 {m.role === 'user' && plainChat && (
                   <button
                     type="button"
                     onClick={() => toggleSaved(m.content)}
                     aria-pressed={isSaved(saved, m.content)}
-                    className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md ${text.meta} text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
                   >
                     {isSaved(saved, m.content)
                       ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved</>
@@ -507,9 +680,9 @@ const ChatView = ({
                 )}
               </div>
               {m.role === 'user' ? (
-                <div className="text-sm text-ink whitespace-pre-wrap break-words">{m.content}</div>
+                <div className={`${text.body} text-ink whitespace-pre-wrap break-words`}>{m.content}</div>
               ) : (
-                <Markdown className="text-sm" onOpenJob={onOpenJob}>{m.content}</Markdown>
+                <Markdown size={text.markdown} onOpenJob={onOpenJob}>{m.content}</Markdown>
               )}
             </div>
           ))}
@@ -537,8 +710,10 @@ const ChatView = ({
               </Button>
             </div>
           )}
+          </div>
         </div>
 
+        <div className={COLUMN}>
         {saved.length > 0 && messages.length > 0 && plainChat && (
           <details className="mt-3 rounded-lg border border-hairline bg-surface-2">
             <summary className={`min-h-11 px-3 flex items-center gap-2 text-sm text-ink-soft cursor-pointer rounded-lg ${FOCUS_RING}`}>
@@ -581,7 +756,7 @@ const ChatView = ({
               : checkIn
                 ? (staleCheckIn ? 'This check-in is from an earlier week.' : 'Reply to your coach, or ask what to do next…')
                 : 'Ask about your pipeline, strategy, specific companies...'}
-            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 disabled:cursor-not-allowed transition"
+            className={`flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 ${text.input} text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 disabled:cursor-not-allowed transition`}
           />
           <Button type="submit" disabled={sending || inputDisabled || !input.trim()} loading={sending} className="min-h-11 min-w-20">
             {!sending && 'Send'}
@@ -602,6 +777,7 @@ const ChatView = ({
               : <><Bookmark size={14} aria-hidden="true" /> Save this prompt</>}
           </button>
           )}
+        </div>
         </div>
           </div>
           </>

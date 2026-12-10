@@ -25,7 +25,7 @@ const JOBS = [
 ];
 const PRACTICE = 'POST /api/jobs/7/interview-practice';
 const QUESTIONS = ['Welcome. **Question 1 of 6** Why this role?', '- Clear.\n\n**Question 2 of 6** Tell me about a failure.'];
-const SUMMARY = '**Strengths**\n\n- Clear\n\n**Areas to work on**\n\n- Numbers\n\n**3 things to practise**\n\n1. One\n2. Two\n3. Three';
+const SUMMARY = '**Strengths**\n\n- Clear\n\n**Areas to work on**\n\n- Numbers\n\n**3 things to practice**\n\n1. One\n2. Two\n3. Three';
 
 const store = new Map();
 const fakeStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => store.delete(k), clear: () => store.clear() };
@@ -221,8 +221,8 @@ describe('interview practice', () => {
   it('runs a whole interview: pick a job, answer, end, summary', async () => {
     const onOpenJob = vi.fn();
     await mount(<ChatView jobs={JOBS} onOpenJob={onOpenJob} />);
-    await click(byLabel('Practise interview'));
-    expect(document.body.textContent).toContain('Practise an interview');
+    await click(byLabel('Practice interview'));
+    expect(document.body.textContent).toContain('Practice an interview');
     expect(byText('Closed RoleHooliRejected')).toBeUndefined();
     await click(buttons().find((b) => b.textContent.startsWith('Detection Engineer')));
 
@@ -254,15 +254,15 @@ describe('interview practice', () => {
     await click(byText('End and get feedback'));
     expect(practiceCalls()[2].body.end).toBe(true);
     expect(practiceCalls()[2].body.history).toHaveLength(3);
-    expect(log()).toContain('3 things to practise');
+    expect(log()).toContain('3 things to practice');
     expect(header.textContent).toBe('Finished · 1 of 6 answered');
     expect(input().disabled).toBe(true);
     expect(byText('End and get feedback')).toBeUndefined();
     expect(saved().conversations[0].ended).toBe(true);
     expect(saved().conversations[0].messages).toHaveLength(4);
 
-    // Practise again starts a second interview and keeps the first.
-    await click(byText('Practise again'));
+    // Practice again starts a second interview and keeps the first.
+    await click(byText('Practice again'));
     expect(practiceCalls()).toHaveLength(4);
     expect(saved().conversations).toHaveLength(2);
     expect(input().disabled).toBe(false);
@@ -399,16 +399,16 @@ describe('weekly check-in', () => {
 describe('job page entry points', () => {
   const job = { id: 7, title: 'Detection Engineer', company: 'Northwind', status: 'saved', score_total: 70, score_role_fit: 80 };
 
-  it('offers Practise interview in the More menu and on the prep tab', async () => {
+  it('offers Practice interview in the More menu and on the prep tab', async () => {
     const onPractise = vi.fn();
     fetchMock = mockFetch({ '/api/activity?job_id=7&limit=20': [] });
     await mount(<JobDetailView job={job} onBack={() => {}} onPractise={onPractise} />);
     await click(buttons().find((b) => b.textContent.trim() === 'More'));
-    await click([...document.body.querySelectorAll('[role="menuitem"]')].find((m) => m.textContent.trim() === 'Practise interview'));
+    await click([...document.body.querySelectorAll('[role="menuitem"]')].find((m) => m.textContent.trim() === 'Practice interview'));
     expect(onPractise).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
 
     await click([...document.body.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === 'Interview prep'));
-    await click(byText('Practise interview'));
+    await click(byText('Practice interview'));
     expect(onPractise).toHaveBeenCalledTimes(2);
     expect(fetchMock.calls.some((c) => c.method === 'POST')).toBe(false); // nothing is spent on the job page
   });
@@ -417,6 +417,6 @@ describe('job page entry points', () => {
     fetchMock = mockFetch({ '/api/activity?job_id=7&limit=20': [] });
     await mount(<JobDetailView job={job} onBack={() => {}} />);
     await click(buttons().find((b) => b.textContent.trim() === 'More'));
-    expect(document.body.textContent).not.toContain('Practise interview');
+    expect(document.body.textContent).not.toContain('Practice interview');
   });
 });

@@ -7,7 +7,7 @@ import { pickableJobs, stageOf } from './pickableJobs';
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const MAX_SHOWN = 40;
 
-/** Choose the job to practise an interview for. Escape or Cancel closes it. */
+/** Choose the job to practice an interview for. Escape or Cancel closes it. */
 const JobPicker = ({ jobs = [], onPick, onCancel }) => {
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
@@ -24,7 +24,7 @@ const JobPicker = ({ jobs = [], onPick, onCancel }) => {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="practice-picker-title" className="text-lg font-semibold text-ink">Practise an interview</h2>
+          <h2 id="practice-picker-title" className="text-lg font-semibold text-ink">Practice an interview</h2>
           <p className="mt-1 text-sm text-ink-2 max-w-[65ch]">
             Pick a job. The AI plays the interviewer for that role: six questions, one at a time, with short feedback after each answer.
           </p>
@@ -74,7 +74,7 @@ const JobPicker = ({ jobs = [], onPick, onCancel }) => {
         </>
       ) : (
         <p className="mt-6 p-6 text-sm text-ink-2 text-center border border-dashed border-hairline rounded-xl">
-          No jobs to practise for yet. Add a job on the dashboard, then come back.
+          No jobs to practice for yet. Add a job on the dashboard, then come back.
         </p>
       )}
     </section>
