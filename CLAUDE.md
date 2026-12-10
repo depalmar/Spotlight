@@ -36,9 +36,10 @@ React frontend (frontend/, Vite, :5173) ─┘        Streamlit app.py (:8501) =
 | `scripts/start.sh`, `scripts/start.ps1` | Preferred launchers: API + React (falls back to Streamlit if `frontend/node_modules` is missing) |
 | `config.py` | Env config, model menus (`MODEL_OPTIONS`/`MODEL_DEFAULTS`), placeholder-key detection |
 | `doctor.py` | Preflight checklist (keys, DB, ports, tooling) |
-| `seed_demo.py` | Adds/removes fake demo jobs (`--clear`) for trying the UI |
+| `seed_demo.py` | Adds/removes fake demo jobs, intel, prep notes and sample documents in `output/` (`--clear`) for trying the UI; the demo résumé is `master_resume.example.json` |
 | `modules/` | extractor, scorer, ranking, factor_scoring, ai_risk, enrichment, company_intel, tailor, cover_letter, interview_prep, poller, notifications |
 | `api_ranking.py` | Ranking presets, custom factors and AI-exposure endpoints (an `APIRouter` included by `api.py`) |
+| `api_files.py` | Files view: list / download / delete generated documents in `output/` (allow-list in `modules/output_files.py`) |
 | `ranking_config.json` | Ranking presets + custom factors (gitignored, optional; written by `PUT /api/ranking`; shape in `.example`) |
 | `master_resume.json` | Resume source of truth (gitignored; copy from `.example`) |
 
@@ -108,6 +109,7 @@ Everything under `/api/*` is covered by the `_require_api_secret` middleware. Ev
 - `GET /api/jobs/duplicates`, `POST /api/jobs/dedupe` (archives, so the URL stays known and polls don't re-add). Ingest/poll skip a job whose normalised (company, title) and normalised URL both match an existing row.
 - `GET /api/analytics` adds `next_actions`, `confidence`, `role_fit_buckets`, `skills`, `coverage`, `funnel`, `top_matches`, `weights` (classic four always, 0 = off, plus active extras), `ranking` (`{preset, factors: [{key, label, weight}]}`) and `ai_risk` (`{estimated, low, medium, high}`); `GET /api/stats` adds `follow_ups_due`.
 - `GET /api/onboarding/status`, `POST /api/onboarding/dismiss|reset` (dismissed flag stored in `schema_meta`).
+- Files (`api_files.py`, pure checks in `modules/output_files.py`): `GET /api/files` (`{files: [{name, kind, label, job_id, job|null, size, created_at, modified_at}], kinds, total_size}`, newest first; `job: null` = job deleted), `GET /api/files/{name}` (attachment), `DELETE /api/files/{name}` (204; clears the job's `tailored_resume_path` / `cover_letter_path` when it pointed there). Only `resume_<id>.docx`, `cover_letter_<id>.docx`, `tailoring_<id>.json` directly in `OUTPUT_DIR`; links, reparse points, non-regular files and anything resolving elsewhere are refused (404). A new generated file type needs its pattern added to `output_files.KINDS`. ATS résumé and interview prep exports are temp files and never listed.
 - Chat context lists job ids; the system prompt asks for `[Job title](job:ID)` links. The context line that explains the total score lists the active preset's weights (`ranking.describe_active()`).
 - Chat history is browser-only: `frontend/src/chatStorage.js`, localStorage key `spotlight.chats.v2` (`{version, activeId, conversations}`; each conversation `{id, type: chat|interview|check-in, title, createdAt, updatedAt, messages, job?, ended?, week?}`; `week` = the check-in's Monday), 50 conversations and 50 messages each, oldest dropped; the old `spotlight.chat.v1` array is migrated into the first conversation. The server stores no transcripts.
 - Interview prep export: the prep tab and a finished mock interview offer Copy (Markdown) and Download .md (`frontend/src/markdownExport.js`; file names `interview-prep-<company>-<title>.md`, parts limited to `[a-z0-9-]`). `GET /api/jobs/{id}/interview-prep.docx` (no AI; 404 without notes) renders `interview_notes` with `modules/notes_docx.notes_to_docx` in a temp folder, named `interview-prep-<id>.docx`.
