@@ -32,7 +32,13 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 
 ## See it in action
 
-Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a title for the full-resolution video (1920x1200).
+Recorded on the built-in demo data (`python seed_demo.py`). Click a title for the full-resolution video.
+
+**[One-minute walkthrough](docs/videos/walkthrough.mp4)** (1920x1080): setup, scoring, the job page and ATS check, the board, interview lessons, analytics, career path, files and chat.
+
+![Spotlight walkthrough](docs/videos/walkthrough.webp)
+
+Feature clips (1920x1200):
 
 **[Dashboard and board](docs/videos/dashboard.mp4)**: saved views, sort by role fit, move a job to Applied and set a follow-up.
 
@@ -46,9 +52,9 @@ Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a 
 
 ![Job page and ATS check](docs/videos/job.webp)
 
-More: [setup wizard](docs/videos/setup.mp4) ([preview](docs/videos/setup.webp)) and [pipeline chat](docs/videos/chat.mp4) ([preview](docs/videos/chat.webp)).
+More: [setup wizard](docs/videos/setup.mp4) ([preview](docs/videos/setup.webp)), [interview lessons](docs/videos/interview.mp4) ([preview](docs/videos/interview.webp)), [career path](docs/videos/career.mp4) ([preview](docs/videos/career.webp)), [files](docs/videos/files.mp4) ([preview](docs/videos/files.webp)) and [pipeline chat](docs/videos/chat.mp4) ([preview](docs/videos/chat.webp)).
 
-To re-record after UI changes, stop the app and run `python scripts/record_demo.py --session` (needs `ffmpeg`). It moves your own database, files, résumé and profile aside, records on fresh demo data, then puts yours back and checks them. `--no-ai` skips the two steps that call the AI, and `--restore` recovers an interrupted run.
+To re-record after UI changes, stop the app and run `python scripts/record_demo.py --session` (needs `ffmpeg`). It moves your own database, files, résumé and profile aside, records on fresh demo data, then puts yours back and checks them. `--no-ai` skips the two steps that call the AI, and `--restore` recovers an interrupted run. Then `python scripts/brand_video.py` builds the walkthrough from the clips; if a clip's timing changed, adjust the stretches in its `CHAPTERS` list.
 
 ## Architecture
 
