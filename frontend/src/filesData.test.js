@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fileUrl, filesWord, filterFiles, formatBytes, kindCounts, kindInfo, normalizeFiles, newestFirst } from './filesData';
+import { fileFormat, fileUrl, filesWord, filterFiles, formatBytes, kindCounts, kindInfo, normalizeFiles, newestFirst } from './filesData';
 
 const RAW = {
   files: [
@@ -67,6 +67,12 @@ describe('formatting', () => {
   it('labels types, words and download URLs', () => {
     expect(kindInfo('cover_letter').label).toBe('Cover letter');
     expect(kindInfo('mystery').label).toBe('Document');
+    // The format comes from the file, not its kind: tailoring notes are a .docx and, for older ones, a .json.
+    expect(fileFormat('tailoring_6.docx')).toBe('DOCX');
+    expect(fileFormat('tailoring_6.json')).toBe('JSON');
+    expect(fileFormat('resume_3.DOCX')).toBe('DOCX');
+    expect(fileFormat('notes')).toBe('');
+    expect(fileFormat(null)).toBe('');
     expect(filesWord(1)).toBe('1 file');
     expect(filesWord(3)).toBe('3 files');
     expect(fileUrl('http://127.0.0.1:8001', 'resume_3.docx')).toBe('http://127.0.0.1:8001/api/files/resume_3.docx');

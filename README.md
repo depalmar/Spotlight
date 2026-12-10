@@ -48,7 +48,7 @@ Short clips recorded on the built-in demo data (`python seed_demo.py`). Click a 
 
 More: [setup wizard](docs/videos/setup.mp4) ([preview](docs/videos/setup.webp)) and [pipeline chat](docs/videos/chat.mp4) ([preview](docs/videos/chat.webp)).
 
-To re-record after UI changes: seed a fresh database with demo data, start the app, then run `python scripts/record_demo.py` (needs `ffmpeg`).
+To re-record after UI changes, stop the app and run `python scripts/record_demo.py --session` (needs `ffmpeg`). It moves your own database, files, résumé and profile aside, records on fresh demo data, then puts yours back and checks them. `--no-ai` skips the two steps that call the AI, and `--restore` recovers an interrupted run.
 
 ## Architecture
 

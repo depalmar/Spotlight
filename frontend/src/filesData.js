@@ -5,14 +5,21 @@
 // first. `job` is null when the job was deleted ("Job removed").
 
 export const FILE_KINDS = [
-  { kind: 'resume', label: 'Tailored résumé', plural: 'Tailored résumés', ext: 'DOCX' },
-  { kind: 'cover_letter', label: 'Cover letter', plural: 'Cover letters', ext: 'DOCX' },
-  { kind: 'tailoring', label: 'Tailoring notes', plural: 'Tailoring notes', ext: 'JSON' },
+  { kind: 'resume', label: 'Tailored résumé', plural: 'Tailored résumés' },
+  { kind: 'cover_letter', label: 'Cover letter', plural: 'Cover letters' },
+  { kind: 'tailoring', label: 'Tailoring notes', plural: 'Tailoring notes' },
 ];
 
 const KIND_BY_ID = Object.fromEntries(FILE_KINDS.map((k) => [k.kind, k]));
 
-export const kindInfo = (kind) => KIND_BY_ID[kind] || { kind, label: 'Document', plural: 'Documents', ext: '' };
+export const kindInfo = (kind) => KIND_BY_ID[kind] || { kind, label: 'Document', plural: 'Documents' };
+
+// The format a file is in, from its name ("DOCX", "JSON"); empty without an extension.
+// Tailoring notes come as a readable .docx and, for older ones, .json, so the kind alone cannot say.
+export const fileFormat = (name) => {
+  const m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || ''));
+  return m ? m[1].toUpperCase() : '';
+};
 
 // "12.4 KB" style; bytes below 1 KB stay exact.
 export function formatBytes(n) {

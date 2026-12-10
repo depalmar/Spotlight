@@ -4,7 +4,7 @@ import { Button } from '../components/ui';
 import { API_BASE, api, toast, formatRelative, formatLocal } from '../lib';
 import { errorText, toastError } from '../errors';
 import { STAGE_LABELS } from '../jobFilters';
-import { FILE_KINDS, fileUrl, filesWord, filterFiles, formatBytes, kindCounts, kindInfo, normalizeFiles } from '../filesData';
+import { FILE_KINDS, fileFormat, fileUrl, filesWord, filterFiles, formatBytes, kindCounts, kindInfo, normalizeFiles } from '../filesData';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const ICON_BTN = `inline-flex items-center justify-center gap-1.5 h-11 md:h-9 px-3 rounded-lg text-sm font-medium transition-colors ${FOCUS}`;
@@ -14,7 +14,7 @@ const DOWNLOAD_ROW_CLS = `${ICON_BTN} border border-transparent text-ink-soft ho
 const DELETE_CLS = `${ICON_BTN} text-danger hover:bg-danger-soft border border-transparent hover:border-danger-line`;
 
 // Word documents and JSON look different at a glance; the label still says which.
-const KindIcon = ({ kind, size = 16 }) => (kind === 'tailoring'
+const FormatIcon = ({ name, size = 16 }) => (fileFormat(name) === 'JSON'
   ? <Braces size={size} aria-hidden="true" />
   : <FileText size={size} aria-hidden="true" />);
 
@@ -251,12 +251,12 @@ const FilesView = ({ initialJob = null, onOpenJob, onRefresh }) => {
                   <li key={f.name} className="px-4 py-3 space-y-2">
                     <div className="flex items-start gap-3">
                       <span className="mt-0.5 w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-md bg-surface-3 text-ink-2">
-                        <KindIcon kind={f.kind} />
+                        <FormatIcon name={f.name} />
                       </span>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="text-sm font-medium text-ink">{info.label}</span>
-                          <span className="text-xs text-ink-2 tabular-nums whitespace-nowrap">{info.ext}, {formatBytes(f.size)}</span>
+                          <span className="text-xs text-ink-2 tabular-nums whitespace-nowrap">{fileFormat(f.name)}, {formatBytes(f.size)}</span>
                         </div>
                         <JobCell file={f} onOpenJob={onOpenJob} compact />
                         <p className="text-xs text-ink-2 break-all font-mono">{f.name}</p>
@@ -297,10 +297,10 @@ const FilesView = ({ initialJob = null, onOpenJob, onRefresh }) => {
                       <td className="pl-6 pr-4 py-3 max-w-0 w-[34%]">
                         <div className="flex items-center gap-3 min-w-0">
                           <span className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-md bg-surface-3 text-ink-2">
-                            <KindIcon kind={f.kind} />
+                            <FormatIcon name={f.name} />
                           </span>
                           <span className="flex flex-col min-w-0">
-                            <span className="text-sm font-medium text-ink">{info.label} <span className="text-xs font-normal text-ink-2">{info.ext}</span></span>
+                            <span className="text-sm font-medium text-ink">{info.label} <span className="text-xs font-normal text-ink-2">{fileFormat(f.name)}</span></span>
                             <span className="text-xs text-ink-2 truncate font-mono" title={f.name}>{f.name}</span>
                           </span>
                         </div>

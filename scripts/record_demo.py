@@ -21,7 +21,7 @@ run it only on a database that holds demo data alone.
 
 Needs Playwright's Chromium (``playwright install chromium``) and ``ffmpeg`` on
 PATH. Writes ``<clip>.mp4`` and an animated ``<clip>.webp`` preview per clip.
-``tour`` is one longer video (about two minutes) for LinkedIn or a README hero.
+``tour`` is one longer video (about a minute) for LinkedIn or a README hero.
 The ``job`` and ``chat`` clips make one AI call each when a provider is
 configured; ``--no-ai`` skips those steps (the chat clip then shows the seeded
 history instead).
@@ -98,9 +98,16 @@ def _write_manifest(manifest: dict[str, object]) -> None:
 
 
 def _listening(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+    """Whether anything accepts connections on the port, over IPv4 or IPv6 (Vite listens on ::1)."""
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        with socket.socket(family, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            try:
+                if s.connect_ex((host, port)) == 0:
+                    return True
+            except OSError:
+                continue
+    return False
 
 
 def _remove(path: Path) -> None:
@@ -282,6 +289,16 @@ def serve() -> tuple[subprocess.Popen[bytes], subprocess.Popen[bytes] | None]:
     return api, web
 
 
+def finish_setup() -> None:
+    """Mark first-run setup finished, as you would with Finish, so clips open on the app, not the wizard.
+
+    The demo uses the example résumé and profile, which setup otherwise counts as not done yet.
+    """
+    request = urllib.request.Request(f"{API}/api/onboarding/finish", method="POST")
+    with urllib.request.urlopen(request, timeout=10):  # noqa: S310 - fixed local URL
+        pass
+
+
 def demo_state() -> tuple[str | None, dict[str, int]]:
     """The seeded chat history (JSON for localStorage) and demo job ids by slug, from the database."""
     sys.path.insert(0, str(ROOT))
@@ -450,17 +467,21 @@ class Demo:
 # --- Clips --------------------------------------------------------------------------------
 
 def clip_setup(d: Demo) -> None:
-    """First-run wizard."""
+    """First-run wizard. Setup is marked finished again afterwards, whatever happens."""
     d.page.request.post(f"{API}/api/onboarding/reset")  # show the wizard even if it was finished before
-    d.open_app()
-    if d.page.locator("h1").first.inner_text() != "Set up Spotlight":
-        d.click(d.nav("Setup"))
-    for step in ("Profile", "Résumé", "AI", "Jobs"):
-        d.click(d.page.get_by_role("button", name=step).first, after=1300)
-        d.scroll(260, after=1200)
-        d.scroll(0, after=500)
-    d.scroll(400)
-    d.click(d.button("Finish"), after=2000)
+    try:
+        d.open_app()
+        if d.page.locator("h1").first.inner_text() != "Set up Spotlight":
+            d.click(d.nav("Setup"))
+        steps = d.page.get_by_role("navigation", name="Setup steps")
+        for number in (1, 2, 3, 5):  # profile, résumé, AI, jobs; search is skipped: it lists search targets
+            d.click(steps.get_by_role("button", name=re.compile(rf"^Step {number}:")).first, after=1300)
+            d.scroll(260, after=1200)
+            d.scroll(0, after=500)
+        d.scroll(400)
+        d.click(d.button("Finish"), after=2000)
+    finally:
+        d.page.request.post(f"{API}/api/onboarding/finish")
 
 
 def clip_dashboard(d: Demo) -> None:
@@ -602,7 +623,7 @@ def clip_chat(d: Demo) -> None:
 
 
 def clip_tour(d: Demo) -> None:
-    """About two minutes through the whole app, with no AI calls: for LinkedIn or a README hero."""
+    """About a minute through the whole app, with no AI calls: for LinkedIn or a README hero."""
     d.open_app()
     d.click(d.nav("Dashboard"), after=1200)
     d.click(d.button("Top matches", exact=False), after=1500)
@@ -722,6 +743,7 @@ def main() -> None:
     api = web = None
     try:
         api, web = serve()
+        finish_setup()
         record(wanted, out_dir, args.preview_width, args.preview_fps)
     finally:
         _stop(api)
