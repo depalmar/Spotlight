@@ -26,6 +26,7 @@ import db
 from api_career import router as career_router
 from api_debriefs import router as debriefs_router
 from api_files import router as files_router
+from api_gaps import router as gaps_router
 from api_ranking import router as ranking_router
 from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
@@ -100,6 +101,7 @@ app.include_router(ranking_router)  # ranking presets, custom factors, AI exposu
 app.include_router(files_router)  # generated documents in output/ (api_files.py)
 app.include_router(debriefs_router)  # interview debriefs, AI feedback, lessons (api_debriefs.py)
 app.include_router(career_router)  # career path, compensation, negotiation practice (api_career.py)
+app.include_router(gaps_router)  # AI recommendations for recurring skill gaps (api_gaps.py)
 
 app.add_middleware(
     CORSMiddleware,
