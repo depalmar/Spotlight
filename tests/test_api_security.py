@@ -156,11 +156,19 @@ class TestOriginValidation:
     def test_other_untrusted_origins_are_rejected(self, client, no_threads, origin):
         assert client.post("/api/rescore-all", headers={"origin": origin}).status_code == 403
 
-    @pytest.mark.parametrize("origin", [UI, "http://127.0.0.1:5173", "http://localhost:8501"])
+    @pytest.mark.parametrize("origin", [UI, "http://127.0.0.1:5173", "http://localhost:5174"])
     def test_ui_origins_are_accepted(self, client, no_threads, origin):
         r = client.post("/api/rescore-all", headers={"origin": origin})
         assert r.status_code == 200
         assert r.json()["status"] == "started"
+
+    @pytest.mark.parametrize("origin", ["http://localhost:8501", "http://127.0.0.1:8501"])
+    def test_streamlit_port_is_not_a_trusted_origin(self, client, no_threads, origin):
+        """The Streamlit dashboard calls the API from its server (no Origin), never from the browser."""
+        assert client.post("/api/rescore-all", headers={"origin": origin}).status_code == 403
+        assert client.get("/api/settings/resume", headers={"origin": origin}).status_code == 403
+        with patch("api._ALLOWED_ORIGINS", request_guard.load_allowed_origins(api._DEFAULT_ORIGINS, origin)):
+            assert client.post("/api/rescore-all", headers={"origin": origin}).status_code == 200
 
     def test_no_origin_is_accepted(self, client, no_threads):
         """curl, scripts, the Streamlit server: browsers always label cross-site writes."""
@@ -588,3 +596,29 @@ class TestLegacyTailorSummary:
     def test_supported_summary_is_used(self, client, tmp_path, sample_job):
         written = self._tailor(client, tmp_path, sample_job, "Python engineer who builds services.")
         assert written["summary"] == "Python engineer who builds services."
+
+
+# --- uvicorn root path (--root-path / UVICORN_ROOT_PATH) ---------------------
+
+class TestRootPath:
+    """uvicorn puts its root path in front of the request path and Starlette strips
+    it again before routing, so the path-based checks must strip it too."""
+
+    @pytest.fixture
+    def mounted(self):
+        # As under uvicorn: the request path already carries the root path.
+        return TestClient(api.app, root_path="/spotlight")
+
+    def test_secret_is_still_required(self, mounted):
+        with patch("api.API_SECRET", "s3cret"):
+            missing = mounted.get("/spotlight/api/jobs")
+            wrong = mounted.get("/spotlight/api/stats", headers={"X-API-Secret": "nope"})
+            ok = mounted.get("/spotlight/api/jobs", headers={"X-API-Secret": "s3cret"})
+        assert missing.status_code == 401
+        assert wrong.status_code == 401
+        assert ok.status_code == 200
+
+    def test_extension_and_health_rules_still_apply(self, mounted):
+        with patch("api.API_SECRET", ""):
+            assert mounted.get("/spotlight/health", headers={"origin": SPOTLIGHT_EXT}).status_code == 200
+            assert mounted.get("/spotlight/api/jobs", headers={"origin": SPOTLIGHT_EXT}).status_code == 403

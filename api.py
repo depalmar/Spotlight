@@ -50,9 +50,12 @@ logger = logging.getLogger(__name__)
 
 API_SECRET = os.getenv("SPOTLIGHT_API_SECRET", "")
 
+# The React UI's dev-server ports. The Streamlit dashboard (8501) is not listed:
+# it calls the API from its Python server, which sends no Origin header, never
+# from the browser, so trusting that origin would only let some other page
+# served on port 8501 read and change Spotlight data. SPOTLIGHT_ALLOWED_ORIGINS
+# can add it back.
 _DEFAULT_ORIGINS = [
-    "http://localhost:8501",
-    "http://127.0.0.1:8501",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:5174",
@@ -85,7 +88,13 @@ _ingest_slots = threading.BoundedSemaphore(_INGEST_MAX_ACTIVE)
 _ingest_lock = threading.Lock()
 _ingest_pending = 0
 
-app = FastAPI(title="Spotlight Webhook API")
+# The interactive API docs (/docs, /redoc, /docs/oauth2-redirect and the
+# /openapi.json they read) are a developer tool: neither dashboard nor the
+# extension uses them, and /docs loads Swagger UI from a CDN into the API's own
+# origin. Off unless SPOTLIGHT_API_DOCS=1 (read once, at start).
+_API_DOCS = os.getenv("SPOTLIGHT_API_DOCS", "").strip().lower() in ("1", "true", "yes", "on")
+
+app = FastAPI(title="Spotlight Webhook API", openapi_url="/openapi.json" if _API_DOCS else None)
 app.include_router(resume_router)
 app.include_router(ranking_router)  # ranking presets, custom factors, AI exposure (api_ranking.py)
 app.include_router(files_router)  # generated documents in output/ (api_files.py)
@@ -114,6 +123,27 @@ async def _limit_body_size(request: Request, call_next):
     return await call_next(request)
 
 
+def _route_path(request: Request) -> str:
+    """The path the router matches. Every path-based check below must use it.
+
+    uvicorn's root path (``--root-path``, or ``UVICORN_ROOT_PATH``, which run.py
+    and Docker Compose pass on from .env) is put in front of the request path,
+    and Starlette strips it again before routing. ``request.url.path`` keeps
+    it: with a root path of ``/spotlight``, ``/spotlight/api/jobs`` does not
+    start with ``/api/`` yet is served by the ``/api/jobs`` handler. Same rule
+    as Starlette's own ``get_route_path``.
+    """
+    path: str = request.scope.get("path", "")
+    root_path: str = request.scope.get("root_path", "") or ""
+    if not root_path or not path.startswith(root_path):
+        return path
+    if path == root_path:
+        return ""
+    if path[len(root_path)] == "/":
+        return path[len(root_path):]
+    return path
+
+
 @app.middleware("http")
 async def _require_api_secret(request: Request, call_next):
     """Enforce the API secret (when one is configured) across the whole /api/* surface.
@@ -124,7 +154,7 @@ async def _require_api_secret(request: Request, call_next):
     if (
         API_SECRET
         and request.method != "OPTIONS"
-        and request.url.path.startswith("/api/")
+        and _route_path(request).startswith("/api/")
         and not request_guard.secret_matches(request.headers.get("X-API-Secret"), API_SECRET)
     ):
         return JSONResponse(status_code=401, content={"detail": "Invalid or missing API secret"})
@@ -150,7 +180,7 @@ async def _guard_host_and_origin(request: Request, call_next):
     if not request_guard.secret_matches(request.headers.get("X-API-Secret"), API_SECRET):
         refusal = request_guard.origin_verdict(
             method=request.method,
-            path=request.url.path,
+            path=_route_path(request),
             origin=request.headers.get("origin"),
             host_header=host,
             scheme=request.url.scheme,
