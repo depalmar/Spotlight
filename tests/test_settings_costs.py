@@ -189,8 +189,17 @@ class TestCostGuide:
         assert data["ready"] is False
         assert data["model"] == config.RECOMMENDED_MODELS["GPT_MODEL"]
 
+    def test_an_unchosen_ollama_fallback_is_not_set_up(self, client):
+        with patch("api.ai_client.active_model", return_value=("ollama", "llama3.1")), \
+                patch.object(ai_client, "_has_configured_provider", return_value=False), \
+                patch.object(config, "AI_PROVIDER", "gemini"):
+            data = client.get("/api/settings/cost-guide").json()
+        assert data["ready"] is False and data["local"] is False
+        assert data["model"] == config.RECOMMENDED_MODELS["GEMINI_MODEL"] and data["priced"] is True
+
     def test_ollama_is_local(self, client):
-        with patch("api.ai_client.active_model", return_value=("ollama", "llama3.1")):
+        with patch("api.ai_client.active_model", return_value=("ollama", "llama3.1")), \
+                patch.object(config, "AI_PROVIDER", "ollama"):
             data = client.get("/api/settings/cost-guide").json()
         assert data["local"] is True and data["priced"] is False
 

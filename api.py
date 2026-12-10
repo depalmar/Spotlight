@@ -2256,10 +2256,16 @@ def api_cost_guide(model: str | None = None) -> dict[str, Any]:
             raise HTTPException(status_code=422, detail="Unknown model. Choose one from the Settings menus.")
     else:
         provider, model = ai_client.active_model()
-        if not provider:
+        primary = (config.AI_PROVIDER or "").lower()
+        # Ollama is "available" whenever a URL is set; without any key and without
+        # choosing Ollama, nothing is really set up yet.
+        unset = not provider or (
+            provider == "ollama" and primary != "ollama" and not ai_client._has_configured_provider()
+        )
+        if unset and primary in _PROVIDER_MODEL_KEY:
             ready = False
-            provider = (config.AI_PROVIDER or "").lower()
-            model = config.RECOMMENDED_MODELS.get(_PROVIDER_MODEL_KEY.get(provider, ""), "")
+            provider = primary
+            model = config.RECOMMENDED_MODELS[_PROVIDER_MODEL_KEY[primary]]
 
     with contextlib.suppress(Exception):
         _load_candidate_profile.cache_clear()
