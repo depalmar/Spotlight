@@ -127,6 +127,28 @@ describe('CareerPathView: inputs and the deterministic part', () => {
     expect(calls.at(-1).path).toBe('/api/career-path?job_id=3&months=12');
   });
 
+  it('adds a target title to the profile and plans for it', async () => {
+    stubFetch((method, path) => {
+      if (method === 'POST' && path === '/api/settings/profile/target-titles') return [200, { status: 'ok', title: 'Principal Engineer', target_titles: ['Staff Engineer', 'Engineering Manager', 'Principal Engineer'] }];
+      return [200, path.includes('Principal') ? { ...BASE, target_titles: [...BASE.target_titles, 'Principal Engineer'], target: { title: 'Principal Engineer', kind: 'title', job_id: null } } : BASE];
+    });
+    await mount(<CareerPathView jobs={[]} />);
+    await click(button('Add a target title'));
+    const input = host.querySelector('input[placeholder="For example: Principal Engineer"]');
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, 'Principal Engineer');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+    });
+    await click(button('Add'));
+    const post = calls.find((c) => c.method === 'POST');
+    expect(post.path).toBe('/api/settings/profile/target-titles');
+    expect(post.body).toEqual({ title: 'Principal Engineer' });
+    expect(calls.at(-1).path).toBe('/api/career-path?target=Principal+Engineer&months=6');
+    expect(host.querySelector('select').value).toBe('Principal Engineer');
+  });
+
   it('opens on the kind of role in a job when a job page sent it', async () => {
     window.sessionStorage.setItem(CAREER_TARGET_KEY, JSON.stringify({ jobId: 42, title: 'Staff Engineer, Data' }));
     stubFetch(() => [200, { ...BASE, target: { title: 'Staff Engineer, Data', kind: 'job', job_id: 42 } }]);

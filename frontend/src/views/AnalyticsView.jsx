@@ -202,7 +202,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
           <PipelinePanel funnel={shapeFunnel(data)} />
           <OverallMakeupPanel jobs={jobList} names={factorNames} />
           <AiExposurePanel summary={shapeAiRisk(data)} onRefresh={onRefresh} />
-          <CoveragePanel coverage={coverage} summary={coverageSummary(coverage, jobList, header.total)} />
+          <CoveragePanel coverage={coverage} summary={coverageSummary(coverage, jobList, header.total)} onOpenView={onNavigate ? (view) => onNavigate('dashboard', { view }) : undefined} />
           <ConfidencePanel
             rows={shapeConfidence(data)}
             footer={<CompanyDataAction missing={Number(data?.confidence?.company?.placeholder) || 0} onRefresh={onRefresh} />}

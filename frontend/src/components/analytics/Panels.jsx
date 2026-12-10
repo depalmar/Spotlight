@@ -29,7 +29,7 @@ export const HBarList = ({ rows, barClass = 'bg-info', unit = 'job', listLabel }
         <span className="text-sm text-ink leading-snug break-words">{r.label}</span>
         <div
           role="img"
-          aria-label={`${r.label}: ${r.count} ${plural(r.count, unit)}`}
+          aria-label={r.aria ?? `${r.label}: ${r.count} ${plural(r.count, unit)}`}
           className="col-span-2 row-start-2 @md:col-span-1 @md:row-start-auto h-2.5 bg-surface-2 rounded-full overflow-hidden"
         >
           <div className={`h-full rounded-full ${barClass}`} style={{ width: `${r.pct}%` }} />
@@ -219,7 +219,7 @@ export const PipelinePanel = ({ funnel }) => {
 };
 
 // f. Search coverage
-export const CoveragePanel = ({ coverage, summary = null }) => (
+export const CoveragePanel = ({ coverage, summary = null, onOpenView }) => (
   <Panel title="Search coverage" hint="How widely your saved jobs are spread.">
     {!coverage ? (
       <EmptyNote>{NOT_AVAILABLE}</EmptyNote>
@@ -263,14 +263,25 @@ export const CoveragePanel = ({ coverage, summary = null }) => (
             <ul className="flex flex-wrap gap-2">
               {coverage.remote.map((r) => {
                 const flagged = r.key === 'unknown' && r.count > 0;
+                const look = `px-3 py-1.5 rounded-full text-sm border tabular-nums ${
+                  flagged ? 'bg-warning-soft border-warning-line text-warning font-medium' : 'bg-surface-2 border-hairline-strong text-ink'
+                }`;
+                const text = <>{r.label}: {r.count}{flagged ? ' (needs checking)' : ''}</>;
+                // Each arrangement opens the Dashboard filtered to it.
                 return (
-                  <li
-                    key={r.key}
-                    className={`px-3 py-1.5 rounded-full text-sm border tabular-nums ${
-                      flagged ? 'bg-warning-soft border-warning-line text-warning font-medium' : 'bg-surface-2 border-hairline-strong text-ink'
-                    }`}
-                  >
-                    {r.label}: {r.count}{flagged ? ' (needs checking)' : ''}
+                  <li key={r.key}>
+                    {onOpenView && r.count > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenView(`policy-${r.key}`)}
+                        title={`Show the ${r.count} ${r.label.toLowerCase()} ${r.count === 1 ? 'job' : 'jobs'} on the Dashboard`}
+                        className={`${look} min-h-11 sm:min-h-0 inline-flex items-center hover:border-info focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus transition-colors`}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={`${look} inline-flex`}>{text}</span>
+                    )}
                   </li>
                 );
               })}

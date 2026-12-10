@@ -19,10 +19,15 @@ export const SAVED_VIEWS = [
   { id: 'due', label: 'Follow-ups due' },
   { id: 'not-scored', label: 'Not scored' },
   { id: 'needs-data', label: 'Needs data' },
-  // Opened from the sidebar's quick stats; shown as a chip only while selected.
+  // Opened from elsewhere (the sidebar's quick stats, Analytics' remote policy
+  // split); shown as a chip only while selected.
   { id: 'active', label: 'Active', sidebarOnly: true, note: 'Jobs at applied, screen, interview or offer.' },
   { id: 'interviews', label: 'Interviews', sidebarOnly: true, note: 'Jobs at the interview stage.' },
   { id: 'week', label: 'Added this week', sidebarOnly: true, note: 'Jobs added in the last 7 days.' },
+  { id: 'policy-remote', label: 'Remote', sidebarOnly: true, note: 'Jobs whose work arrangement is remote.' },
+  { id: 'policy-hybrid', label: 'Hybrid', sidebarOnly: true, note: 'Jobs whose work arrangement is hybrid.' },
+  { id: 'policy-onsite', label: 'On-site', sidebarOnly: true, note: 'Jobs whose work arrangement is on-site.' },
+  { id: 'policy-unknown', label: 'Arrangement unknown', sidebarOnly: true, note: 'Jobs whose work arrangement is not known yet. Set it on the job page, or detect it from the descriptions on Analytics.' },
 ];
 
 // Pipeline stages that count as an application in progress.
@@ -130,6 +135,14 @@ export function matchesView(job, view, today = localISODate()) {
     case 'week': {
       const added = dateOnly(job?.created_at);
       return Boolean(added) && added > addDays(today, -7);
+    }
+    case 'policy-remote':
+    case 'policy-hybrid':
+    case 'policy-onsite':
+    case 'policy-unknown': {
+      const policy = String(job?.remote_policy || '').toLowerCase();
+      const known = ['remote', 'hybrid', 'onsite'].includes(policy) ? policy : 'unknown';
+      return `policy-${known}` === view;
     }
     default:
       return true;
