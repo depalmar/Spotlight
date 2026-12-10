@@ -75,7 +75,7 @@ describe('SettingsView (mounted)', () => {
     await mount(<SettingsView />);
     expect(selectedTab().id).toBe('settings-tab-scoring');
     expect(saveBar().textContent).toContain('No unsaved changes');
-    expect(host.querySelector('#settings-panel-resume input[type="email"]').value).toBe('jane.doe@example.com');
+    expect(host.querySelector('#settings-panel-resume input[type="email"]').value).toBe('nora.halvorsen@example.com');
 
     await key(selectedTab(), 'ArrowRight');
     expect(selectedTab().id).toBe('settings-tab-search');
@@ -212,7 +212,7 @@ describe('SettingsView (mounted)', () => {
     await mount(<SettingsView initialTab="resume" />);
     await click(button('Edit as JSON'));
     const area = host.querySelector('#settings-panel-resume textarea.font-mono');
-    expect(JSON.parse(area.value).contact.name).toBe('Jane Doe');
+    expect(JSON.parse(area.value).contact.name).toBe('Nora Halvorsen');
 
     const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
     await act(async () => { setValue.call(area, '{ broken'); area.dispatchEvent(new Event('input', { bubbles: true })); await flush(); });

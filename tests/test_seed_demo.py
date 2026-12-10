@@ -105,7 +105,7 @@ def test_demo_company_intel(tmp_db):
     jobs = db.get_all_jobs()
     with_intel = [j for j in jobs if j.get("company_notes")]
     assert {j["company"] for j in with_intel} == {
-        "Acme Cloud", "Harbor AI", "Lumen Forge", "Meridian Robotics", "Northwind Labs",
+        "Harbor AI", "Lumen Forge", "Meridian Robotics", "Tamarack Cloud", "Wrenfield Payments",
     }
     # Intel is per company: every job at those companies has it.
     assert all(j.get("company_notes") for j in jobs if j["company"] in seed_demo._DEMO_INTEL)
@@ -155,7 +155,7 @@ def test_demo_documents(tmp_db):
     for f in (f for f in files if f["kind"] == "cover_letter"):
         job = jobs[f["job_id"]]
         doc = Document(Path(config.OUTPUT_DIR) / f["name"])
-        assert doc.paragraphs[0].text.startswith("Jane Doe")  # the demo candidate, not the user's résumé
+        assert doc.paragraphs[0].text.startswith("Nora Halvorsen")  # the demo candidate, not the user's résumé
         assert "## Cover letter for" in job["interview_notes"]
     # Files lists the readable Word notes; the JSON beside each stays for the exports.
     tailoring = [f for f in files if f["kind"] == "tailoring"]
@@ -200,8 +200,9 @@ def test_demo_resume_is_complete_and_fictional():
 
     resume = json.loads((ROOT / "master_resume.example.json").read_text(encoding="utf-8"))
     assert set(resume) == {"contact", "summary", "experience", "education", "certifications", "skills"}
-    assert resume["contact"]["name"] == "Jane Doe"
+    assert resume["contact"]["name"] == "Nora Halvorsen"
     assert resume["contact"]["email"].endswith("@example.com")
+    assert re.fullmatch(r"\(\d{3}\) 555-01\d{2}", resume["contact"]["phone"])  # reserved fictional range
     assert all(".example.com/" in resume["contact"][k] for k in ("linkedin", "github"))
     roles = resume["experience"][:4]
     assert all(set(r) == {"title", "company", "dates", "bullets"} for r in resume["experience"])

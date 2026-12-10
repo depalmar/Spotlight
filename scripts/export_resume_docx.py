@@ -14,7 +14,7 @@ OUTPUT_DIR = ROOT / "output"  # gitignored
 
 
 def output_path_for(name: str) -> Path:
-    """e.g. 'Jane Doe' -> output/Jane_Doe_Full_Resume.docx; falls back to Full_Resume.docx."""
+    """e.g. 'Nora Halvorsen' -> output/Nora_Halvorsen_Full_Resume.docx; falls back to Full_Resume.docx."""
     slug = re.sub(r"[^A-Za-z0-9]+", "_", name or "").strip("_")
     return OUTPUT_DIR / (f"{slug}_Full_Resume.docx" if slug else "Full_Resume.docx")
 

@@ -39,12 +39,12 @@ _ARRANGEMENT = {
 # Company paragraphs shared by every posting at that company (all made up).
 _COMPANIES: dict[str, str] = {
     "Lumen Forge": "Lumen Forge builds testing and evaluation tools for teams that ship LLM features. Around 320 people work across the US and Canada.",
-    "Northwind Labs": "Northwind Labs runs payment APIs for online marketplaces, handling around 10M requests a day for 6,000 businesses.",
+    "Wrenfield Payments": "Wrenfield Payments runs payment APIs for online marketplaces, handling around 10M requests a day for 6,000 businesses.",
     "Harbor AI": "Harbor AI runs a platform that executes long-running AI agents for enterprise teams, from data clean-up jobs to multi-day research tasks.",
-    "Acme Cloud": "Acme Cloud offers managed Kubernetes and serverless hosting to mid-size software companies in North America and Europe.",
-    "Sentinel Security": "Sentinel Security provides managed detection and response for cloud-native companies, watching more than 400,000 workloads.",
+    "Tamarack Cloud": "Tamarack Cloud offers managed Kubernetes and serverless hosting to mid-size software companies in North America and Europe.",
+    "Lanternfish Security": "Lanternfish Security provides managed detection and response for cloud-native companies, watching more than 400,000 workloads.",
     "Bluebird Health": "Bluebird Health makes scheduling and care-coordination software used by 900 outpatient clinics.",
-    "Pixelworks": "Pixelworks makes browser-based tools for illustrators and motion designers.",
+    "Lineweight": "Lineweight makes browser-based tools for illustrators and motion designers.",
     "Quantum Freight": "Quantum Freight is a digital freight broker that matches shippers with 30,000 carriers across North America.",
     "Orchard Systems": "Orchard Systems sells build, test and preview-environment tooling to engineering teams of 50 to 5,000 people.",
     "Granite Pay": "Granite Pay processes card payments for restaurants and shops, mostly through in-store terminals.",
@@ -175,8 +175,8 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
               "but has no formal people-management title; the posting prefers 2+ years of it."),
          title_alignment="adjacent", ai_relevance="medium", status="applied", salary=(210_000, 250_000),
          days_ago=6, stage_days=[5], follow_up_in=6),
-    # --- Northwind Labs (payments; company intel) ---
-    _job("northwind/backend-1", "Senior Backend Engineer", "Northwind Labs", "Remote (US)", "remote", 88,
+    # --- Wrenfield Payments (payments; company intel) ---
+    _job("wrenfield/backend-1", "Senior Backend Engineer", "Wrenfield Payments", "Remote (US)", "remote", 88,
          ["Python", "FastAPI", "PostgreSQL", "AWS", "Kafka", "Incident response"], ["Card network certification"],
          role="Own the core payment services behind 10M daily requests, from authorization to settlement.",
          do=["Build and run the services that move money for 6,000 businesses.",
@@ -189,9 +189,9 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          why=("Very strong fit. The payments API, the idempotent ledger and the on-call work at Marigold Commerce cover nearly "
               "every requirement. Card network certification is the only domain item not on the résumé."),
          title_alignment="exact", ai_relevance="low", salary=(190_000, 240_000), days_ago=9),
-    _job("northwind/ledger", "Staff Engineer, Ledger", "Northwind Labs", "Chicago, IL", "hybrid", 84,
+    _job("wrenfield/ledger", "Staff Engineer, Ledger", "Wrenfield Payments", "Chicago, IL", "hybrid", 84,
          ["Python", "PostgreSQL", "Kafka", "System design", "Mentoring"], ["Double-entry accounting at scale"],
-         role="Lead the redesign of the ledger that records every cent Northwind Labs moves.",
+         role="Lead the redesign of the ledger that records every cent Wrenfield Payments moves.",
          do=["Design the next ledger with finance, risk and the payments teams.",
              "Plan and run a migration with no downtime and no lost entries.",
              "Set standards for correctness testing across payments.",
@@ -225,8 +225,8 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          need=["Experience running Kubernetes at scale.", "Terraform and AWS.", "Strong incident command."],
          nice=["GPU scheduling or inference serving."],
          title_alignment="close", ai_relevance="medium", days_ago=5),
-    # --- Acme Cloud (cloud infrastructure; company intel) ---
-    _job("acme/staff-platform", "Staff Software Engineer, Platform", "Acme Cloud", "San Francisco, CA", "hybrid", 81,
+    # --- Tamarack Cloud (cloud infrastructure; company intel) ---
+    _job("tamarack/staff-platform", "Staff Software Engineer, Platform", "Tamarack Cloud", "San Francisco, CA", "hybrid", 81,
          ["Go", "Kubernetes", "Terraform", "AWS", "Mentoring", "System design"], ["Rust", "Multi-tenant networking"],
          role="Lead platform architecture for multi-tenant infrastructure that hosts 12,000 customer clusters.",
          do=["Set the architecture for the control plane that provisions customer clusters.",
@@ -240,7 +240,7 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
               "$1.2M cost work speaks to the cost focus. Multi-tenant networking is the main gap."),
          title_alignment="exact", ai_relevance="low", status="applied", salary=(210_000, 265_000),
          days_ago=16, stage_days=[5], follow_up_in=-1),
-    _job("acme/sre", "Senior Site Reliability Engineer", "Acme Cloud", "Seattle, WA", "hybrid", 66,
+    _job("tamarack/sre", "Senior Site Reliability Engineer", "Tamarack Cloud", "Seattle, WA", "hybrid", 66,
          ["Kubernetes", "Terraform", "AWS", "Incident response"], ["Linux kernel tuning", "eBPF", "On-call leadership at scale"],
          role="Keep the hosting platform available for thousands of customer clusters.",
          do=["Run the incident process and lead reviews.", "Build automation that removes toil from on-call.",
@@ -248,8 +248,8 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          need=["5+ years in SRE or production engineering.", "Linux internals and networking.", "Kubernetes and Terraform."],
          title_alignment="adjacent", ai_relevance="low", status="rejected", salary=(175_000, 215_000),
          days_ago=30, stage_days=[4, 9, 11]),
-    # --- Sentinel Security (cybersecurity) ---
-    _job("sentinel/seceng", "Security Engineer, Detection & Response", "Sentinel Security", "Remote", "remote", 78,
+    # --- Lanternfish Security (cybersecurity) ---
+    _job("lanternfish/seceng", "Security Engineer, Detection & Response", "Lanternfish Security", "Remote", "remote", 78,
          ["Python", "Kubernetes", "AWS", "Incident response"], ["SIEM tuning", "Threat hunting"],
          role="Build detections and run incident response for a cloud-native fleet of 400,000 workloads.",
          do=["Write and tune detections for cloud and container threats.", "Lead customer incidents from first alert to report.",
@@ -261,7 +261,7 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
               "detections and threat hunting, which the résumé does not show."),
          title_alignment="adjacent", ai_relevance="medium", status="screen", salary=(175_000, 215_000), company_score=68,
          days_ago=21, stage_days=[4, 8], follow_up_in=2),
-    _job("sentinel/threat-intel-backend", "Senior Backend Engineer, Threat Intelligence", "Sentinel Security", "Remote", "remote", 66,
+    _job("lanternfish/threat-intel-backend", "Senior Backend Engineer, Threat Intelligence", "Lanternfish Security", "Remote", "remote", 66,
          ["Python", "Kafka", "Elasticsearch", "PostgreSQL"], ["Threat intelligence feeds"],
          role="Build the pipeline that turns millions of threat signals a day into intelligence analysts can act on.",
          do=["Build streaming enrichment with Kafka and Python.", "Design search over billions of indicators.",
@@ -289,8 +289,8 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
          why=("Weak fit. SQL and Python transfer, but the role is built on a batch data stack (Spark, Airflow, dbt, Snowflake) "
               "that the résumé does not cover."),
          title_alignment="weak", ai_relevance="low", salary=(150_000, 180_000), company_score=75, days_ago=12),
-    # --- Pixelworks (creative software) ---
-    _job("pixelworks/frontend", "Frontend Engineer", "Pixelworks", "Austin, TX", "onsite", 57,
+    # --- Lineweight (creative software) ---
+    _job("lineweight/frontend", "Frontend Engineer", "Lineweight", "Austin, TX", "onsite", 57,
          ["React", "TypeScript"], ["Design systems", "WebGL", "Canvas performance"],
          role="Ship polished React experiences for illustrators and motion designers.",
          do=["Build editor features in React and TypeScript.", "Profile and speed up rendering.",
@@ -441,19 +441,19 @@ SAMPLE_JOBS: list[dict[str, Any]] = [
 # the job page, the dashboard and the analytics panel have something to show.
 # slug -> (likelihood, reasons, what would lower the risk).
 _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
-    "northwind/backend-1": (
+    "wrenfield/backend-1": (
         38,
         ["Routine service code and tests are work that current AI already drafts well.",
          "Owning payment correctness, incidents and design trade-offs needs accountable human judgment."],
         "Lean into system design and on-call ownership rather than ticket-sized coding.",
     ),
-    "acme/staff-platform": (
+    "tamarack/staff-platform": (
         24,
         ["Leading architecture across teams depends on trust, negotiation and context that is not written down.",
          "Infrastructure templates and reviews can be partly automated, but the decisions stay with the lead."],
         "Keep the role centered on cross-team direction and mentoring.",
     ),
-    "sentinel/seceng": (
+    "lanternfish/seceng": (
         31,
         ["Writing and tuning detections is increasingly assisted by AI.",
          "Running an incident means judgment under pressure and coordinating people.",
@@ -466,7 +466,7 @@ _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
          "Status reporting and planning documents are easy to automate, but they are a small part of the role."],
         "Spend the time on people and priorities; let tools draft the reports.",
     ),
-    "pixelworks/frontend": (
+    "lineweight/frontend": (
         62,
         ["Building standard React screens from a design is work AI tools already do quickly.",
          "Polish for creative tools needs taste and close work with designers, which is harder to automate."],
@@ -593,17 +593,17 @@ _DEMO_INTEL: dict[str, tuple[int, dict[str, Any], dict[str, Any]]] = {
             ],
         },
     }),
-    "Northwind Labs": (5, {"company_glassdoor_rating": 3.6, "company_headcount_trend": "stable",
+    "Wrenfield Payments": (5, {"company_glassdoor_rating": 3.6, "company_headcount_trend": "stable",
                            "company_recent_layoffs": True}, {
         "sources": [
-            _src("Northwind Labs company profile", "companies", "northwind-labs"),
-            _src("Northwind Labs trims operations as it automates support", "news", "northwind-labs-restructure", "2026-06-12"),
-            _src("Northwind Labs employee reviews", "reviews", "northwind-labs", "2026-10-20"),
-            _src("Payments infrastructure: who competes with Northwind Labs", "analysis", "payments-infra", "2026-08-30"),
-            _src("Northwind Labs names a new CFO", "news", "northwind-labs-cfo", "2026-10-28"),
-            _src("Interviewing at Northwind Labs", "careers", "northwind-labs/interviews"),
+            _src("Wrenfield Payments company profile", "companies", "wrenfield-payments"),
+            _src("Wrenfield Payments trims operations as it automates support", "news", "wrenfield-payments-restructure", "2026-06-12"),
+            _src("Wrenfield Payments employee reviews", "reviews", "wrenfield-payments", "2026-10-20"),
+            _src("Payments infrastructure: who competes with Wrenfield Payments", "analysis", "payments-infra", "2026-08-30"),
+            _src("Wrenfield Payments names a new CFO", "news", "wrenfield-payments-cfo", "2026-10-28"),
+            _src("Interviewing at Wrenfield Payments", "careers", "wrenfield-payments/interviews"),
         ],
-        "company_summary": ("Demo data, made up: Northwind Labs runs payment APIs for online marketplaces. About "
+        "company_summary": ("Demo data, made up: Wrenfield Payments runs payment APIs for online marketplaces. About "
                             "900 people, late-stage private, handling around 10M requests a day."),
         "summary_sources": [0],
         "employee_count": "about 900", "funding_stage": "Series E",
@@ -619,11 +619,11 @@ _DEMO_INTEL: dict[str, tuple[int, dict[str, Any], dict[str, Any]]] = {
             {"name": "Copperfield Payments", "comparison": "Similar size, Series D, stronger in Europe.", "source": 3},
         ],
         "recent_news": [
-            {"headline": "Northwind Labs names a new CFO as IPO talk grows", "date": "2026-10-28",
+            {"headline": "Wrenfield Payments names a new CFO as IPO talk grows", "date": "2026-10-28",
              "sentiment": "neutral", "source": 4},
-            {"headline": "Northwind Labs ranked among the top payment APIs by volume", "date": "2026-08-30",
+            {"headline": "Wrenfield Payments ranked among the top payment APIs by volume", "date": "2026-08-30",
              "sentiment": "positive", "source": 3},
-            {"headline": "Northwind Labs cuts 60 operations roles as support is automated", "date": "2026-06-12",
+            {"headline": "Wrenfield Payments cuts 60 operations roles as support is automated", "date": "2026-06-12",
              "sentiment": "negative", "source": 1},
         ],
         "risk_flags": [
@@ -692,17 +692,17 @@ _DEMO_INTEL: dict[str, tuple[int, dict[str, Any], dict[str, Any]]] = {
             ],
         },
     }),
-    "Acme Cloud": (3, {"company_glassdoor_rating": 4.0, "company_headcount_trend": "stable",
+    "Tamarack Cloud": (3, {"company_glassdoor_rating": 4.0, "company_headcount_trend": "stable",
                        "company_recent_layoffs": False}, {
         "sources": [
-            _src("Acme Cloud company profile", "companies", "acme-cloud"),
-            _src("Acme Cloud passes 12,000 managed clusters", "news", "acme-cloud-12000-clusters", "2026-10-14"),
-            _src("Acme Cloud employee reviews", "reviews", "acme-cloud", "2026-11-09"),
+            _src("Tamarack Cloud company profile", "companies", "tamarack-cloud"),
+            _src("Tamarack Cloud passes 12,000 managed clusters", "news", "tamarack-cloud-12000-clusters", "2026-10-14"),
+            _src("Tamarack Cloud employee reviews", "reviews", "tamarack-cloud", "2026-11-09"),
             _src("Managed Kubernetes providers compared", "analysis", "managed-kubernetes", "2026-09-01"),
-            _src("Acme Cloud engineering interviews", "careers", "acme-cloud/interviews"),
-            _src("Acme Cloud opens a Frankfurt region", "news", "acme-cloud-frankfurt", "2026-07-20"),
+            _src("Tamarack Cloud engineering interviews", "careers", "tamarack-cloud/interviews"),
+            _src("Tamarack Cloud opens a Frankfurt region", "news", "tamarack-cloud-frankfurt", "2026-07-20"),
         ],
-        "company_summary": ("Demo data, made up: Acme Cloud offers managed Kubernetes and serverless hosting to mid-size "
+        "company_summary": ("Demo data, made up: Tamarack Cloud offers managed Kubernetes and serverless hosting to mid-size "
                             "software companies. About 1,400 people, profitable, offices in San Francisco and Seattle."),
         "summary_sources": [0, 1],
         "employee_count": "about 1,400", "funding_stage": "Late-stage private",
@@ -714,11 +714,11 @@ _DEMO_INTEL: dict[str, tuple[int, dict[str, Any], dict[str, Any]]] = {
         "competitors": [
             {"name": "Stratus Works", "comparison": "Larger and public; broader cloud offering with less Kubernetes focus.", "source": 3},
             {"name": "Nimbusly", "comparison": "Smaller, Series B; serverless only.", "source": 3},
-            {"name": "Orchard Systems", "comparison": "Sells preview environments that run on providers like Acme Cloud.", "source": 3},
+            {"name": "Orchard Systems", "comparison": "Sells preview environments that run on providers like Tamarack Cloud.", "source": 3},
         ],
         "recent_news": [
-            {"headline": "Acme Cloud passes 12,000 managed clusters", "date": "2026-10-14", "sentiment": "positive", "source": 1},
-            {"headline": "Acme Cloud opens a Frankfurt region for EU customers", "date": "2026-07-20",
+            {"headline": "Tamarack Cloud passes 12,000 managed clusters", "date": "2026-10-14", "sentiment": "positive", "source": 1},
+            {"headline": "Tamarack Cloud opens a Frankfurt region for EU customers", "date": "2026-07-20",
              "sentiment": "positive", "source": 5},
         ],
         "risk_flags": [{"text": "Reviewers describe slow decision-making in platform architecture.", "source": 2}],
@@ -873,25 +873,25 @@ def _prep_notes(sections: dict[str, list[str]]) -> str:
 # action saves, without a tailored summary so nothing from the demo résumé can
 # replace a real master résumé's summary) and an optional cover letter text.
 _DEMO_DOCS: dict[str, dict[str, Any]] = {
-    "acme/staff-platform": {
+    "tamarack/staff-platform": {
         "featured": ["Designed a multi-tenant job scheduler in Go that replaced 3 legacy queues and cut p99 job start "
                      "latency from 40 seconds to 4 seconds.",
                      "Cut AWS spend by $1.2M a year through rightsizing, a Graviton migration and new autoscaling "
                      "policies, without missing a service-level objective."],
         "skills": ["Go", "Kubernetes", "Terraform", "AWS", "System design", "Mentoring"],
         "points": ["Has run the same kind of multi-tenant platform at Fernhill Analytics, at 140 services.",
-                   "Cost work with clear numbers fits Acme Cloud's focus on efficiency.",
+                   "Cost work with clear numbers fits Tamarack Cloud's focus on efficiency.",
                    "Leads through written design reviews, as the posting asks."],
         "gaps": ["Multi-tenant networking (CNI, service mesh) is not on the résumé; prepare an honest answer."],
         "strategy": "Lead with the scheduler and the cost work; show cross-team leadership through design reviews.",
-        "letter": ("Acme Cloud's control plane now provisions 12,000 customer clusters, and the posting is clear that the next "
+        "letter": ("Tamarack Cloud's control plane now provisions 12,000 customer clusters, and the posting is clear that the next "
                    "step is architecture that four teams can build on. That is the work I have been doing at Fernhill "
                    "Analytics, where I lead the platform team that runs Kubernetes and Kafka for 140 services.\n\n"
                    "Two pieces of that work map closely to this role. I designed a multi-tenant job scheduler in Go that "
                    "replaced three legacy queues and cut job start latency from 40 seconds to 4. And I led the cost work that "
                    "saved $1.2M a year without missing a service-level objective.\n\n"
                    "I lead mostly through writing: design reviews, decision records and incident reviews that turn into "
-                   "lasting fixes. I would welcome the chance to talk about how that could help Acme Cloud's platform teams."),
+                   "lasting fixes. I would welcome the chance to talk about how that could help Tamarack Cloud's platform teams."),
     },
     "lumenforge/eval-platform": {
         "featured": ["Built an internal LLM gateway in Python and FastAPI with prompt versioning, evaluation runs and "
@@ -942,7 +942,7 @@ _DEMO_DOCS: dict[str, dict[str, Any]] = {
         "gaps": ["Revenue recognition", "Tax engines"],
         "strategy": "Emphasise correctness and the payments API; ask about scope for growth.",
     },
-    "sentinel/seceng": {
+    "lanternfish/seceng": {
         "featured": ["Introduced written design reviews and a blameless incident process; Sev-1 incidents fell 45% year "
                      "over year."],
         "skills": ["Python", "AWS", "Kubernetes", "Incident response"],
