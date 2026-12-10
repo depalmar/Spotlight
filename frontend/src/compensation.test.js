@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  basisText, formatK, formatMoney, mixText, negotiationPrefill, offerPayload, positionText, stripScale, suggestedTargets,
+  basisText, formatK, formatMoney, locationsText, mixText, negotiationPrefill, offerPayload, positionText, stripScale,
+  suggestedTargets,
 } from './compensation';
 import {
   MAX_SESSIONS, NEGOTIATION_KEY, clearSession, cleanSession, historyForApi, loadSession, saveSession, turnsTaken,
@@ -24,6 +25,28 @@ describe('formatting', () => {
     expect(basisText({ basis: 'good_fit', count: 5, targets: [] })).toContain('no target titles');
     expect(basisText({ basis: 'too_few', count: 1 })).toContain('at least 3 good-fit jobs');
     expect(mixText({ arrangements: { remote: 2, hybrid: 0, onsite: 1, unknown: 1 } })).toBe('2 remote, 1 onsite, 1 not stated');
+  });
+
+  it('names the top places with their counts, then how many more', () => {
+    const rows = [
+      { label: 'San Francisco, CA', count: 5 }, { label: 'New York, NY', count: 4 }, { label: 'Seattle, WA', count: 3 },
+      { label: 'Austin, TX', count: 2 }, { label: 'Denver, CO', count: 1 }, { label: 'Remote', count: 1 },
+    ];
+    expect(locationsText({ locations: rows, locations_total: 9 }))
+      .toBe('San Francisco, CA (5); New York, NY (4); Seattle, WA (3); and 6 more');
+    // Without a total the capped list itself is the floor for "more".
+    expect(locationsText({ locations: rows })).toBe('San Francisco, CA (5); New York, NY (4); Seattle, WA (3); and 3 more');
+    expect(locationsText({ locations: rows.slice(0, 2), locations_total: 2 })).toBe('San Francisco, CA (5); New York, NY (4)');
+    expect(locationsText({ locations: rows, locations_total: 6 }, 1)).toBe('San Francisco, CA (5) and 5 more');
+    expect(locationsText({ locations: [] })).toBe('');
+    expect(locationsText(null)).toBe('');
+    expect(locationsText({ locations: [null, { label: ' ', count: 3 }, { label: 'Remote', count: 0 }, { label: 'Boston, MA', count: 2 }] }))
+      .toBe('Boston, MA (2)');
+  });
+
+  it('never shortens a place name', () => {
+    const long = 'Greater San Francisco Bay Area, including Oakland and San…';
+    expect(locationsText({ locations: [{ label: long, count: 2 }], locations_total: 1 })).toBe(`${long} (2)`);
   });
 
   it('places a job against the middle half', () => {

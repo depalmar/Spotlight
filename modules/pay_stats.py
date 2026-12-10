@@ -4,7 +4,8 @@ Deterministic part (no AI, no DB): from the pay on the jobs already in the
 pipeline (``salary_estimated_tc`` first, else the middle of the posted range,
 the same value the Pay score uses), filtered to jobs like the user's target
 titles at Fit 60+, the 25th/50th/75th percentiles, the count, the location
-mix and which jobs they are.
+mix (each place in a multi-place location counted once per job) and which
+jobs they are.
 
 AI part: prompt building and strict validation of a floor / target / stretch
 suggestion with a one-line reason each. It is an estimate from the résumé and
@@ -82,9 +83,112 @@ def _arrangement(job: dict[str, Any]) -> str:
     return policy if policy in ARRANGEMENTS else "unknown"
 
 
-def _location_label(job: dict[str, Any]) -> str:
-    label = prompt_field(job.get("location"), 40)
-    return label or "Not stated"
+# --- Locations -------------------------------------------------------------------------
+# A job's location field often names several places ("San Francisco, CA | New York
+# City, NY | Seattle, WA"). They are split, written one way ("New York City, NY" and
+# "new york, ny" are both "New York, NY") and counted once per job, so the pay card
+# can say which cities the pipeline is in. Nothing is cut mid-word.
+
+NOT_STATED = "Not stated"
+MAX_PLACE_CHARS = 60
+MAX_JOB_PLACES = 10
+_PLACE_SPLIT = re.compile(r"[\n;|•·]+|\s/\s")
+_PLACE_EDGES = " ,;.-–—"
+_US_COUNTRY = re.compile(r"(?:usa|u\.s\.a\.?|us|u\.s\.|united states(?: of america)?)", re.IGNORECASE)
+_STATE_CODES = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA", "colorado": "CO",
+    "connecticut": "CT", "delaware": "DE", "district of columbia": "DC", "florida": "FL", "georgia": "GA",
+    "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS",
+    "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD", "massachusetts": "MA",
+    "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO", "montana": "MT",
+    "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM",
+    "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH", "oklahoma": "OK",
+    "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD",
+    "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT", "virginia": "VA", "washington": "WA",
+    "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
+}
+_STATE_SET = frozenset(_STATE_CODES.values())
+
+
+def clip_words(text: str, max_len: int) -> str:
+    """``text`` cut to at most ``max_len`` characters at a word boundary, with "…" when cut."""
+    if len(text) <= max_len:
+        return text
+    cut = text[: max_len - 1]
+    if text[max_len - 1] not in " ,":  # the cut falls inside a word: go back to where it starts
+        space = cut.rfind(" ")
+        if space > 0:
+            cut = cut[:space]
+    return cut.rstrip(_PLACE_EDGES) + "…"
+
+
+def normalize_place(raw: Any) -> str:
+    """One place written one way: one plain line, a US state as its code ("Seattle,
+    Washington" -> "Seattle, WA"), no country after a US state, "New York City" and
+    "NYC" as "New York, NY". Other places keep their own spelling ('' when nothing is left)."""
+    text = prompt_field(raw, 500).strip(_PLACE_EDGES)
+    parts = [p.strip(_PLACE_EDGES) for p in text.split(",")]
+    parts = [p for p in parts if p]
+    if not parts:
+        return ""
+    if len(parts) >= 3 and _US_COUNTRY.fullmatch(parts[-1]) and (
+        parts[-2].upper() in _STATE_SET or parts[-2].casefold() in _STATE_CODES
+    ):
+        parts = parts[:-1]
+    if len(parts) >= 2:
+        last = parts[-1]
+        if last.casefold() in _STATE_CODES:
+            parts[-1] = _STATE_CODES[last.casefold()]
+        elif last.upper() in _STATE_SET:
+            parts[-1] = last.upper()
+    if parts[0].casefold() in {"new york city", "nyc"}:
+        parts = ["New York", *(parts[1:] or ["NY"])]
+    return ", ".join(parts)
+
+
+def job_places(raw: Any) -> list[str]:
+    """The places in one job's location field, in order and without repeats ([] when none).
+
+    Splits on new lines, ";", "|", bullets and " / " (not on a bare "/", so
+    "Remote (US/Canada)" stays one place); each place is at most
+    ``MAX_PLACE_CHARS`` characters, cut at a word boundary.
+    """
+    if not isinstance(raw, str):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for piece in _PLACE_SPLIT.split(raw):
+        place = clip_words(normalize_place(piece), MAX_PLACE_CHARS)
+        if place and place.casefold() not in seen:
+            seen.add(place.casefold())
+            out.append(place)
+    return out
+
+
+def job_location_text(raw: Any) -> str:
+    """One job's places for a list: "A; B; C", at most ``MAX_JOB_PLACES`` then "and N more"."""
+    places = job_places(raw)
+    if not places:
+        return NOT_STATED
+    text = "; ".join(places[:MAX_JOB_PLACES])
+    extra = len(places) - MAX_JOB_PLACES
+    return f"{text} and {extra} more" if extra > 0 else text
+
+
+def location_counts(locations: list[Any]) -> list[dict[str, Any]]:
+    """``{label, count}`` per place across jobs (one location field per job), each place
+    counted once per job, most common first; a job without a place counts as "Not stated"."""
+    counts: Counter[str] = Counter()
+    spellings: dict[str, Counter[str]] = {}
+    for raw in locations:
+        for place in job_places(raw) or [NOT_STATED]:
+            key = place.casefold()
+            counts[key] += 1
+            spellings.setdefault(key, Counter())[place] += 1
+    rows = [{"label": spellings[key].most_common(1)[0][0], "count": n} for key, n in counts.items()]
+    # Most jobs first; at equal counts real places before "Not stated", then A to Z.
+    rows.sort(key=lambda r: (-r["count"], r["label"] == NOT_STATED, r["label"].casefold()))
+    return rows
 
 
 def pipeline_pay(jobs: list[dict[str, Any]], targets: list[str]) -> dict[str, Any]:
@@ -116,7 +220,7 @@ def pipeline_pay(jobs: list[dict[str, Any]], targets: list[str]) -> dict[str, An
             "p75": _round_k(percentile(values, 75)), "low": _round_k(min(values)), "high": _round_k(max(values)),
         }
     arrangements = Counter(_arrangement(j) for j, _, _ in pool)
-    locations = Counter(_location_label(j) for j, _, _ in pool)
+    locations = location_counts([j.get("location") for j, _, _ in pool])
     listed = sorted(pool, key=lambda c: (-c[1], c[0]["id"]))[:MAX_LISTED_JOBS]
     return {
         "basis": basis,
@@ -128,11 +232,12 @@ def pipeline_pay(jobs: list[dict[str, Any]], targets: list[str]) -> dict[str, An
         "stats": stats,
         "sources": dict(Counter(s for _, _, s in pool)),
         "arrangements": {k: arrangements.get(k, 0) for k in ARRANGEMENTS},
-        "locations": [{"label": label, "count": n} for label, n in locations.most_common(MAX_LOCATIONS)],
+        "locations": locations[:MAX_LOCATIONS],
+        "locations_total": len(locations),
         "jobs": [
             {
                 "id": j["id"], "title": prompt_field(j.get("title") or "Untitled role", 120),
-                "company": prompt_field(j.get("company") or "", 80), "location": _location_label(j),
+                "company": prompt_field(j.get("company") or "", 80), "location": job_location_text(j.get("location")),
                 "remote_policy": _arrangement(j), "fit": round(_fit(j)),
                 "low": j.get("salary_posted_min") if isinstance(j.get("salary_posted_min"), int) else None,
                 "high": j.get("salary_posted_max") if isinstance(j.get("salary_posted_max"), int) else None,
@@ -238,8 +343,9 @@ def build_estimate_prompt(pay: dict[str, Any], profile: dict[str, Any], resume: 
         )
     arr = pay.get("arrangements") or {}
     lines.append("Work arrangement mix: " + ", ".join(f"{k} {arr.get(k, 0)}" for k in ARRANGEMENTS))
-    lines.append("Locations: " + (", ".join(
-        f"{prompt_field(loc['label'], 40)} {loc['count']}" for loc in pay.get("locations") or []) or "none"))
+    lines.append("Locations (jobs per place): " + ("; ".join(
+        f"{prompt_field(loc['label'], MAX_PLACE_CHARS + 1)} {loc['count']}" for loc in pay.get("locations") or [])
+        or "none"))
     lines += [PIPELINE_BLOCK_END, "", "Reply with JSON only, in exactly this shape:", ESTIMATE_SCHEMA]
     return "\n".join(lines)
 

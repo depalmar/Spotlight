@@ -5,7 +5,7 @@ import { toastError } from '../../errors';
 import { formatCost } from '../../resumeForm';
 import { Button } from '../ui';
 import {
-  basisText, formatK, formatMoney, mixText, positionText, stripScale, suggestedTargets,
+  basisText, formatK, formatMoney, locationsText, mixText, positionText, stripScale, suggestedTargets,
 } from '../../compensation';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
@@ -253,7 +253,7 @@ export default function PayCard({ variant = 'settings', jobId, onUse }) {
         <p className="text-sm text-ink-2 max-w-[75ch]">
           {basisText(pay)}
           {stats && mixText(pay) ? ` Work arrangement: ${mixText(pay)}.` : ''}
-          {stats && pay.locations?.length ? ` Locations: ${pay.locations.map((l) => `${l.label} (${l.count})`).join(', ')}.` : ''}
+          {stats && locationsText(pay) ? ` Locations: ${locationsText(pay)}.` : ''}
         </p>
         {stats && <Figures stats={stats} />}
         {stats && <PayStrip stats={stats} />}

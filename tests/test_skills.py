@@ -1,7 +1,7 @@
 """Tests for modules/skills.py — skill phrase normalisation and aggregation."""
 import pytest
 
-from modules.skills import MAX_JOB_IDS, aggregate_skills, clean_skill, normalize_skill
+from modules.skills import MAX_JOB_IDS, aggregate_skills, clean_skill, is_level_requirement, normalize_skill
 
 
 @pytest.mark.parametrize(("raw", "expected"), [
@@ -29,6 +29,71 @@ def test_normalize_skill(raw, expected):
 
 def test_clean_skill_preserves_casing():
     assert clean_skill("Experience with PyTorch (v2)") == "PyTorch"
+
+
+@pytest.mark.parametrize("raw", [
+    "at Staff/Senior Staff level",
+    "2+ years at Staff/Senior Staff level",  # cleaned to "at Staff/Senior Staff level" before this change
+    "Experience at Staff/Senior Staff level",
+    "Senior-level experience",
+    "Staff level",
+    "Staff-level",
+    "staff+ level",
+    "Senior or Staff-level experience",
+    "Mid-to-senior level",
+    "At or above the Principal level",
+    "Staff level (L6)",
+    "Director-level experience",
+    "Staff seniority",
+    "10+ years of experience",
+    "10+ years",
+    "5-7 years of relevant professional experience",
+    "At least 8 years of industry experience",
+    "Years of experience",
+    "3+ years in a similar role",
+])
+def test_level_and_tenure_requirements_are_not_skills(raw):
+    assert is_level_requirement(raw)
+    assert normalize_skill(raw) == ""
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    # A level qualifier next to a real skill keeps the phrase.
+    ("Staff-level leadership", "staff-level leadership"),
+    ("Senior stakeholder management", "senior stakeholder management"),
+    ("Executive-level communication", "executive-level communication"),
+    ("5+ years of Go experience", "go"),
+    ("10 years of software engineering", "software engineering"),
+    ("8+ years of Python", "python"),
+    # Words that look like levels inside real skills.
+    ("Principal component analysis", "principal component analysis"),
+    ("Low-level systems programming", "low-level systems programming"),
+    ("Kernel-level debugging", "kernel-level debugging"),
+    ("Lead generation", "lead generation"),
+    ("Staff augmentation", "staff augmentation"),
+    ("Level 3 support", "level 3 support"),
+    ("Tech lead", "tech lead"),
+    # A bare level word or filler is not a stated requirement: unchanged behavior.
+    ("Senior", "senior"),
+    ("Seniority", "seniority"),
+    ("Experience", "experience"),
+])
+def test_real_skills_near_level_words_are_kept(raw, expected):
+    assert not is_level_requirement(raw)
+    assert normalize_skill(raw) == expected
+
+
+def test_level_requirements_are_left_out_of_the_gap_rows():
+    jobs = [
+        _job(missing=["Rust", "2+ years at Staff/Senior Staff level"], job_id=1, fit=80),
+        _job(missing=["Rust", "Senior-level experience", "10+ years of experience"], job_id=2, fit=72),
+        _job(missing=["Staff level", "Staff-level leadership"], job_id=3, fit=65),
+    ]
+    out = aggregate_skills(jobs)
+    assert [r["skill"] for r in out["gaps"]] == ["Rust", "Staff-level leadership"]
+    assert out["gaps"][0]["count"] == 2
+    # Only skill phrasings are counted: rust (once, lowercased) and staff-level leadership.
+    assert out["distinct_gap_phrases"] == 2
 
 
 def _job(matching=None, missing=None, job_id=None, fit=None):

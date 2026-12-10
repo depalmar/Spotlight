@@ -1,10 +1,11 @@
 {
   "contact": {
-    "name": "Jane Doe",
-    "location": "San Francisco, CA",
-    "email": "jane.doe@example.com",
-    "linkedin": "linkedin.example.com/in/janedoe",
-    "github": "github.example.com/janedoe"
+    "name": "Nora Halvorsen",
+    "location": "Oakland, CA",
+    "email": "nora.halvorsen@example.com",
+    "phone": "(510) 555-0142",
+    "linkedin": "linkedin.example.com/in/norahalvorsen",
+    "github": "github.example.com/nhalvorsen"
   },
   "summary": "Staff software engineer with 10 years of experience building backend platforms, developer tooling and LLM-powered features in Python and Go. Leads platform teams, designs systems that handle billions of requests a month, and turns incidents into lasting fixes. Known for clear design documents, calm incident command and mentoring engineers into senior roles.",
   "experience": [

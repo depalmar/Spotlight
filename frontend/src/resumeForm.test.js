@@ -75,7 +75,7 @@ describe('résumé form <-> JSON', () => {
 
   it('editor state round-trips and summarises', () => {
     expect(resumeFromState(initResumeState(example))).toEqual(example);
-    expect(summarizeResume(example)).toMatchObject({ name: 'Jane Doe', roles: 5, bullets: 22, skills: 28, education: 1, certifications: 3 });
+    expect(summarizeResume(example)).toMatchObject({ name: 'Nora Halvorsen', roles: 5, bullets: 22, skills: 28, education: 1, certifications: 3 });
   });
 });
 
