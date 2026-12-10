@@ -48,7 +48,7 @@ JOB_EXTRACTION_PROMPT = """You are a strict job posting filter. Given web search
 
 For each REAL job posting found, extract:
 {{
-  "title": "exact job title (must be a role like 'Senior Security Engineer', NOT a product name)",
+  "title": "exact job title (must be a role like 'Senior Software Engineer', NOT a product name)",
   "company": "company name (the employer, NOT a product/platform name)",
   "url": "direct URL to the job posting or application page",
   "location": "location or 'Remote'",
@@ -320,7 +320,7 @@ def _poll_career_api(source: dict[str, str]) -> tuple[int, int]:
     jobs = adapter.fetch_jobs(url, company)
 
     cfg = _load_search_config()
-    role_keywords = cfg.get("role_keywords", ["security", "software", "engineer"])
+    role_keywords = cfg.get("role_keywords", ["software", "engineer"])
     level_keywords = cfg.get("level_keywords", ["senior", "staff", "principal", "lead"])
     ai_keywords = cfg.get("ai_keywords", ["ai", "ml", "machine learning", "llm"])
 
