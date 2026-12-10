@@ -458,4 +458,4 @@ class TestDescribe:
             {"key": "cf_0000aaaa", "label": "Visa sponsorship", "weight": 30},
             {"key": "ai_risk", "label": "AI exposure", "weight": 20},
         ]
-        assert ranking.describe_active(cfg) == "fit 50%, visa sponsorship 30%, ai exposure 20%"
+        assert ranking.describe_active(cfg) == "fit 50%, Visa sponsorship 30%, AI exposure 20%"

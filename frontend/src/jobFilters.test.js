@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  DEFAULT_WEIGHTS, parseWeights, remoteOverstated,
+  remoteOverstated,
   BOARD_SAVED_LIMIT, addDays, boardColumns, companyOptions, dateOnly, filterJobs,
-  isFollowUpDue, isLowData, localISODate, matchesView, needsData, placeholderFactors,
+  isFollowUpDue, isLowData, localISODate, matchesView, needsData, placeholderFactors, placeholderName,
   roleFitOf, sortJobs, statusOf, statusPatch, viewCounts, DEFAULT_SORT, SORT_OPTIONS,
 } from './jobFilters';
 
@@ -219,10 +219,30 @@ describe('remoteOverstated (F12)', () => {
   });
 });
 
-describe('parseWeights (F24)', () => {
-  it('reads remote, fit, company, pay and falls back to the defaults', () => {
-    expect(parseWeights('50, 25, 15, 10')).toEqual({ remote: 50, fit: 25, company: 15, comp: 10 });
-    expect(parseWeights('bad')).toEqual(DEFAULT_WEIGHTS);
-    expect(parseWeights(undefined)).toEqual({ remote: 40, fit: 30, company: 20, comp: 10 });
+describe('placeholder factors with a custom ranking', () => {
+  const conf = { remote: false, role_fit: true, company: false, comp: true };
+
+  it('skips a built-in factor that is switched off in the active preset', () => {
+    const job = scored({
+      score_confidence: conf,
+      score_breakdown: { role_fit: { ai_scored: true }, remote: { score: 50, weight: 40 }, company: { score: 50, weight: 0 } },
+    });
+    expect(placeholderFactors(job)).toEqual(['remote']);
+    expect(isLowData(job)).toBe(false);
+  });
+
+  it('counts AI exposure and custom factors the server reports as placeholders', () => {
+    const job = scored({
+      score_confidence: { ...conf, company: true, ai_risk: false, cf_0000aaaa: false, cf_0000bbbb: true },
+      score_breakdown: { role_fit: { ai_scored: true }, custom: { cf_0000aaaa: { name: 'Visa sponsorship', scored: false } } },
+    });
+    expect(placeholderFactors(job)).toEqual(['remote', 'ai_risk', 'cf_0000aaaa']);
+    expect(needsData(job)).toBe(true);
+    expect(placeholderFactors(job).map((f) => placeholderName(job, f))).toEqual(['remote policy', 'AI exposure', 'Visa sponsorship']);
+    expect(placeholderName({}, 'cf_ffffffff')).toBe('custom factor');
+  });
+
+  it('never treats Fit as a data placeholder', () => {
+    expect(placeholderFactors({ score_confidence: { role_fit: false, remote: true, company: true, comp: true } })).toEqual([]);
   });
 });

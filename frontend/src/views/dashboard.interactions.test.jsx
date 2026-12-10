@@ -217,9 +217,10 @@ describe('keyboard shortcuts (F20)', () => {
 
 describe('score help and captions (F24, F10)', () => {
   it('explains Fit and Overall with the configured weights', async () => {
-    await mount(<DashboardView onViewJob={() => {}} jobs={JOBS} onRefresh={() => {}} weights={{ remote: 50, fit: 25, company: 15, comp: 10 }} />);
+    await mount(<DashboardView onViewJob={() => {}} jobs={JOBS} onRefresh={() => {}} ranking={{ preset: 'Pay and visa', factors: [{ key: 'remote', label: 'Remote', weight: 50 }, { key: 'role_fit', label: 'Fit', weight: 25 }, { key: 'cf_0000aaaa', label: 'Visa sponsorship', weight: 15 }, { key: 'ai_risk', label: 'AI exposure', weight: 10 }] }} />);
     await click(byLabel('About the Overall score'));
-    expect(document.body.textContent).toContain('Overall = 50% remote + 25% fit + 15% company + 10% pay.');
+    expect(document.body.textContent).toContain('Overall = 50% remote + 25% fit + 15% Visa sponsorship + 10% AI exposure.');
+    expect(document.body.textContent).toContain('Your Pay and visa ranking.');
     await click(byLabel('About the Fit score'));
     expect(document.body.textContent).toContain('70 or higher is a top match.');
   });

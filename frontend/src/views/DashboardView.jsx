@@ -3,10 +3,11 @@ import { Search, Plus, MoreVertical, MapPin, Clock, ExternalLink, Filter, Trash2
 import { Dropdown, ScoreChip, MatchMeter, StatusText, Button, InfoPopover } from '../components/ui';
 import { api, toast, formatRelative, formatLocal, isScored, openExternal } from '../lib';
 import {
-  DEFAULT_SORT, DEFAULT_WEIGHTS, SAVED_VIEWS, SORT_OPTIONS, STAGE_LABELS, TOP_MATCH_ROLE_FIT,
+  DEFAULT_SORT, SAVED_VIEWS, SORT_OPTIONS, STAGE_LABELS, TOP_MATCH_ROLE_FIT,
   companyOptions as buildCompanyOptions, filterJobs, isLowData, isSavedView,
-  placeholderFactors, roleFitOf, sortJobs, statusOf, totalOf, viewCounts,
+  placeholderFactors, placeholderName, roleFitOf, sortJobs, statusOf, totalOf, viewCounts,
 } from '../jobFilters';
+import { aiRiskOf, DEFAULT_RANKING, describeRanking } from '../ranking';
 import {
   changeStatus, deleteJobs, followUpInDays, patchJob, rescoreJob, restoreStatus, setArchived, waitForNewJob,
 } from '../jobActions';
@@ -18,7 +19,6 @@ import ActionMenu from '../components/job/ActionMenu';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const LAYOUT_KEY = 'spotlight.dashboard.layout';
-const FACTOR_NAMES = { remote: 'remote policy', company: 'company', comp: 'salary' };
 const PAGE_SIZE = 50;
 const KBD = 'inline-flex min-w-6 justify-center px-1.5 rounded-sm border border-hairline-strong bg-surface-3 font-mono text-xs text-ink';
 
@@ -56,14 +56,31 @@ export const FitHelp = () => (
   </>
 );
 
-export const OverallHelp = ({ weights = DEFAULT_WEIGHTS, fromSettings = false }) => (
+// `ranking` = the active preset: { preset, factors: [{ key, label, weight }] }.
+export const OverallHelp = ({ ranking = DEFAULT_RANKING, fromSettings = false }) => (
   <>
-    <p><strong className="text-ink">Overall</strong> = {weights.remote}% remote + {weights.fit}% fit + {weights.company}% company + {weights.comp}% pay.</p>
-    <p className="mt-1.5">{fromSettings ? 'Change the weights in Settings, on the Scoring tab.' : 'These are the default weights; change them in Settings, on the Scoring tab.'}</p>
+    <p><strong className="text-ink">Overall</strong> = {describeRanking(ranking)}.</p>
+    <p className="mt-1.5">
+      {fromSettings
+        ? <>Your <strong className="text-ink">{ranking.preset}</strong> ranking. Change the factors and weights in Settings, on the Scoring tab.</>
+        : 'These are the default weights; change them in Settings, on the Scoring tab.'}
+    </p>
   </>
 );
 
-const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView, weights, provisional = false }) => {
+// "AI exposure: Low" when the job has an estimate. Small neutral text: the
+// level is a word, never a colour.
+const AiExposureNote = ({ job }) => {
+  const risk = aiRiskOf(job);
+  if (!risk) return null;
+  return (
+    <span className="shrink-0 whitespace-nowrap" title={`AI estimate: ${risk.likelihood}% likelihood that AI automates this role`}>
+      <span aria-hidden="true">· </span>AI exposure: {risk.levelLabel.toLowerCase()}
+    </span>
+  );
+};
+
+const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView, ranking, provisional = false }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [companyFilter, setCompanyFilter] = useState([]);
@@ -403,7 +420,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
       trigger="Low data"
       buttonClassName={`px-2 py-0.5 rounded-full text-xs font-medium border border-warning-line bg-warning-soft text-warning whitespace-nowrap cursor-help ${FOCUS}`}
     >
-      No {missing.map(f => FACTOR_NAMES[f]).join(' or ')} information for this job, so those parts of Overall are a neutral placeholder. Open the job to add the missing data.
+      No {missing.map(f => placeholderName(job, f)).join(' or ')} information for this job, so those parts of Overall are a neutral placeholder. Open the job to add the missing data.
     </InfoPopover>
   );
 
@@ -454,7 +471,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     setSearch(''); setCompanyFilter([]); setRemoteOnly(false); setStatusFilter('All statuses'); setView('all');
   };
 
-  const shownWeights = weights || DEFAULT_WEIGHTS;
+  const shownRanking = ranking || DEFAULT_RANKING;
   const divider = <div className="w-px h-6 bg-hairline hidden sm:block" aria-hidden="true" />;
   const pollTone = {
     success: 'bg-success-soft border-success-line text-success',
@@ -706,6 +723,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                   {hasRemotePolicy(job) && (
                     <span className="inline-flex items-center gap-1 shrink-0 capitalize"><span aria-hidden="true">·</span><MapPin size={12} aria-hidden="true" />{job.remote_policy}</span>
                   )}
+                  <AiExposureNote job={job} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   {!scored ? (
@@ -742,7 +760,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
             <th scope="col" className="px-4 py-2 font-semibold text-right">
               <span className="inline-flex items-center gap-1">
                 <span>Overall</span>
-                <InfoPopover label="About the Overall score"><OverallHelp weights={shownWeights} fromSettings={Boolean(weights)} /></InfoPopover>
+                <InfoPopover label="About the Overall score"><OverallHelp ranking={shownRanking} fromSettings={Boolean(ranking)} /></InfoPopover>
               </span>
             </th>
             <th scope="col" className="px-4 py-2.5 font-semibold">Salary</th>
@@ -791,6 +809,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                       {job.remote_policy}
                     </span>
                   )}
+                  <AiExposureNote job={job} />
                 </div>
               </td>
               <td className="px-4 py-3 whitespace-nowrap">

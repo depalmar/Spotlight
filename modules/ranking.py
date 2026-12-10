@@ -422,9 +422,17 @@ def active_factors(cfg: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     return [{"key": k, "label": factor_label(k, cfg), "weight": w} for k, w in ordered]
 
 
+_SENTENCE_NAMES: dict[str, str] = {
+    "remote": "remote", "role_fit": "fit", "company": "company", "comp": "pay", "ai_risk": "AI exposure",
+}
+
+
 def describe_active(cfg: dict[str, Any] | None = None) -> str:
-    """One line for prompts and help text: "fit 30%, remote 40%"."""
-    return ", ".join(f"{f['label'].lower()} {f['weight']}%" for f in active_factors(cfg))
+    """One line for prompts and help text: "remote 40%, fit 30%". A custom
+    factor keeps the name the user gave it."""
+    return ", ".join(
+        f"{_SENTENCE_NAMES.get(f['key'], f['label'])} {f['weight']}%" for f in active_factors(cfg)
+    )
 
 
 def public_config(cfg: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -12,7 +12,7 @@ const fetchEstimate = (onlyUnscored) =>
     .then((e) => (e && typeof e === 'object' && Number.isFinite(Number(e.jobs)) ? e : null))
     .catch(() => null);  // older backend without the endpoint: degrade to "no estimate"
 
-function EstimateLine({ estimate }) {
+export function EstimateLine({ estimate }) {
   if (!estimate) return null;
   const cost = formatCost(estimate.cost_usd_est);
   const parts = [jobsWord(Number(estimate.jobs)), estimate.model ? `model ${estimate.model}` : null, cost].filter(Boolean);
@@ -94,7 +94,7 @@ export default function RescorePanel({ dirty = false }) {
       <div>
         <h3 className="text-sm font-medium text-ink">Re-score existing jobs</h3>
         <p className="text-sm text-ink-2 mt-1">
-          Changing weights, compensation targets or your profile doesn&apos;t change scores you already have. Re-scoring runs the AI role-fit analysis again, one call per job.
+          Ranking changes above are applied to your jobs when you save, without AI. Changing compensation targets or your profile doesn&apos;t change scores you already have: re-scoring runs the AI fit analysis again, one call per job, and scores your custom factors in the same call.
         </p>
       </div>
 

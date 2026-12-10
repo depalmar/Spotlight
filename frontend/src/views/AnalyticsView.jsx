@@ -5,6 +5,7 @@ import { Button, Markdown } from '../components/ui';
 import NextActions from '../components/analytics/NextActions';
 import CompanyDataAction from '../components/analytics/CompanyDataAction';
 import PayScoreChart from '../components/analytics/PayScoreChart';
+import AiExposurePanel from '../components/analytics/AiExposurePanel';
 import {
   ConfidencePanel,
   CoveragePanel,
@@ -23,6 +24,7 @@ import {
   plural,
   shapeBuckets,
   TOTAL_SCORE_BUCKETS,
+  shapeAiRisk,
   shapeConfidence,
   shapeCoverage,
   shapeFunnel,
@@ -136,7 +138,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         <RoleFitPanel buckets={shapeBuckets(data?.role_fit_buckets)} />
         <ScoreBucketsPanel
           title="Overall"
-          hint="Fit combined with remote, company and pay. Placeholders pull the overall score toward 50."
+          hint="Fit combined with the other factors in your ranking. Placeholders pull the overall score toward 50."
           emptyText="No jobs have a score yet."
           listLabel="Jobs by overall score range"
           barLabel="Overall"
@@ -163,6 +165,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         />
         <PipelinePanel funnel={shapeFunnel(data)} />
         <CoveragePanel coverage={shapeCoverage(data)} />
+        <AiExposurePanel summary={shapeAiRisk(data)} onRefresh={onRefresh} />
       </div>
 
       <div>
