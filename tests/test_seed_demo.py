@@ -47,3 +47,28 @@ def test_demo_data_fills_every_screen(tmp_db):
     assert any(s["median_days"] is not None for s in out["funnel"]["stages"])
     assert out["funnel"]["response_rate"] is not None
     assert any(j.get("follow_up_date") for j in jobs) and any(j.get("applied_date") for j in jobs)
+
+
+def test_demo_company_intel(tmp_db):
+    """Three demo companies carry sourced (made-up) intel whose competitors are other demo jobs."""
+    import json
+
+    from modules import company_intel
+    from modules.scorer import _score_company
+
+    seed_demo.seed()
+    jobs = db.get_all_jobs()
+    with_intel = [j for j in jobs if j.get("company_notes")]
+    assert sorted(j["company"] for j in with_intel) == ["Harbor AI", "Lumen Forge", "Northwind Labs"]
+    for job in with_intel:
+        notes = json.loads(job["company_notes"])
+        assert notes["version"] == 2 and notes["basis"] == "web_search"
+        assert company_intel.validate_stored_notes(notes, company=job["company"]) == notes
+        assert notes["company_summary"].startswith("Demo data, made up:")
+        assert all(s["domain"].endswith(".demo.example") and "(demo)" in s["title"] for s in notes["sources"])
+        assert job["score_company"] == round(_score_company(job), 1)  # derived from the intel
+    lumen = next(j for j in with_intel if j["company"] == "Lumen Forge")
+    view = company_intel.intel_view(lumen, jobs)
+    linked = {c["name"] for c in view["competitors"] if c["pipeline_jobs"]}
+    assert linked == {"Harbor AI", "Orchard Systems"}
+    assert view["compare"][0]["company"] == "Lumen Forge" and len(view["compare"]) > 5

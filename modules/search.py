@@ -1,8 +1,17 @@
-"""Pluggable search backend interface with Brave Search implementation."""
+"""Pluggable search backend interface with Brave Search implementation.
+
+Every backend returns ``[{"title", "url", "description", "date"}]``. ``date``
+is the page's publication date as ``YYYY-MM-DD`` when the provider reports one
+(Brave ``page_age``/``age``, Tavily ``published_date``, Serper ``date``), else
+``None``. It is the provider's claim, not verified.
+"""
 
 import logging
+import re
 import time
 from abc import ABC, abstractmethod
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
@@ -10,6 +19,61 @@ import httpx
 import config
 
 logger = logging.getLogger(__name__)
+
+_ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
+_RELATIVE = re.compile(r"^(\d{1,3})\s+(minute|hour|day|week)s?\s+ago$", re.IGNORECASE)
+_RELATIVE_UNITS = {"minute": timedelta(minutes=1), "hour": timedelta(hours=1), "day": timedelta(days=1), "week": timedelta(weeks=1)}
+_TEXT_FORMATS = ("%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y")
+
+
+def normalize_result_date(value: Any, now: datetime | None = None) -> str | None:
+    """A provider's date for a result as ``YYYY-MM-DD``, or None.
+
+    Accepts ISO timestamps, RFC 2822 dates, "Mar 3, 2025" and "3 days ago"
+    (minutes, hours, days or weeks; months and years are too vague). Dates
+    before 1990 or in the future are refused.
+    """
+    if not isinstance(value, str) or not value.strip() or len(value) > 64:
+        return None
+    text = " ".join(value.split())
+    now = now or datetime.now(timezone.utc)
+    parsed: datetime | None = None
+    iso = _ISO_DATE.match(text)
+    rel = _RELATIVE.match(text)
+    if iso:
+        try:
+            parsed = datetime(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)), tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    elif rel:
+        parsed = now - int(rel.group(1)) * _RELATIVE_UNITS[rel.group(2).lower()]
+    else:
+        try:
+            parsed = parsedate_to_datetime(text)
+        except (TypeError, ValueError, IndexError):
+            parsed = None
+        if parsed is None:
+            for fmt in _TEXT_FORMATS:
+                try:
+                    parsed = datetime.strptime(text, fmt).replace(tzinfo=timezone.utc)
+                    break
+                except ValueError:
+                    continue
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    if parsed.year < 1990 or parsed > now + timedelta(days=1):
+        return None
+    return parsed.date().isoformat()
+
+
+def _result(title: Any, url: Any, description: Any, date: str | None) -> dict[str, Any]:
+    """One search result; ``date`` is present only when the provider reported one."""
+    item: dict[str, Any] = {"title": title, "url": url, "description": description}
+    if date:
+        item["date"] = date
+    return item
 
 
 class SearchBackend(ABC):
@@ -85,11 +149,10 @@ class BraveSearchBackend(SearchBackend):
 
             data = response.json()
             return [
-                {
-                    "title": r.get("title", ""),
-                    "url": r.get("url", ""),
-                    "description": r.get("description", ""),
-                }
+                _result(
+                    r.get("title", ""), r.get("url", ""), r.get("description", ""),
+                    normalize_result_date(r.get("page_age")) or normalize_result_date(r.get("age")),
+                )
                 for r in data.get("web", {}).get("results", [])
             ]
         except Exception as e:
@@ -131,11 +194,7 @@ class TavilySearchBackend(SearchBackend):
             response.raise_for_status()
             data = response.json()
             return [
-                {
-                    "title": r.get("title", ""),
-                    "url": r.get("url", ""),
-                    "description": r.get("content", ""),
-                }
+                _result(r.get("title", ""), r.get("url", ""), r.get("content", ""), normalize_result_date(r.get("published_date")))
                 for r in data.get("results", [])
             ]
         except Exception as e:
@@ -174,11 +233,7 @@ class SerperSearchBackend(SearchBackend):
             response.raise_for_status()
             data = response.json()
             return [
-                {
-                    "title": r.get("title", ""),
-                    "url": r.get("link", ""),
-                    "description": r.get("snippet", ""),
-                }
+                _result(r.get("title", ""), r.get("link", ""), r.get("snippet", ""), normalize_result_date(r.get("date")))
                 for r in data.get("organic", [])
             ]
         except Exception as e:

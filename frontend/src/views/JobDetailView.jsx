@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch } from 'lucide-react';
+import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
 import { API_BASE, api, cleanHtml, demoteHeadings, toast, isScored, formatRelative, formatLocal, openExternal, isHttpUrl } from '../lib';
@@ -12,6 +12,7 @@ import FollowUpPopover from '../components/job/FollowUpPopover';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
 import AiExposure from '../components/job/AiExposure';
+import CompanyIntel from '../components/job/CompanyIntel';
 import AtsPanel from '../components/resume/AtsPanel';
 import MarkdownExportActions from '../components/MarkdownExportActions';
 import { markdownFileName, prepMarkdown } from '../markdownExport';
@@ -32,7 +33,7 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';
 const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html).__html) });
 
-const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob }) => {
   const [job, setJob] = useState(initialJob);
   const [activeTab, setActiveTab] = useState('description');
   const tabRefs = useRef({});
@@ -527,132 +528,14 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
         </div>
 
         <div {...panelProps('company')}>
-        {activeTab === 'company' && (
-          <div className="text-ink-soft text-sm leading-relaxed space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
-            {(() => {
-              let parsedNotes = {};
-              try {
-                let notes = job.company_notes;
-                if (typeof notes === 'string') {
-                  notes = notes.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '').trim();
-                  if (notes.startsWith('{')) {
-                    parsedNotes = JSON.parse(notes);
-                  }
-                } else if (notes && typeof notes === 'object') {
-                  parsedNotes = notes;
-                }
-              } catch(e) { console.error("Parse error:", e); }
-              
-              const isEnriched = Object.keys(parsedNotes).length > 0 || job.company_glassdoor_rating || job.company_headcount_trend;
-              const {
-                company_summary,
-                funding_stage,
-                headquarters,
-                industry,
-                founded_year,
-                ceo,
-                recent_news,
-                culture_notes,
-                risk_flags,
-                employee_count
-              } = parsedNotes;
-              const glassdoor_rating = parsedNotes.glassdoor_rating || job.company_glassdoor_rating;
-              const headcount_trend = parsedNotes.headcount_trend || job.company_headcount_trend;
-              const recent_layoffs = parsedNotes.recent_layoffs ?? job.company_recent_layoffs;
-
-              return (
-                <>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-2 p-6 rounded-xl border border-hairline">
-                    <p className="text-ink-soft text-base max-w-3xl">
-                      {isEnriched ? company_summary : (job.company_notes || 'No company data yet. Use Get company data to look it up.')}
-                    </p>
-                    <button 
-                      disabled={enriching}
-                      onClick={handleEnrich}
-                      className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-info-soft hover:bg-info/20 text-info border border-info-line text-sm font-medium transition-colors shrink-0 group disabled:opacity-50"
-                    >
-                      {enriching ? <Loader2 size={16} className="animate-spin text-info" /> : <Zap size={16} className="fill-info text-info group-hover:scale-110 transition-transform" />} {enriching ? "Getting data…" : "Get company data"}
-                    </button>
-                  </div>
-
-                  {isEnriched && (
-                    <>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        {[
-                          { label: 'Glassdoor', value: glassdoor_rating ? `${glassdoor_rating}/5` : '—' },
-                          { label: 'Headcount', value: headcount_trend && headcount_trend !== 'unknown' ? headcount_trend : '—', icon: headcount_trend === 'shrinking' ? TrendingDown : null, iconColor: 'text-danger', bg: 'bg-danger-soft' },
-                          { label: 'Layoffs', value: recent_layoffs === true ? 'Yes' : recent_layoffs === false ? 'No' : '—' },
-                          { label: 'Employees', value: employee_count || '—' }
-                        ].map((metric, i) => (
-                          <div key={i} className="bg-surface-2 p-5 rounded-xl border border-hairline">
-                            <div className="text-xs font-semibold text-ink-muted mb-2">{metric.label}</div>
-                            <div className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight flex items-center gap-3">
-                              {metric.icon && (
-                                <div className={`p-1.5 rounded-lg border border-hairline ${metric.bg}`}>
-                                  <metric.icon className={metric.iconColor} size={20} />
-                                </div>
-                              )}
-                              {metric.value}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 text-sm p-6 bg-surface-2 rounded-xl border border-hairline">
-                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 text-xs w-20">HQ</span> <span className="text-ink font-medium">{headquarters || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 text-xs w-20">Founded</span> <span className="text-ink font-medium">{founded_year || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 text-xs w-20">Industry</span> <span className="text-ink font-medium">{industry || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 text-xs w-20">CEO</span> <span className="text-ink font-medium">{ceo || 'N/A'}</span></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-ink-2 text-xs w-20">Stage</span> <span className="text-ink font-medium bg-surface-3 px-2.5 py-1 rounded-md border border-hairline-strong">{funding_stage || 'N/A'}</span></div>
-                      </div>
-
-                      {culture_notes && (
-                        <div className="space-y-4">
-                          <h2 className="text-xs font-semibold text-ink-muted ml-1">Culture notes</h2>
-                          <div className="p-5 bg-surface-2 border border-hairline rounded-xl text-ink-soft text-sm leading-relaxed">
-                            {culture_notes}
-                          </div>
-                        </div>
-                      )}
-
-                      {recent_news && recent_news.length > 0 && (
-                        <div className="space-y-4">
-                          <h2 className="text-xs font-semibold text-ink-muted ml-1">Recent news</h2>
-                          <div className="space-y-3">
-                            {recent_news.map((news, i) => (
-                              <div key={i} className="flex gap-4 p-5 bg-surface-2 border border-hairline rounded-xl text-ink-soft text-sm items-start">
-                                <div className="bg-info-soft p-1.5 rounded-lg border border-info-line shrink-0 mt-0.5">
-                                   <Zap size={16} className="text-info" />
-                                </div>
-                                <span className="leading-relaxed font-medium">{news}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {risk_flags && risk_flags.length > 0 && (
-                        <div className="space-y-4">
-                          <h2 className="text-xs font-semibold text-ink-muted ml-1">Risk flags</h2>
-                          <div className="space-y-3">
-                            {risk_flags.map((risk, i) => (
-                              <div key={i} className="flex gap-4 p-5 bg-warning-soft border border-warning-line rounded-xl text-warning text-sm items-start">
-                                <div className="bg-warning-soft p-1.5 rounded-lg border border-warning-line shrink-0 mt-0.5">
-                                   <AlertTriangle size={16} className="text-warning" />
-                                </div>
-                                <span className="leading-relaxed font-medium">{risk}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        )}
+          {activeTab === 'company' && (
+            <CompanyIntel
+              job={job}
+              busy={enriching}
+              onJobUpdated={(updated) => { setJob(updated); onRefresh?.(); }}
+              onOpenJob={onOpenJob}
+            />
+          )}
         </div>
 
         {/* Activity Tab */}
