@@ -3,3 +3,6 @@
 # tests/test_app_security.py: a made-up value used to test settings validation.
 810e0821b85c425bddfb1667e3549163fa02178f:extension/manifest.json:generic-api-key:6
 810e0821b85c425bddfb1667e3549163fa02178f:tests/test_app_security.py:generic-api-key:238
+# frontend/src/views/settingsCosts.test.jsx: a made-up Gemini-shaped value the test types into the key field.
+16f7212af5fd42b3542e0cff5183e901cde8f472:frontend/src/views/settingsCosts.test.jsx:generic-api-key:164
+c9b7f34ca678b64d7c3441192c166da7ef11c415:frontend/src/views/settingsCosts.test.jsx:generic-api-key:164
