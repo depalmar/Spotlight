@@ -189,7 +189,7 @@ export default function App() {
   const navName = (item) => [item.label, item.badge > 0 ? item.badgeLabel : '', item.hintLabel].filter(Boolean).join(', ');
 
   return (
-    <div className="app-beam flex flex-col md:flex-row h-screen bg-canvas font-sans overflow-hidden">
+    <div className="flex flex-col md:flex-row h-screen bg-canvas font-sans overflow-hidden">
       {/* Mobile top bar (below md the sidebar is hidden) */}
       <header className="md:hidden flex items-center gap-3 px-3 h-14 bg-surface border-b border-hairline shrink-0">
         <Logo size={28} />

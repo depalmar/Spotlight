@@ -142,7 +142,7 @@ const NextActions = ({ actions, onNavigate, onRefresh }) => (
         <ActionCard
           primary
           count={actions.strongUnapplied}
-          label={`strong ${plural(actions.strongUnapplied, 'match', 'matches')} you have not applied to (role fit 70+)`}
+          label={`strong ${plural(actions.strongUnapplied, 'match', 'matches')} you have not applied to (fit 70+)`}
           doneText="No strong matches waiting."
         >
           <NavAction variant="primary" onNavigate={onNavigate} filter={{ view: 'top-matches' }} hint="Open the dashboard to review them.">

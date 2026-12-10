@@ -20,7 +20,13 @@ export const SAVED_VIEWS = [
   { id: 'not-scored', label: 'Not scored' },
   { id: 'needs-data', label: 'Needs data' },
 ];
-export const SORT_OPTIONS = ['Score', 'Role fit', 'Date'];
+// Fit (role fit) is the match; Overall is the weighted total. Fit is the default.
+export const SORT_OPTIONS = [
+  { value: 'Fit', label: 'Fit, highest first' },
+  { value: 'Overall', label: 'Overall, highest first' },
+  { value: 'Date', label: 'Newest first' },
+];
+export const DEFAULT_SORT = 'Fit';
 export const TOP_MATCH_ROLE_FIT = 70;
 export const BOARD_SAVED_LIMIT = 30;
 // A follow-up is no longer "due" once the application reached an end state.
@@ -153,12 +159,12 @@ const byNullableDesc = (get) => (a, b) => {
   return y - x;
 };
 
-export function sortJobs(jobs, { sortBy = 'Score', sortSalary = false } = {}) {
+export function sortJobs(jobs, { sortBy = DEFAULT_SORT, sortSalary = false } = {}) {
   const byDate = (a, b) => createdOf(b) - createdOf(a);
   let primary;
   if (sortBy === 'Date') primary = byDate;
   else {
-    const cmp = byNullableDesc(sortBy === 'Role fit' ? roleFitOf : totalOf);
+    const cmp = byNullableDesc(sortBy === 'Overall' ? totalOf : roleFitOf);
     primary = (a, b) => cmp(a, b) || byDate(a, b);
   }
   return [...(jobs || [])].sort((a, b) => {
@@ -175,7 +181,7 @@ export function sortJobs(jobs, { sortBy = 'Score', sortSalary = false } = {}) {
 export function boardColumns(jobs) {
   const cols = { closed: [] };
   for (const s of FUNNEL_STAGES) cols[s] = [];
-  for (const job of sortJobs(jobs, { sortBy: 'Role fit' })) {
+  for (const job of sortJobs(jobs, { sortBy: 'Fit' })) {
     const s = statusOf(job);
     if (FUNNEL_STAGES.includes(s)) cols[s].push(job);
     else if (EXIT_STAGES.includes(s)) cols.closed.push(job);

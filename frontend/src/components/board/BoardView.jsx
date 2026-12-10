@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Briefcase, CalendarClock, ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
 import { FUNNEL_STAGES } from '../../lib';
 import {
-  ALL_STAGES, BOARD_SAVED_LIMIT, STAGE_LABELS,
+  ALL_STAGES, BOARD_SAVED_LIMIT, STAGE_LABELS, TOP_MATCH_ROLE_FIT,
   boardColumns, formatDay, isFollowUpDue, roleFitOf, statusOf, totalOf,
 } from '../../jobFilters';
 import { MatchMeter, StatusText } from '../ui';
@@ -15,6 +15,7 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
   const total = totalOf(job);
   const due = isFollowUpDue(job);
   const followUp = formatDay(job.follow_up_date);
+  const lit = rf != null && rf >= TOP_MATCH_ROLE_FIT;
   return (
     <li
       draggable={!busy}
@@ -24,14 +25,15 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         onDragStart(job.id);
       }}
       onDragEnd={onDragEnd}
-      className={`rounded-lg border border-hairline bg-surface-2 p-3 space-y-2 cursor-grab active:cursor-grabbing ${busy ? 'opacity-60' : ''}`}
+      className={`rounded-lg border border-hairline bg-surface-2 p-3 space-y-2 cursor-grab active:cursor-grabbing ${lit ? 'card-lit' : ''} ${busy ? 'opacity-60' : ''}`}
     >
       <button
         type="button"
         onClick={() => onViewJob?.(job)}
-        className={`block w-full text-left text-sm font-semibold text-ink hover:text-info rounded-sm break-words ${FOCUS}`}
+        className={`block w-full text-left text-sm text-ink hover:text-info rounded-sm break-words ${lit ? 'font-semibold' : 'font-medium'} ${FOCUS}`}
       >
         {job.title || 'Untitled job'}
+        {lit && <span className="sr-only"> (Top match)</span>}
       </button>
       <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
         <Briefcase size={12} aria-hidden="true" className="shrink-0" />
@@ -42,11 +44,11 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         {total == null ? (
           <span className="text-ink-2">Not scored</span>
         ) : (
-          <span className="inline-flex items-center gap-3 text-ink-soft">
-            <MatchMeter score={total} size="sm" />
-            {rf != null && (
-              <span className="inline-flex items-center gap-1"><span className="text-ink-2">Fit</span><MatchMeter score={rf} label="Role fit" size="sm" /></span>
-            )}
+          <span className="inline-flex items-center gap-3">
+            {rf != null
+              ? <MatchMeter score={rf} size="sm" showLabel />
+              : <span className="text-ink-2">Fit <span aria-label="not scored">—</span></span>}
+            <span className="text-ink-2 tabular-nums">Overall {Math.round(total)}</span>
           </span>
         )}
         {followUp && (

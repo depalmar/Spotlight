@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { meterStep, meterFillClass } from '../meter';
+import { meterStep, meterFillClass, meterWidthPct } from '../meter';
 import { createPortal } from 'react-dom';
 import { ChevronDown, AlertCircle, Check, Loader2 } from 'lucide-react';
 import { API_BASE } from '../lib';
@@ -313,23 +313,25 @@ export const Badge = ({ children, variant = 'default' }) => {
   );
 };
 
-// Match meter: the number plus a short bar whose length is the score and whose
-// amber brightness steps up with it (one hue, five steps: brighter = stronger
-// match). Replaces the old score chip, which only had three bands.
+// Fit meter: the number plus a short bar. The bar maps 40-100 onto its track
+// and steps up in amber brightness (weak < 60, good 60-69, strong 70+). No glow:
+// the number carries the value, the bar gives the shape at a glance.
+const METER_TRACK = { md: 'w-[88px] h-2', sm: 'w-14 h-1.5' };
 
-export const MatchMeter = ({ score, label = 'Match score', size = 'md', className = '' }) => {
+// `showLabel` prints the label before the number (cards, where no column header names it).
+export const MatchMeter = ({ score, label = 'Fit', size = 'md', showLabel = false, className = '' }) => {
   const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
-  const step = meterStep(value);
-  const track = size === 'sm' ? 'w-10 h-1.5' : 'w-16 h-2';
+  const strong = meterStep(value) === 'strong';
   return (
     <span className={`inline-flex items-center gap-2 ${className}`} role="img" aria-label={`${label} ${value} of 100`}>
-      <span aria-hidden="true" className={`tabular-nums text-right ${size === 'sm' ? 'w-6 text-xs' : 'w-7 text-sm'} ${step >= 4 ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
+      {showLabel && <span aria-hidden="true" className={`text-ink-2 ${size === 'sm' ? 'text-xs' : 'text-sm'}`}>{label}</span>}
+      <span aria-hidden="true" className={`tabular-nums ${showLabel ? '' : 'text-right'} ${size === 'sm' ? `${showLabel ? '' : 'w-6 '}text-xs` : `${showLabel ? '' : 'w-7 '}text-sm`} ${strong ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
         {value}
       </span>
-      <span aria-hidden="true" className={`relative ${track} rounded-full bg-meter-track`}>
+      <span aria-hidden="true" className={`relative shrink-0 ${METER_TRACK[size] || METER_TRACK.md} rounded-full bg-meter-track`}>
         <span
-          className={`absolute inset-y-0 left-0 rounded-full ${meterFillClass(value)} ${step === 5 ? 'shadow-[0_0_10px_var(--meter-5)]' : ''}`}
-          style={{ width: `${Math.max(value, 4)}%` }}
+          className={`absolute inset-y-0 left-0 rounded-full ${meterFillClass(value)}`}
+          style={{ width: `${meterWidthPct(value)}%` }}
         />
       </span>
     </span>

@@ -84,7 +84,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       <NextActions actions={shapeNextActions(data)} onNavigate={onNavigate} onRefresh={onRefresh} />
 
       {/* One of the most useful views, so it sits near the top at full width. */}
-      <Panel title="Pay vs. match score" hint="Which jobs pay best for how well they fit. Filter, then click a dot to see the jobs behind it.">
+      <Panel title="Pay vs. fit" hint="Which jobs pay best for how well they fit. Filter, then click a dot to see the jobs behind it.">
         {scatterData.length < MIN_CHART_POINTS ? (
           <EmptyNote>This chart appears once at least {MIN_CHART_POINTS} scored jobs have pay information.</EmptyNote>
         ) : (
@@ -99,11 +99,12 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         />
         <RoleFitPanel buckets={shapeBuckets(data?.role_fit_buckets)} />
         <ScoreBucketsPanel
-          title="Total score"
-          hint="Role fit combined with remote, company and pay. Placeholders pull totals toward 50."
+          title="Overall"
+          hint="Fit combined with remote, company and pay. Placeholders pull the overall score toward 50."
           emptyText="No jobs have a score yet."
-          listLabel="Jobs by total score range"
-          barLabel="Total score"
+          listLabel="Jobs by overall score range"
+          barLabel="Overall"
+          barClassFor={() => 'bg-ink-2/50'}
           buckets={shapeBuckets(data?.score_buckets, TOTAL_SCORE_BUCKETS)}
         />
         <SkillsPanel

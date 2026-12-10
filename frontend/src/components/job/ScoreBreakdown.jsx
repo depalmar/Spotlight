@@ -7,8 +7,12 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const ACTION =
   `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg text-xs font-medium bg-info-soft hover:bg-info/20 text-info border border-info-line transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`;
 
-// Same amber scale as the match meter: a factor's bar is brighter the higher it scores.
-const barColor = (s) => meterFillClass(s);
+// Only role fit (the match) uses the amber Fit scale; the other factors are
+// neutral bars so amber keeps meaning "fit". Widths stay 0-100 here so the
+// four factors can be compared side by side.
+const bar = (key, score) => (key === 'role_fit'
+  ? { cls: meterFillClass(score), width: Math.max(0, Math.min(100, score)) }
+  : { cls: 'bg-ink-2', width: Math.max(0, Math.min(100, score)) });
 
 const ActionButton = ({ busy, busyLabel, children, onClick }) => (
   <button type="button" disabled={busy} onClick={onClick} className={ACTION}>
@@ -51,7 +55,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
       ),
     },
     {
-      key: 'role_fit', label: 'Role fit', weight: '30%', score: job.score_role_fit,
+      key: 'role_fit', label: 'Fit', weight: '30%', score: job.score_role_fit,
       tip: 'AI match of this role to your profile (skills, target titles) — see the analysis below.',
       missing: roleMissing,
       missingLabel: 'Not scored',
@@ -77,6 +81,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
     <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-4 gap-4">
       {factors.map((f) => {
         const score = Math.round(Number(f.score) || 0);
+        const b = bar(f.key, score);
         return (
           <div key={f.key} className="flex flex-col group bg-surface-2 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
             <span className="text-xs mb-2 flex items-center justify-between gap-2">
@@ -92,8 +97,8 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
             ) : (
               <>
                 <span className="font-display text-3xl font-semibold text-ink mb-3 tabular-nums">{score}<span className="text-sm text-ink-muted font-medium ml-1">/100</span></span>
-                <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden mt-auto" aria-hidden="true">
-                  <div className={`h-full ${barColor(score)} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
+                <div className={`h-1.5 w-full rounded-full overflow-hidden mt-auto ${f.key === 'role_fit' ? 'bg-meter-track' : 'bg-surface-3'}`} aria-hidden="true">
+                  <div className={`h-full ${b.cls} rounded-full`} style={{ width: `${b.width}%` }} />
                 </div>
               </>
             )}
