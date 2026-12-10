@@ -97,6 +97,8 @@ Everything under `/api/*` is covered by the `_require_api_secret` middleware. Ev
 - `GET /api/analytics` adds `next_actions`, `confidence`, `role_fit_buckets`, `skills`, `coverage`, `funnel`, `top_matches`; `GET /api/stats` adds `follow_ups_due`.
 - `GET /api/onboarding/status`, `POST /api/onboarding/dismiss|reset` (dismissed flag stored in `schema_meta`).
 - Chat context lists job ids; the system prompt asks for `[Job title](job:ID)` links.
+- Chat history is browser-only: `frontend/src/chatStorage.js`, localStorage key `spotlight.chats.v2` (`{version, activeId, conversations}`; each conversation `{id, type: chat|interview, title, createdAt, updatedAt, messages, job?, ended?}`), 50 conversations and 50 messages each, oldest dropped; the old `spotlight.chat.v1` array is migrated into the first conversation. The server stores no transcripts.
+- `POST /api/jobs/{id}/interview-practice` (sync; chat provider): body `{history: [{role: user|assistant, content}], end: bool}`, at most 40 messages, 6,000 chars each, 60,000 in total (422 beyond); 404 unknown job; 400 when the last message is not an answer and `end` is false; 502 when the provider fails. Returns `{reply, finished, question_number, total_questions}`; the closing summary comes after 6 answers or with `end`. Prompts are built in `modules/interview_practice.py`: job fields appear only inside `<<<JOB_POSTING>>>` (via `prompt_field`, description capped at 6,000 chars), the candidate block leaves out contact details, and the reply goes through `safe_model_markdown`. Nothing is written to the database.
 
 
 ## ATS Résumé Builder
