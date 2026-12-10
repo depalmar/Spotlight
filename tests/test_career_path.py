@@ -94,6 +94,13 @@ class TestTitles:
         assert not cp.title_matches("Senior Backend Engineer", "Staff Engineer")
         assert not cp.title_matches("Anything", "")
 
+    def test_role_kind_is_the_title_before_a_comma_or_dash(self):
+        assert cp.role_kind("Staff Engineer, Internal Tools") == "Staff Engineer"
+        assert cp.role_kind("Senior Software Engineer - Payments") == "Senior Software Engineer"
+        assert cp.role_kind("Engineer (Remote)") == "Engineer"
+        assert cp.role_kind("Head of Data") == "Head of Data"
+        assert cp.role_kind(", Platform") == ", Platform"  # nothing before the comma: the whole title
+
     def test_current_role_and_years_come_from_the_resume(self):
         from datetime import date
         assert cp.current_role(RESUME) == {"title": "Senior Software Engineer", "company": "Acme", "dates": "Jan 2021 - Present"}
@@ -297,7 +304,7 @@ class TestCareerEndpoints:
         assert r.status_code == 200
         body = r.json()
         assert body["current_role"]["title"] == "Senior Software Engineer"
-        assert body["target"] == {"title": "Staff Engineer", "kind": "title", "job_id": None}
+        assert body["target"] == {"title": "Staff Engineer", "kind": "title", "job_id": None, "match": "Staff Engineer"}
         assert body["analysis"]["gaps"][0]["skill"] == "Rust"
         assert body["plan"] is None
         assert body["plan_cost"]["model"] == "claude-sonnet-5-5" and body["plan_cost"]["cost_usd_est"] > 0
@@ -309,7 +316,9 @@ class TestCareerEndpoints:
         assert typed["target"]["kind"] == "custom"
         from_job = client.get("/api/career-path", params={"job_id": ids["a"]}).json()
         assert from_job["target"] == {"title": "Staff Engineer, Platform", "kind": "job", "job_id": ids["a"],
-                                      "company": db.get_job(ids["a"])["company"]}
+                                      "company": db.get_job(ids["a"])["company"], "match": "Staff Engineer"}
+        # The kind of role: counted over the jobs like "Staff Engineer", not just this one posting.
+        assert from_job["analysis"]["scope"] == "target" and from_job["analysis"]["good_fit_total"] == 5
         assert client.get("/api/career-path", params={"job_id": 99999}).status_code == 404
         assert client.get("/api/career-path", params={"months": 5}).status_code == 422
 

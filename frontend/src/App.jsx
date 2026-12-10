@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks, FolderOpen } from 'lucide-react';
+import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks, FolderOpen, Route } from 'lucide-react';
 import { ErrorBoundary, Button } from './components/ui';
 import { API_BASE, api, toast } from './lib';
 import { errorText } from './errors';
@@ -15,6 +15,7 @@ import DashboardView from './views/DashboardView';
 import JobDetailView from './views/JobDetailView';
 import AnalyticsView from './views/AnalyticsView';
 import ChatView from './views/ChatView';
+import CareerPathView from './views/CareerPathView';
 import SettingsView from './views/SettingsView';
 import FilesView from './views/FilesView';
 import OnboardingView from './views/OnboardingView';
@@ -242,6 +243,7 @@ export default function App() {
     { id: 'files', label: 'Files', icon: FolderOpen },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'chat', label: 'Chat', icon: MessageSquare },
+    { id: 'career', label: 'Career path', icon: Route },
     { id: 'settings', label: 'Settings', icon: Settings },
     // Only while setup is incomplete (or the wizard is open).
     ...(setupIncomplete || inSetup
@@ -356,9 +358,10 @@ export default function App() {
             />
           )}
           {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} weekly={weekly} onCheckIn={startCheckIn} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} />}
+          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} onPlanPath={() => handleNavigate('career')} />}
           {currentView === 'files' && <FilesView key={filesJob?.id ?? 'all'} initialJob={filesJob} onOpenJob={openJobById} onRefresh={fetchDashboardData} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
+          {currentView === 'career' && <CareerPathView jobs={jobs} onOpenJob={openJobById} />}
           {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} jobs={jobs} onRankingChanged={fetchDashboardData} />}
           {currentView === 'chat' && <ChatView onOpenJob={openJobById} jobs={jobs} practiceRequest={practiceRequest} onPracticeHandled={clearPracticeRequest} weekly={weekly} checkInRequest={checkInRequest} onCheckInHandled={clearCheckInRequest} />}
         </div>

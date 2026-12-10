@@ -98,6 +98,7 @@
   --color-nav-files: var(--nav-files);
   --color-nav-analytics: var(--nav-analytics);
   --color-nav-chat: var(--nav-chat);
+  --color-nav-career: var(--nav-career);
   --color-nav-settings: var(--nav-settings);
   --color-nav-setup: var(--nav-setup);
   --color-on-nav: var(--on-nav);
@@ -187,7 +188,7 @@
   --lit: color-mix(in srgb, var(--accent) 9%, transparent);
   --lit-soft: color-mix(in srgb, var(--accent) 5%, transparent);
 
-  /* Sidebar nav hues, in nav order (Dashboard, Files, Analytics, Chat,
+  /* Sidebar nav hues, in nav order (Dashboard, Files, Analytics, Chat, Career path,
      Settings, Setup). Checked with the dataviz validate_palette.js as a categorical set
      against --surface (adjacent pairs: CVD and normal-vision separation, band,
      chroma, 3:1 contrast); the icon keeps >= 3:1 on its own tinted chip. */
@@ -195,6 +196,7 @@
   --nav-files: #e06aa8; /* 5.22:1 on surface, 4.46:1 on its chip, 5.89:1 under on-nav */
   --nav-analytics: #2fae4a;
   --nav-chat: #9887ef;
+  --nav-career: #ef6f5e; /* 5.46:1 on surface, 4.70:1 on its chip, 6.16:1 under on-nav */
   --nav-settings: #14a88e;
   --nav-setup: #e76624;
   --on-nav: #0e1526; /* icon on the active (filled) chip: 5.5:1 or more on every hue */
@@ -292,6 +294,7 @@
   --nav-files: #b3307e; /* 5.43:1 on surface, 4.54:1 on its chip, 5.77:1 under on-nav */
   --nav-analytics: #1d7f33;
   --nav-chat: #6a4ce2;
+  --nav-career: #c4402f; /* 4.79:1 on surface, 4.06:1 on its chip, 5.10:1 under on-nav */
   --nav-settings: #00897b;
   --nav-setup: #c2510f;
   --on-nav: #ffffff; /* 4.3:1 or more on every hue */

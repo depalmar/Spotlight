@@ -114,15 +114,17 @@ def _resolve_target(target: str | None, job_id: int | None, profile: dict[str, A
         job = db.get_job(job_id)
         if not job or job.get("archived"):
             raise HTTPException(status_code=404, detail="Job not found")
+        title = career_path.clean_target(job.get("title")) or "This role"
         return {
-            "title": career_path.clean_target(job.get("title")) or "This role", "kind": "job", "job_id": job_id,
-            "company": prompt_field(job.get("company"), 80), "job": job,
+            "title": title, "kind": "job", "job_id": job_id, "company": prompt_field(job.get("company"), 80),
+            # The analysis compares titles on the kind of role, not the whole posting title.
+            "match": career_path.role_kind(title), "job": job,
         }
     title = career_path.clean_target(target)
     if not title:
         return None
     known = {t.lower() for t in career_path.target_titles(profile)}
-    return {"title": title, "kind": "title" if title.lower() in known else "custom", "job_id": None}
+    return {"title": title, "kind": "title" if title.lower() in known else "custom", "job_id": None, "match": title}
 
 
 def _plan_target(row: dict[str, Any], profile: dict[str, Any]) -> dict[str, Any] | None:
@@ -184,7 +186,9 @@ def _plan_view(row: dict[str, Any], jobs: list[dict[str, Any]], profile: dict[st
     ]
     return {
         **base, "summary": plan["summary"], "translation": plan["translation"], "stages": stages,
-        "progress": progress, "recheck": career_path.recheck(baseline, jobs, profile, row["target"]),
+        "progress": progress,
+        "recheck": career_path.recheck(baseline, jobs, profile, (
+            career_path.role_kind(row["target"]) if row["target_kind"] == "job" else row["target"])),
     }
 
 
@@ -209,7 +213,7 @@ def api_career_path(
     if resolved is None:
         titles = career_path.target_titles(profile)
         resolved = _resolve_target(titles[0], None, profile) if titles else None
-    analysis = career_path.analyse(jobs, profile, resolved["title"] if resolved else None)
+    analysis = career_path.analyse(jobs, profile, resolved["match"] if resolved else None)
     cost = None
     if resolved is not None:
         system, prompt = _plan_prompt(resolved, months, analysis, profile, resume)
@@ -250,7 +254,7 @@ def api_make_plan(payload: PlanRequest) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="A plan is already being made. Wait for it to finish.")
     try:
         jobs = db.get_all_jobs()
-        analysis = career_path.analyse(jobs, profile, target["title"])
+        analysis = career_path.analyse(jobs, profile, target["match"])
         system, prompt = _plan_prompt(target, months, analysis, profile, resume)
         try:
             result = ai_client.call_ai_json(prompt, system=system, max_tokens=6000)

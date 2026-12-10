@@ -76,6 +76,17 @@ def title_matches(job_title: object, target: object) -> bool:
     return bool(want) and want <= title_tokens(job_title)
 
 
+_KIND_SPLIT = re.compile(r"\s*(?:,|\(|\s[-–—|/]\s|:)\s*")
+
+
+def role_kind(title: object) -> str:
+    """The kind of role in a job title: the part before a comma, bracket or dash
+    ("Staff Engineer, Internal Tools" -> "Staff Engineer")."""
+    text = clean_target(title)
+    head = _KIND_SPLIT.split(text, maxsplit=1)[0].strip()
+    return head if title_tokens(head) else text
+
+
 def clean_target(value: object) -> str:
     """A target role typed by the user: one plain line, capped (empty when nothing usable)."""
     return prompt_field(value, MAX_TARGET_CHARS)

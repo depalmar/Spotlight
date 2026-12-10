@@ -11,6 +11,7 @@ import AutoAiExposure from '../components/settings/AutoAiExposure';
 import { aiStatus, displayModel, envForSave, PROVIDER_MODEL_KEY } from '../components/settings/modelChoice';
 import RescorePanel from '../components/settings/RescorePanel';
 import RankingSection from '../components/settings/RankingSection';
+import PayCard from '../components/comp/PayCard';
 import ResumeEditor, { ResumeSummary, ResumeUpload } from '../components/ResumeForm';
 import ResumeAtsCard from '../components/resume/ResumeAtsCard';
 import { Group, TextField } from '../components/settings/Fields';
@@ -401,6 +402,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               onChange={(e) => setEnv({ ...env, TARGET_COMP_CEILING: e.target.value })}
             />
           </div>
+          <PayCard onUse={(floor, ceiling) => setEnv({ ...env, TARGET_COMP_FLOOR: String(floor), TARGET_COMP_CEILING: String(ceiling) })} />
         </Group>
         <RescorePanel dirty={dirty} />
       </div>
