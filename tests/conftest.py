@@ -23,11 +23,22 @@ def tmp_db(tmp_path):
     db_path = tmp_path / "test.db"
     # Generated files (tailored resumes, tailoring_<id>.json) must never land in
     # the real output/ folder, where they could overwrite a user's saved work.
-    with patch("db.DB_PATH", db_path), patch("api.OUTPUT_DIR", tmp_path / "output"):
+    with patch("db.DB_PATH", db_path), patch("api.OUTPUT_DIR", tmp_path / "output"), \
+            patch("config.OUTPUT_DIR", tmp_path / "output"):
         import db
         db._initialized = False
         db.ensure_initialized()
         yield db_path
+
+
+@pytest.fixture(autouse=True)
+def _no_local_address_discovery():
+    """The SSRF guard's list of this machine's addresses is environment-specific: empty in tests.
+
+    Tests of the discovery itself call ``net_guard._discover_local_addresses``.
+    """
+    with patch("modules.net_guard.local_addresses", return_value=frozenset()):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +48,8 @@ def _reset_background_runs():
     api._rescore_state = {}
     api._last_poll_result = {}
     api._enrich_state = {}
+    api._ingest_pending = 0
+    api._rate_store.clear()
     yield
 
 

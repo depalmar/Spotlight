@@ -30,7 +30,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "-> API:       http://localhost:8001"
-$api = Start-Process -PassThru $python -ArgumentList ($pyArgs + @("-m","uvicorn","api:app","--host","127.0.0.1","--port","8001"))
+$api = Start-Process -PassThru $python -ArgumentList ($pyArgs + @("-m","uvicorn","api:app","--host","127.0.0.1","--port","8001","--no-proxy-headers"))
 
 if (Test-Path "frontend/node_modules") {
     Write-Host "-> Dashboard: http://localhost:5173  (React)"

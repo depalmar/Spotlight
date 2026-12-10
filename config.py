@@ -7,7 +7,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+# interpolate=False: "${OTHER_VAR}" in a value stays literal text. Expansion
+# would let a value saved through the settings API read out another secret.
+load_dotenv(override=True, interpolate=False)
 
 # Paths
 BASE_DIR = Path(__file__).parent
@@ -183,7 +185,8 @@ if TARGET_COMP_FLOOR >= TARGET_COMP_CEILING:
 
 # Polling
 POLLING_ENABLED: bool = os.getenv("POLLING_ENABLED", "false").lower() == "true"
-POLLING_INTERVAL_HOURS: int = int(os.getenv("POLLING_INTERVAL_HOURS", "6"))
+_interval_raw = os.getenv("POLLING_INTERVAL_HOURS", "6").strip()
+POLLING_INTERVAL_HOURS: int = int(_interval_raw) if _interval_raw.isdigit() and 1 <= int(_interval_raw) <= 168 else 6
 
 # FastAPI
 WEBHOOK_PORT: int = int(os.getenv("WEBHOOK_PORT", "8001"))

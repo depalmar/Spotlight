@@ -17,13 +17,22 @@ Only the latest commit on `main` is supported. Fixes are not back-ported.
 Spotlight is a single-user app that runs on your own computer. It has **no login**. Its protection is that only you can reach it:
 
 - The API (port 8001), the React dev server (5173) and the Streamlit dashboard (8501) listen on `127.0.0.1` by default. `docker-compose.yml` publishes its ports on `127.0.0.1` too.
-- The API only answers requests whose `Host` header is `localhost`, `127.0.0.1` or `[::1]` (plus anything in `SPOTLIGHT_ALLOWED_HOSTS`). Other hosts get HTTP 400. This stops DNS-rebinding attacks from a web page you happen to visit.
-- State-changing requests, and reads that carry an `Origin` header, are refused with HTTP 403 unless the origin is the Spotlight UI (`localhost`/`127.0.0.1` on ports 5173, 5174, 8501, plus `SPOTLIGHT_ALLOWED_ORIGINS`), the API's own origin, or the Chrome extension on its own endpoints (`/ingest`, `/jobs`, `/health`). This stops other websites from triggering actions (cross-site request forgery), including ones that spend AI or search credits.
+- The API only answers requests whose `Host` header is `localhost`, `127.0.0.1` or `[::1]` (plus anything in `SPOTLIGHT_ALLOWED_HOSTS`). Other hosts get HTTP 400. This stops DNS-rebinding attacks from a web page you happen to visit. The Streamlit dashboard has the same rule: `server.allowedHosts` in `.streamlit/config.toml` (Streamlit 1.61 or later) and a Host check at the top of `app.py`. The Docker Compose file does not add its service name by default, because a single-label name can be answered by the local network.
+- State-changing requests, and reads that carry an `Origin` header, are refused with HTTP 403 unless the origin is the Spotlight UI (`localhost`/`127.0.0.1` on ports 5173, 5174, 8501, plus `SPOTLIGHT_ALLOWED_ORIGINS`), the API's own origin on a loopback name (Swagger UI at `/docs`), or the Spotlight extension on `/ingest` and `/health`. This stops other websites from triggering actions (cross-site request forgery), including ones that spend AI or search credits.
+- Reads without an `Origin` header that the browser labels as coming from another site (`Sec-Fetch-Site: cross-site` or `same-site`) are refused unless they are a top-level navigation, such as a download link. API responses carry `Cross-Origin-Resource-Policy: same-origin` and `X-Content-Type-Options: nosniff`. A website therefore cannot probe the job list with image or script tags.
+- Neither the API (including `/docs`) nor the React UI can be framed by another site: `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`.
+- Only Spotlight's own Chrome extension is accepted. Its ID (`pkikdlcabkanbbnobifogdhongbkmggg`) is fixed by the public `key` in `extension/manifest.json`; `SPOTLIGHT_EXTENSION_IDS` adds IDs, for example for a fork with its own key. Any other extension is refused like a website. The `/ingest` rate limit uses the socket address (uvicorn runs with `--no-proxy-headers`, so `X-Forwarded-For` is ignored), and at most 3 ingests run and 20 are queued at once, whoever sends them.
 - Job pages, job feeds and AI output are treated as untrusted input:
-  - Pages are fetched only over http(s) from public addresses. Private, loopback, link-local, carrier-NAT and reserved addresses, and the app's own ports, are refused on every redirect hop. The headless browser is forced through a local filtering proxy that applies the same rule to everything a page loads.
-  - ATS feed URLs must be `https` on the vendor's own host (`SPOTLIGHT_ATS_EXTRA_HOSTS` adds more).
+  - Pages are fetched only over http(s) from public addresses. Private, loopback, link-local, carrier-NAT, site-local and reserved addresses, IPv6 forms that embed such an IPv4 address, this machine's own addresses (and its IPv6 /64), and the app's own ports are refused on every redirect hop.
+  - The host name is put in the ASCII form the HTTP client sends (IDNA 2008) before it is checked, and the connection goes to the address that was checked, with TLS still verified for the real name. Each name is resolved once per fetch or browser render, so a page cannot move its name to another address halfway (DNS rebinding).
+  - The headless browser is forced through a local filtering proxy that applies the same rules to everything a page loads.
+  - A page is read up to 5 MB after decompression, within 45 seconds; at most 50,000 characters of its text are stored.
+  - ATS feed URLs must be `https` on the vendor's own host (`SPOTLIGHT_ATS_EXTRA_HOSTS` adds more). Only http(s) job URLs are stored.
   - Scraped HTML is reduced to plain formatting tags before it is shown; links open in a new tab with `rel="noopener noreferrer nofollow"`.
-- Secrets live in `.env`, which is git-ignored. The settings API returns API keys masked.
+  - Job titles, descriptions and AI replies are shown as text in both UIs: remote images are never loaded, Markdown from a posting is escaped, and a link written by the model shows its destination host and looks different from the app's own job links. Prompts mark job text as untrusted data, and model output (role-fit skills and rationale, tailoring advice, interview questions, company data, suggested companies) is type-checked and stripped of links before it is stored.
+  - Generated résumés and cover letters are written only inside `output/` (file names come from the job id, never from job data). On Linux and macOS the folder and files are readable by you only.
+- Notification e-mails verify the mail server's certificate (STARTTLS with a verifying context) and escape the job's title, company and link; Slack messages are escaped the same way.
+- Secrets live in `.env`, which is git-ignored. The settings API returns API keys masked, refuses values containing `$`, `{` or `}`, and `.env` is loaded without `${VAR}` expansion, so one setting cannot read out another.
 
 ## Exposing Spotlight beyond localhost
 
@@ -36,10 +45,18 @@ Not recommended. If you do it anyway (a home server, a LAN, a container host), a
 
 Known limits when exposed:
 
-- `/ingest`, `/jobs` and `/health` are outside `/api/` for the browser extension. `/ingest` and `/jobs` do check the secret when one is set; `/health` is always open.
+- `/ingest`, `/jobs` and `/health` are outside `/api/`. `/ingest` (the extension's endpoint) and `/jobs` (for local scripts; no extension may read it) check the secret when one is set; `/health` is always open.
+- The Streamlit dashboard only accepts the loopback names. Exposing it also needs `--server.allowedHosts` (or `STREAMLIT_SERVER_ALLOWED_HOSTS`) and `SPOTLIGHT_ALLOWED_HOSTS`; it is still not recommended.
 - The React UI gets the secret from `VITE_API_SECRET` at build time, so it is readable by anyone who can load the UI. Treat the UI as part of the trusted side and do not publish it.
 - The Streamlit dashboard has no authentication of its own and does not use the API secret. Do not expose port 8501; use the React UI.
 - The API secret is one shared value. There are no users, roles or rate limits per user.
+
+## Known residual risks
+
+- **Your router's public address.** The outbound-request guard knows this machine's own addresses (as far as the standard library can list them) and the IPv6 /64 they sit in, but not the public WAN address of your router, nor IPv4 LAN prefixes beyond the private ranges. A router admin page that answers on its WAN address from inside your network could still be requested by a job page. Keep router admin interfaces off the WAN side.
+- **Other hosts in a global IPv6 prefix wider than /64.** Prefix lengths cannot be read with the standard library, so a LAN host outside this machine's /64 that has a global address is treated as public.
+- **Model obedience.** Prompts mark job text as untrusted, and model output is validated and shown without live images, but a model can still be steered into odd wording in a summary or note. That is text, not an action.
+- **Browsers without fetch metadata.** The cross-site read check relies on `Sec-Fetch-Site`. Old browsers that do not send it are treated like non-browser clients.
 
 ## In scope
 

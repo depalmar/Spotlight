@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import contextmanager, suppress
 from datetime import date, datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 from config import DB_PATH
 
@@ -18,6 +19,33 @@ SCHEMA_VERSION = 3
 def _now_iso() -> str:
     """Current time as a UTC ISO-8601 string (e.g. 2026-06-10T03:25:00.123456Z)."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+# Longest description_raw stored (the page text of a posting; the model only
+# ever sees the first 8000 characters). Same limit as modules/extractor.py.
+MAX_DESCRIPTION_CHARS = 50_000
+
+
+def is_http_url(url: object) -> bool:
+    """True for an http(s) URL with a host name (the only kind of job URL stored)."""
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
+
+
+def _cap_description(fields: dict[str, Any]) -> None:
+    value = fields.get("description_raw")
+    if isinstance(value, str) and len(value) > MAX_DESCRIPTION_CHARS:
+        fields["description_raw"] = value[:MAX_DESCRIPTION_CHARS]
+
+
+def _escape_like(text: str) -> str:
+    """Escape LIKE wildcards (used with ESCAPE '\\')."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def today_iso() -> str:
@@ -197,7 +225,14 @@ def create_job(
     source: str = "manual",
     **kwargs: Any,
 ) -> int:
-    """Create a new job record. Returns the job ID."""
+    """Create a new job record. Returns the job ID.
+
+    Raises ValueError when ``url`` is set but is not an http(s) URL with a
+    host: job URLs come from feeds and model output, and are shown as links.
+    """
+    if url is not None and url != "" and not is_http_url(url):
+        raise ValueError(f"Refusing a job URL that is not http(s): {url[:100]!r}")
+    _cap_description(kwargs)
     fields = {"title": title, "company": company, "url": url, "source": source}
     json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
     for key, value in kwargs.items():
@@ -256,8 +291,10 @@ def get_all_jobs(
         query += " AND COALESCE(score_total, 0) >= ?"
         params.append(min_score)
     if search:
-        query += " AND (title LIKE ? OR company LIKE ?)"
-        params.extend([f"%{search}%", f"%{search}%"])
+        # A literal substring match: % and _ in the search text are not wildcards.
+        pattern = "%" + _escape_like(search) + "%"
+        query += " AND (title LIKE ? ESCAPE '\\' OR company LIKE ? ESCAPE '\\')"
+        params.extend([pattern, pattern])
 
     # id DESC is a deterministic tie-breaker: created_at has only second
     # granularity, so a poll batch inserts many rows with identical timestamps.
@@ -272,6 +309,7 @@ def get_all_jobs(
 def update_job(job_id: int, **kwargs: Any) -> None:
     """Update fields on a job record."""
     json_fields = {"requirements", "tech_stack", "contacts", "score_breakdown"}
+    _cap_description(kwargs)
     updates = {}
     for key, value in kwargs.items():
         if key in json_fields and isinstance(value, (list, dict)):

@@ -174,18 +174,22 @@ Configures automated job discovery:
 
 Spotlight is a single-user local app with no login. The short version:
 
-- **It listens on localhost only.** The API, the React dev server, Streamlit and the Docker port mappings all bind to `127.0.0.1`. The API also rejects requests with an unknown `Host` header (HTTP 400) and cross-site browser requests (HTTP 403), so a web page you visit cannot drive it.
+- **It listens on localhost only.** The API, the React dev server, Streamlit and the Docker port mappings all bind to `127.0.0.1`. The API and the Streamlit dashboard reject requests with an unknown `Host` header, and the API refuses cross-site browser requests (HTTP 403), so a web page you visit cannot drive it. Neither the API nor the React UI can be framed by another site.
+- **Only Spotlight's own extension is trusted.** Its ID is fixed by the key in `extension/manifest.json`, and the API accepts that ID only, on `/ingest` and `/health`. Other installed extensions are refused like websites. At most 20 ingests can be queued at once.
 - **Before exposing it to other machines**, set `SPOTLIGHT_API_SECRET` (required as the `X-API-Secret` header on `/api/*`) and `SPOTLIGHT_ALLOWED_HOSTS` (the name or IP used to reach it), then change the listen address. Put TLS in front. Do not expose the Streamlit port.
-- **Job pages are untrusted input.** They are fetched only from public http(s) addresses, never from your own network or the app's own ports, and their HTML is stripped to plain formatting before display. Treat AI summaries of a posting with the same care as the posting.
+- **Job pages are untrusted input.** They are fetched only from public http(s) addresses, never from your own machine, your network or the app's own ports, and the connection goes to the exact address that was checked. Pages are read up to 5 MB and stored up to 50,000 characters. Their HTML is stripped to plain formatting before display, and job text and AI output are shown as text (no remote images, no hidden links) in both UIs. Treat AI summaries of a posting with the same care as the posting.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `SPOTLIGHT_API_SECRET` | unset | Shared secret for `/api/*` (`X-API-Secret` header). The React UI sends `VITE_API_SECRET`. |
-| `SPOTLIGHT_ALLOWED_HOSTS` | unset | Extra `Host` names the API answers to, comma-separated. `localhost`, `127.0.0.1` and `[::1]` are always allowed. |
+| `SPOTLIGHT_ALLOWED_HOSTS` | unset | Extra `Host` names the API answers to, comma-separated. `localhost`, `127.0.0.1` and `[::1]` are always allowed. An extra name does not make its origin trusted for writes; add it to `SPOTLIGHT_ALLOWED_ORIGINS` or use the secret. |
 | `SPOTLIGHT_ALLOWED_ORIGINS` | unset | Extra browser origins allowed to call the API, comma-separated. |
+| `SPOTLIGHT_EXTENSION_IDS` | unset | Extra Chrome extension IDs allowed on `/ingest`, comma-separated (32 letters a-p). The bundled extension's ID is always allowed. |
 | `SPOTLIGHT_ATS_EXTRA_HOSTS` | unset | Extra hosts for ATS feed URLs. Feeds must be `https` on the vendor's host; others are skipped with a log line. |
 | `API_HOST` / `STREAMLIT_HOST` | `127.0.0.1` | Listen address for `run.py` (Streamlit also in the start scripts). The Docker image sets `0.0.0.0` inside the container. |
 | `SPOTLIGHT_CHROMIUM_SANDBOX` | `1` | `0` launches the headless browser without Chromium's sandbox. |
+
+Settings saved from the UI are checked before they are written to `.env`: the pay targets must be whole numbers, the weights four numbers from 0 to 100, polling `true`/`false` and an interval of 1 to 168 hours, and no value may contain `$`, `{` or `}`. `.env` is read without `${VAR}` expansion.
 
 Details, the threat model and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
@@ -195,6 +199,10 @@ Details, the threat model and how to report a vulnerability: [SECURITY.md](SECUR
 2. Enable "Developer mode"
 3. Click "Load unpacked" and select the `extension/` directory
 4. Navigate to any job posting and click the Spotlight icon
+
+The extension's ID is always `pkikdlcabkanbbnobifogdhongbkmggg`. Chrome derives an extension's ID from the public `key` in its `manifest.json`, so every unpacked copy of this folder gets the same ID, and the API accepts requests from that ID only. You can check it on `chrome://extensions/` (the ID shows under the extension's name).
+
+If you change or remove the `key` (for example to publish your own build, or because a fork uses its own key), the ID changes and the API refuses the extension with HTTP 403. Add the new ID to `SPOTLIGHT_EXTENSION_IDS` in `.env` and restart the API. The extension only calls `/ingest`; the API refuses every other extension and every other endpoint for extension origins.
 
 ## Scoring Model
 

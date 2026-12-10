@@ -1,8 +1,11 @@
 """Security hardening: Host/Origin validation, CSRF, single-flight runs, input checks."""
 import base64
+import hashlib
 import io
 import json
+import re
 import zipfile
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -14,7 +17,11 @@ from modules import request_guard
 
 EVIL = "https://evil.example"
 UI = "http://localhost:5173"
-EXT = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
+# Some other installed extension.
+EXT_ID = "abcdefghijklmnopabcdefghijklmnop"
+EXT = f"chrome-extension://{EXT_ID}"
+# Spotlight's own extension (ID pinned by the key in extension/manifest.json).
+SPOTLIGHT_EXT = "chrome-extension://" + next(iter(request_guard.DEFAULT_EXTENSION_IDS))
 
 ENV_BODY = {
     "AI_PROVIDER": "gemini", "CHAT_AI_PROVIDER": "gemini",
@@ -180,12 +187,123 @@ class TestOriginValidation:
 
     def test_extension_origin_only_on_extension_endpoints(self, client, no_threads):
         with patch("api.threading"):
-            r = client.post("/ingest", json={"url": "https://example.com/job/9"}, headers={"origin": EXT})
+            r = client.post("/ingest", json={"url": "https://example.com/job/9"}, headers={"origin": SPOTLIGHT_EXT})
         assert r.status_code == 200
-        assert client.get("/jobs", headers={"origin": EXT}).status_code == 200
-        assert client.get("/api/jobs", headers={"origin": EXT}).status_code == 403
-        assert client.post("/api/poll", headers={"origin": EXT}).status_code == 403
-        assert client.post("/api/rescore-all", headers={"origin": EXT}).status_code == 403
+        assert r.headers["access-control-allow-origin"] == SPOTLIGHT_EXT
+        # The extension never reads the job list, so no extension may.
+        assert client.get("/jobs", headers={"origin": SPOTLIGHT_EXT}).status_code == 403
+        assert client.get("/api/jobs", headers={"origin": SPOTLIGHT_EXT}).status_code == 403
+        assert client.post("/api/poll", headers={"origin": SPOTLIGHT_EXT}).status_code == 403
+        assert client.post("/api/rescore-all", headers={"origin": SPOTLIGHT_EXT}).status_code == 403
+
+    def test_other_extensions_are_refused(self, client, no_threads):
+        with patch("api.threading") as threading:
+            r = client.post("/ingest", json={"url": "https://example.com/job/9"}, headers={"origin": EXT})
+        assert r.status_code == 403
+        threading.Thread.assert_not_called()
+        assert client.get("/jobs", headers={"origin": EXT}).status_code == 403
+        preflight = client.options("/ingest", headers={"origin": EXT, "access-control-request-method": "POST"})
+        assert "access-control-allow-origin" not in preflight.headers
+
+    def test_configured_extension_ids(self):
+        ids = request_guard.load_extension_ids(f" {EXT_ID.upper()} , not-an-id, abc ")
+        assert ids == request_guard.DEFAULT_EXTENSION_IDS | {EXT_ID}
+        regex = request_guard.extension_origin_regex(ids)
+        assert re.match(regex, EXT) and re.match(regex, SPOTLIGHT_EXT)
+        assert not re.match(regex, EXT + "x") and not re.match(regex, "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+        verdict = request_guard.origin_verdict(
+            method="POST", path="/ingest", origin=EXT, host_header="localhost:8001", scheme="http",
+            allowed_origins=frozenset(), allowed_extension_origins=request_guard.extension_origins(ids))
+        assert verdict is None
+
+    def test_manifest_key_gives_the_pinned_id(self):
+        manifest = json.loads((Path(__file__).parent.parent / "extension" / "manifest.json").read_text(encoding="utf-8"))
+        digest = hashlib.sha256(base64.b64decode(manifest["key"])).hexdigest()[:32]
+        ext_id = "".join(chr(ord("a") + int(c, 16)) for c in digest)
+        assert ext_id in request_guard.DEFAULT_EXTENSION_IDS
+
+    def test_own_origin_only_for_loopback_hosts(self):
+        """An extra allowed Host (e.g. a service name) does not make its origin trusted."""
+        common = {"method": "POST", "path": "/api/poll", "scheme": "http", "allowed_origins": frozenset()}
+        assert request_guard.origin_verdict(origin="http://localhost:8001", host_header="localhost:8001", **common) is None
+        assert request_guard.origin_verdict(origin="http://[::1]:8001", host_header="[::1]:8001", **common) is None
+        assert request_guard.origin_verdict(origin="http://spotlight:8001", host_header="spotlight:8001", **common)
+
+    def test_secret_still_trusts_any_extension(self, client, no_threads):
+        with patch("api.API_SECRET", "s3cret"), patch("api.threading"):
+            r = client.post("/ingest", json={"url": "https://example.com/job/9"},
+                            headers={"origin": EXT, "X-API-Secret": "s3cret"})
+        assert r.status_code == 200
+
+
+class TestFetchMetadataOnReads:
+    @pytest.mark.parametrize("site", ["cross-site", "same-site"])
+    @pytest.mark.parametrize("dest", ["image", "script", "object", "iframe", "empty"])
+    def test_cross_site_subresource_reads_are_refused(self, client, site, dest):
+        mode = "no-cors" if dest != "iframe" else "navigate"
+        r = client.get("/api/jobs?search=acme", headers={
+            "sec-fetch-site": site, "sec-fetch-mode": mode, "sec-fetch-dest": dest})
+        assert r.status_code == 403
+
+    @pytest.mark.parametrize("dest", ["document", "empty"])
+    def test_top_level_navigation_passes(self, client, dest):
+        """Download links (résumé .docx) are navigations."""
+        r = client.get("/health", headers={"sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate",
+                                           "sec-fetch-dest": dest})
+        assert r.status_code == 200
+
+    def test_same_origin_and_unlabelled_reads_pass(self, client):
+        assert client.get("/api/jobs", headers={"sec-fetch-site": "same-origin", "sec-fetch-mode": "no-cors",
+                                                "sec-fetch-dest": "image"}).status_code == 200
+        assert client.get("/api/jobs").status_code == 200  # curl, scripts, the Streamlit server
+
+    def test_search_wildcards_are_literal(self, sample_job):
+        db.create_job(**{**sample_job, "title": "Staff Engineer"})
+        assert db.get_all_jobs(search="%") == []
+        assert db.get_all_jobs(search="S_aff") == []
+        assert len(db.get_all_jobs(search="Staff")) == 1
+        db.create_job(**{**sample_job, "url": sample_job["url"] + "/2", "title": "100% Remote_Lead"})
+        assert [j["title"] for j in db.get_all_jobs(search="100% Remote_")] == ["100% Remote_Lead"]
+
+
+class TestSecurityHeaders:
+    @pytest.mark.parametrize("path", ["/health", "/api/jobs", "/docs", "/openapi.json"])
+    def test_every_response_has_the_headers(self, client, path):
+        r = client.get(path)
+        assert r.headers["x-frame-options"] == "DENY"
+        assert r.headers["content-security-policy"] == "frame-ancestors 'none'"
+        assert r.headers["cross-origin-resource-policy"] == "same-origin"
+        assert r.headers["x-content-type-options"] == "nosniff"
+
+    def test_refusals_have_the_headers_too(self, client):
+        r = client.get("/api/jobs", headers={"origin": EVIL})
+        assert r.status_code == 403
+        assert r.headers["x-frame-options"] == "DENY"
+
+
+class TestIngestCap:
+    def test_pending_ingests_are_capped(self, client, no_threads):
+        api._ingest_pending = api._INGEST_MAX_PENDING
+        r = client.post("/ingest", json={"url": "https://example.com/job/cap"})
+        assert r.status_code == 429
+
+    def test_slot_is_released_after_processing(self):
+        api._ingest_pending = 1
+        with patch("api._process_job", side_effect=RuntimeError("boom")), pytest.raises(RuntimeError):
+            api._run_ingest("https://example.com/x", None, None)
+        assert api._ingest_pending == 0
+        assert api._ingest_slots.acquire(blocking=False)
+        api._ingest_slots.release()
+
+    def test_launchers_ignore_proxy_headers(self):
+        root = Path(__file__).parent.parent
+        for name in ("run.py", "scripts/start.sh", "scripts/start.ps1"):
+            assert "no-proxy-headers" in (root / name).read_text(encoding="utf-8"), name
+
+    def test_compose_does_not_allow_the_service_name_by_default(self):
+        compose = (Path(__file__).parent.parent / "docker-compose.yml").read_text(encoding="utf-8")
+        line = next(ln for ln in compose.splitlines() if "SPOTLIGHT_ALLOWED_HOSTS:" in ln and not ln.strip().startswith("#"))
+        assert "spotlight" not in line.split(":-", 1)[1]
 
     def test_valid_secret_allows_any_origin(self, client, no_threads):
         with patch("api.API_SECRET", "s3cret"):

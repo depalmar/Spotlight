@@ -50,4 +50,6 @@ EXPOSE 8501 8001
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD python -c "import httpx; httpx.get('http://localhost:8001/health').raise_for_status()"
 
+# run.py starts uvicorn with --no-proxy-headers (client address = socket peer)
+# and Streamlit with the Host allow-list from .streamlit/config.toml.
 CMD ["python", "run.py"]

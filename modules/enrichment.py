@@ -59,6 +59,88 @@ Return a JSON object with these fields (use null for anything you can't determin
 Respond ONLY with valid JSON. Be factual — only include information supported by the search results."""
 
 
+_TRENDS = frozenset({"growing", "stable", "shrinking", "unknown"})
+_EXTENDED_STR_FIELDS = (
+    "employee_count", "funding_stage", "recent_funding", "headquarters",
+    "industry", "ceo", "company_summary", "culture_notes",
+)
+_EXTENDED_LIST_FIELDS = ("competitors", "recent_news", "risk_flags")
+_MAX_TEXT = 1000
+_MAX_ITEM = 300
+_MAX_ITEMS = 10
+
+
+def _text(value: Any, max_len: int = _MAX_TEXT) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
+    text = " ".join(str(value).split())
+    return text[:max_len] or None
+
+
+def typed_extended_intel(data: Any) -> dict[str, Any]:
+    """The extended company intel with every field of the expected type (else dropped).
+
+    Strings stay strings (numbers are accepted and turned into text), lists
+    become lists of short strings, founded_year must be a plausible integer.
+    """
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for field in _EXTENDED_STR_FIELDS:
+        value = _text(data.get(field))
+        if value:
+            out[field] = value
+    year = data.get("founded_year")
+    if isinstance(year, int) and not isinstance(year, bool) and 1600 <= year <= 2100:
+        out["founded_year"] = year
+    for field in _EXTENDED_LIST_FIELDS:
+        items = data.get(field)
+        if isinstance(items, list):
+            cleaned = [t for t in (_text(i, _MAX_ITEM) for i in items if isinstance(i, str)) if t][:_MAX_ITEMS]
+            if cleaned:
+                out[field] = cleaned
+    return out
+
+
+def _typed_company_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """Glassdoor rating/URL, headcount trend and layoffs from model output, type-checked."""
+    fields: dict[str, Any] = {}
+    raw_rating = data.get("glassdoor_rating")
+    if raw_rating is not None and not isinstance(raw_rating, bool):
+        with contextlib.suppress(TypeError, ValueError):
+            rating = float(raw_rating)
+            if 1.0 <= rating <= 5.0:
+                fields["company_glassdoor_rating"] = rating
+    url = data.get("glassdoor_url")
+    if isinstance(url, str) and url.strip().lower().startswith(("https://", "http://")) and len(url) <= 500:
+        fields["company_glassdoor_url"] = url.strip()
+    trend = data.get("headcount_trend")
+    if isinstance(trend, str) and trend.strip().lower() in _TRENDS:
+        fields["company_headcount_trend"] = trend.strip().lower()
+    if isinstance(data.get("recent_layoffs"), bool):
+        fields["company_recent_layoffs"] = data["recent_layoffs"]
+    return fields
+
+
+def sanitize_cached(cached: dict[str, Any]) -> dict[str, Any]:
+    """Re-check a company-cache entry written before these checks existed."""
+    clean = _typed_company_fields({
+        "glassdoor_rating": cached.get("company_glassdoor_rating"),
+        "glassdoor_url": cached.get("company_glassdoor_url"),
+        "headcount_trend": cached.get("company_headcount_trend"),
+        "recent_layoffs": cached.get("company_recent_layoffs"),
+    })
+    notes = cached.get("company_notes")
+    if isinstance(notes, str):
+        try:
+            extended = typed_extended_intel(json.loads(notes))
+        except (ValueError, TypeError):
+            extended = {}
+        if extended:
+            clean["company_notes"] = json.dumps(extended)
+    return clean
+
+
 def enrich_job(job: dict[str, Any]) -> dict[str, Any]:
     """Enrich a job with AI-analyzed company intelligence from Brave Search.
 
@@ -77,11 +159,8 @@ def enrich_job(job: dict[str, Any]) -> dict[str, Any]:
     # Use cached company-level data (excludes per-role salary)
     cached = _get_cached(company)
     if cached:
-        # Salary is per-role, not cached — strip it from cache hits
-        cached.pop("salary_estimated_min", None)
-        cached.pop("salary_estimated_max", None)
-        cached.pop("salary_estimated_tc", None)
-        return cached
+        # Salary is per-role, not cached; sanitize_cached keeps company fields only.
+        return sanitize_cached(cached)
 
     if not search_is_configured():
         return _fallback_enrich(company, title)
@@ -125,18 +204,10 @@ def enrich_job(job: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(data, dict):
         data = {}
 
-    # Map AI response to DB fields. Ignore non-numeric ratings rather than
-    # persisting a value that later crashes scoring.
-    raw_rating = data.get("glassdoor_rating")
-    if raw_rating is not None:
-        with contextlib.suppress(TypeError, ValueError):
-            enrichment["company_glassdoor_rating"] = float(raw_rating)
-    if data.get("glassdoor_url"):
-        enrichment["company_glassdoor_url"] = data["glassdoor_url"]
-    if data.get("headcount_trend"):
-        enrichment["company_headcount_trend"] = data["headcount_trend"]
-    if data.get("recent_layoffs") is not None:
-        enrichment["company_recent_layoffs"] = data["recent_layoffs"]
+    # Map AI response to DB fields. The model read web-search snippets, so its
+    # output is untrusted: every value must have the expected type, or it is
+    # dropped rather than stored (and cached) where it could break scoring.
+    enrichment.update(_typed_company_fields(data))
 
     # Salary estimates — only apply if they look reasonable for the role
     # (not cached at company level; these are per-role estimates)
@@ -151,14 +222,7 @@ def enrich_job(job: dict[str, Any]) -> dict[str, Any]:
         enrichment["salary_estimated_max"] = int(sal_max)
 
     # Store extended intel as JSON in company_notes
-    extended = {}
-    for field in [
-        "employee_count", "funding_stage", "recent_funding", "headquarters",
-        "industry", "founded_year", "ceo", "competitors", "recent_news",
-        "company_summary", "culture_notes", "risk_flags",
-    ]:
-        if data.get(field):
-            extended[field] = data[field]
+    extended = typed_extended_intel(data)
 
     if extended:
         enrichment["company_notes"] = json.dumps(extended)
@@ -181,13 +245,13 @@ def _fallback_enrich(company: str, title: str) -> dict[str, Any]:
             f"industry (string). Only use your existing knowledge, be honest about uncertainty."
         )
         data = call_ai_json(prompt, max_tokens=512)
+        if not isinstance(data, dict):
+            return {}
         result = {}
-        if data.get("headcount_trend"):
-            result["company_headcount_trend"] = data["headcount_trend"]
-        extended = {}
-        for field in ["company_summary", "industry"]:
-            if data.get(field):
-                extended[field] = data[field]
+        trend = data.get("headcount_trend")
+        if isinstance(trend, str) and trend.strip().lower() in _TRENDS:
+            result["company_headcount_trend"] = trend.strip().lower()
+        extended = {k: v for k, v in typed_extended_intel(data).items() if k in ("company_summary", "industry")}
         if extended:
             result["company_notes"] = json.dumps(extended)
         return result

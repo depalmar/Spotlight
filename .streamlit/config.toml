@@ -9,6 +9,12 @@ font = "sans serif"
 # Loopback only: the dashboard has no login. To expose it on purpose, pass
 # --server.address (run.py and the start scripts read STREAMLIT_HOST) and read SECURITY.md first.
 address = "127.0.0.1"
+# DNS-rebinding guard: the dashboard's WebSocket is accepted only when the
+# browser reached it through one of these names (ports are ignored). A page on
+# evil.example that re-points its name at 127.0.0.1 is refused. app.py also
+# checks the Host header (plus SPOTLIGHT_ALLOWED_HOSTS) before it renders.
+# Needs Streamlit 1.61 or newer.
+allowedHosts = ["localhost", "127.0.0.1", "::1"]
 headless = true
 runOnSave = true
 

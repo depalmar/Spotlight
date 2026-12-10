@@ -3,6 +3,7 @@
   "name": "Spotlight",
   "version": "1.0.0",
   "description": "Save job postings to Spotlight with one click",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo7MkTBA/1lL4uWmWREnVSSiYsfLG+6H0jYCBY/JAN7D6s50+RsjMS3y8nyGXknBu2icPR2uOY2WBpjgG2oBw+BCrm1BfufVMPk6ypAxpDd1WBYWi+oYvCUitoMqzafyr9PbS2PU6NLK7vgiovhbdgcN+10ioyAi850J1ljtR41G7VQGq8M87kLO++HVMcbvG6yVfYYK8892Yxz9aJ+clOfz7cawVd18fhFPRHJvh42kx8B7LB3AKgkjxQLZ9Oji12WM9ovqWalcgfYAV526tk20j9zTMqIo8pn6y4KRmQa4JX6zgPKWCE7UTutBqZCMyX0p7snKiCscztKTreGEkvwIDAQAB",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
   "action": {

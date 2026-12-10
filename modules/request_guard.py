@@ -13,20 +13,47 @@ machine. Two browser attacks defeat "it only listens on localhost":
 
 import hmac
 import os
+import re
 from urllib.parse import urlsplit
 
 DEFAULT_ALLOWED_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
 
-# Endpoints the Chrome extension calls. Its origin (chrome-extension://<id>) is
-# accepted here and nowhere else, so an unrelated installed extension cannot
-# drive the rest of the API.
-EXTENSION_PATHS: frozenset[str] = frozenset({"/ingest", "/jobs", "/health"})
+# Endpoints the Chrome extension calls (it only POSTs /ingest; /health is a
+# harmless status check). Only the Spotlight extension's own origin is accepted,
+# and only here, so another installed extension can neither read data nor
+# queue paid ingests.
+EXTENSION_PATHS: frozenset[str] = frozenset({"/ingest", "/health"})
+
+# The ID Chrome gives the bundled extension: fixed by the public "key" in
+# extension/manifest.json (the ID is derived from that key). Other IDs, such as
+# a fork packed with a different key, are added with SPOTLIGHT_EXTENSION_IDS.
+DEFAULT_EXTENSION_IDS: frozenset[str] = frozenset({"pkikdlcabkanbbnobifogdhongbkmggg"})
+_EXTENSION_ID = re.compile(r"^[a-p]{32}$")
+
+# Fetch metadata for a top-level navigation (a link, a typed URL, a download).
+_NAVIGATION_DESTS: frozenset[str] = frozenset({"document", "empty"})
 
 SAFE_METHODS: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def _split_csv(value: str | None) -> list[str]:
     return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def load_extension_ids(env: str | None = None) -> frozenset[str]:
+    """The bundled extension's ID plus valid IDs from SPOTLIGHT_EXTENSION_IDS (comma-separated)."""
+    raw = os.getenv("SPOTLIGHT_EXTENSION_IDS", "") if env is None else env
+    extra = {item.lower() for item in _split_csv(raw) if _EXTENSION_ID.match(item.lower())}
+    return DEFAULT_EXTENSION_IDS | extra
+
+
+def extension_origins(ids: frozenset[str]) -> frozenset[str]:
+    return frozenset(f"chrome-extension://{ext_id}" for ext_id in ids)
+
+
+def extension_origin_regex(ids: frozenset[str]) -> str:
+    """CORS allow_origin_regex matching exactly these extension origins."""
+    return r"^chrome-extension://(?:" + "|".join(sorted(re.escape(i) for i in ids)) + r")$"
 
 
 def normalize_host(value: str | None) -> str | None:
@@ -109,6 +136,9 @@ def origin_verdict(
     scheme: str,
     allowed_origins: frozenset[str],
     sec_fetch_site: str | None = None,
+    sec_fetch_mode: str | None = None,
+    sec_fetch_dest: str | None = None,
+    allowed_extension_origins: frozenset[str] | None = None,
 ) -> str | None:
     """Why this request must be refused, or None when it may proceed.
 
@@ -125,26 +155,37 @@ def origin_verdict(
       client, all of which already run as the local user. As a second signal,
       Sec-Fetch-Site (also set by the browser, also unforgeable) must not say
       "cross-site".
-      A GET without Origin is a navigation, an <img>/<script> include, or a
-      non-browser client. A cross-site page cannot read such a response (the
-      same-origin policy, plus the Host allow-list against DNS rebinding), and
-      no GET handler spends money or changes data, so these pass. This is what
-      keeps download links (resume.docx) working.
+      A GET without Origin is a navigation, an <img>/<script>/no-cors include,
+      or a non-browser client. A cross-site page cannot read such a response,
+      but it can time it or watch load/error events (an XS-search oracle over
+      the job list). So when the browser says the request comes from another
+      site (Sec-Fetch-Site: cross-site or same-site), only a top-level
+      navigation passes (Sec-Fetch-Mode: navigate with Sec-Fetch-Dest:
+      document, or empty for a download), which is what keeps the résumé
+      download links working. Requests without Sec-Fetch-Site (curl, scripts,
+      the Streamlit server, old browsers) still pass.
 
     Origin present:
-      It must be one of the configured UI origins, or the API's own origin
-      (the request's scheme + validated Host: Swagger UI at /docs), or a
-      chrome-extension:// origin on the extension's own endpoints. "null" and
-      everything else is refused, including for GETs, so a foreign page gets
-      neither side effects nor a response body.
+      It must be one of the configured UI origins, the API's own origin when
+      the Host is a built-in loopback name (Swagger UI at /docs; an extra name
+      in SPOTLIGHT_ALLOWED_HOSTS does not make its origin trusted), or the
+      Spotlight extension's own origin on the extension's endpoints. "null"
+      and everything else is refused, including for GETs, so a foreign page
+      gets neither side effects nor a response body.
     """
     method = method.upper()
     if method == "OPTIONS":
         # CORS preflight: never reaches a handler; CORSMiddleware answers it.
         return None
     if origin is None:
-        if method not in SAFE_METHODS and (sec_fetch_site or "").strip().lower() == "cross-site":
-            return "cross-site request"
+        site = (sec_fetch_site or "").strip().lower()
+        if method not in SAFE_METHODS:
+            return "cross-site request" if site == "cross-site" else None
+        if site in ("cross-site", "same-site"):
+            mode = (sec_fetch_mode or "").strip().lower()
+            dest = (sec_fetch_dest or "").strip().lower()
+            if not (mode == "navigate" and dest in _NAVIGATION_DESTS):
+                return "cross-site subresource request"
         return None
     if method in ("GET", "HEAD") and path == "/health":
         return None  # no user data
@@ -153,9 +194,12 @@ def origin_verdict(
         return "origin not allowed"
     if normalized in allowed_origins:
         return None
-    host = (host_header or "").strip().lower()
-    if host and normalized == f"{scheme}://{host}":
+    host = normalize_host(host_header)
+    raw_host = (host_header or "").strip().lower()
+    if host in DEFAULT_ALLOWED_HOSTS and normalized == f"{scheme}://{raw_host}":
         return None
-    if normalized.startswith("chrome-extension://") and path in EXTENSION_PATHS:
+    if allowed_extension_origins is None:
+        allowed_extension_origins = extension_origins(DEFAULT_EXTENSION_IDS)
+    if normalized in allowed_extension_origins and path in EXTENSION_PATHS:
         return None
     return "origin not allowed"
