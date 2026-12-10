@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch } from 'lucide-react';
+import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
 import WorkArrangement from '../components/WorkArrangement';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
@@ -34,7 +34,7 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';
 const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html).__html) });
 
-const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob, onOpenFiles }) => {
   const [job, setJob] = useState(initialJob);
   const [activeTab, setActiveTab] = useState('description');
   const tabRefs = useRef({});
@@ -240,6 +240,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     onPractise && { key: 'practise', label: 'Practise interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
+    onOpenFiles && { key: 'documents', label: 'Documents', icon: FolderOpen, onSelect: () => onOpenFiles(job) },
     job.url && { key: 'open', label: 'Open posting', icon: ExternalLink, onSelect: () => openExternal(job.url) },
     { key: 'not-interested', label: 'Not interested', icon: EyeOff, separated: true, onSelect: () => removeJob('not-interested') },
     { key: 'delete', label: 'Delete', icon: Trash2, destructive: true, onSelect: () => removeJob('delete') },

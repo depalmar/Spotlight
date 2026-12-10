@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks } from 'lucide-react';
+import { LayoutDashboard, BarChart3, MessageSquare, Settings, AlertTriangle, AlertCircle, ListChecks, FolderOpen } from 'lucide-react';
 import { ErrorBoundary, Button } from './components/ui';
 import { API_BASE, api, toast } from './lib';
 import { errorText } from './errors';
@@ -16,6 +16,7 @@ import JobDetailView from './views/JobDetailView';
 import AnalyticsView from './views/AnalyticsView';
 import ChatView from './views/ChatView';
 import SettingsView from './views/SettingsView';
+import FilesView from './views/FilesView';
 import OnboardingView from './views/OnboardingView';
 
 const SETUP_STEPS = ONBOARDING_FLAGS.length;
@@ -44,6 +45,8 @@ export default function App() {
   const [pendingNav, setPendingNav] = useState(null);
   // A job page asked for interview practice: Chat starts it when it opens.
   const [practiceRequest, setPracticeRequest] = useState(null);
+  // A job page's "Documents" link: Files opens filtered to that job.
+  const [filesJob, setFilesJob] = useState(null);
   // The "This week" card asked for a weekly check-in: Chat starts it when it opens.
   const [checkInRequest, setCheckInRequest] = useState(null);
   // Weekly goals wait for the first job list, so an empty first render is not tracked.
@@ -132,6 +135,7 @@ export default function App() {
 
   const handleNavigate = (view) => guarded(() => {
     setDashboardInitialView(undefined);
+    setFilesJob(null);
     goTo(view);
   });
 
@@ -161,6 +165,11 @@ export default function App() {
     goTo('chat');
   };
   const clearPracticeRequest = useCallback(() => setPracticeRequest(null), []);
+
+  const openFiles = (job) => guarded(() => {
+    setFilesJob(job && job.id != null ? { id: job.id, title: job.title || '', company: job.company || '' } : null);
+    goTo('files');
+  });
 
   const startCheckIn = () => guarded(() => {
     setCheckInRequest({ key: Date.now() });
@@ -225,6 +234,7 @@ export default function App() {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: followUpsDue, badgeLabel: `${followUpsDue} follow-up${followUpsDue === 1 ? '' : 's'} due` },
+    { id: 'files', label: 'Files', icon: FolderOpen },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'chat', label: 'Chat', icon: MessageSquare },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -341,7 +351,8 @@ export default function App() {
             />
           )}
           {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} weekly={weekly} onCheckIn={startCheckIn} />}
-          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} />}
+          {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} onOpenFiles={openFiles} />}
+          {currentView === 'files' && <FilesView key={filesJob?.id ?? 'all'} initialJob={filesJob} onOpenJob={openJobById} onRefresh={fetchDashboardData} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
           {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} jobs={jobs} onRankingChanged={fetchDashboardData} />}
           {currentView === 'chat' && <ChatView onOpenJob={openJobById} jobs={jobs} practiceRequest={practiceRequest} onPracticeHandled={clearPracticeRequest} weekly={weekly} checkInRequest={checkInRequest} onCheckInHandled={clearCheckInRequest} />}
