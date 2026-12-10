@@ -29,6 +29,7 @@ const NAV_HUES = {
   dashboard: { icon: 'text-nav-dashboard', soft: 'bg-nav-dashboard/12', solid: 'bg-nav-dashboard' },
   files: { icon: 'text-nav-files', soft: 'bg-nav-files/12', solid: 'bg-nav-files' },
   analytics: { icon: 'text-nav-analytics', soft: 'bg-nav-analytics/12', solid: 'bg-nav-analytics' },
+  career: { icon: 'text-nav-career', soft: 'bg-nav-career/12', solid: 'bg-nav-career' },
   chat: { icon: 'text-nav-chat', soft: 'bg-nav-chat/12', solid: 'bg-nav-chat' },
   settings: { icon: 'text-nav-settings', soft: 'bg-nav-settings/12', solid: 'bg-nav-settings' },
   setup: { icon: 'text-nav-setup', soft: 'bg-nav-setup/12', solid: 'bg-nav-setup' },

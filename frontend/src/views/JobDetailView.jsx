@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen, CheckCircle2, X } from 'lucide-react';
+import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen, CheckCircle2, X, HandCoins, Route } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
 import WorkArrangement from '../components/WorkArrangement';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
@@ -13,6 +13,9 @@ import FollowUpPopover from '../components/job/FollowUpPopover';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
 import AiExposure from '../components/job/AiExposure';
+import NegotiationPractice from '../components/job/NegotiationPractice';
+import PayCard from '../components/comp/PayCard';
+import { requestCareerTarget } from '../careerPath';
 import CompanyIntel from '../components/job/CompanyIntel';
 import DocumentsPanel from '../components/job/DocumentsPanel';
 import { downloadHref, jobDocuments, readyText } from '../components/job/jobDocuments';
@@ -39,7 +42,7 @@ const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focu
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';
 const sanitizedDescription = (html) => ({ __html: demoteHeadings(cleanHtml(html).__html) });
 
-const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob, onOpenFiles }) => {
+const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisional = false, onPractise, onOpenJob, onOpenFiles, onPlanPath }) => {
   const [job, setJob] = useState(initialJob);
   // A lesson in Chat links to its debrief: the page then opens on Interview prep.
   const [activeTab, setActiveTab] = useState(() => (peekDebriefOpen(initialJob.id) != null ? 'prep' : 'description'));
@@ -59,6 +62,13 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
   const [docsState, setDocsState] = useState({ jobId: null, list: null });
   // After a successful tailor or cover-letter run: { kind } for the "ready" strip.
   const [docNotice, setDocNotice] = useState(null);
+  const [negotiating, setNegotiating] = useState(false);
+  const negotiateRef = useRef(null);
+  // Closing the practice panel puts focus back on the button that opens it (Offer stage).
+  const closeNegotiation = () => {
+    setNegotiating(false);
+    setTimeout(() => negotiateRef.current?.focus(), 0);
+  };
 
   const [editingNotes, setEditingNotes] = useState(false);
   const refreshJob = async () => {
@@ -257,12 +267,16 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     if (ok) setShowFollowUpPrompt(false);
   };
 
-  const primaryAction = { saved: 'tailor', applied: 'followup', screen: 'followup', interview: 'prep' }[status] || null;
+  const primaryAction = { saved: 'tailor', applied: 'followup', screen: 'followup', interview: 'prep', offer: 'negotiate' }[status] || null;
+  // The kind of role in this job, as a Career path target (read once by that view).
+  const planPath = () => { requestCareerTarget(job); onPlanPath(job); };
   const moreItems = [
     primaryAction !== 'tailor' && { key: 'tailor', label: tailoring ? 'Tailoring…' : 'Tailor résumé', icon: FileText, busy: tailoring, onSelect: handleTailor },
     { key: 'cover', label: generatingCover ? 'Writing…' : 'Cover letter', icon: FileText, busy: generatingCover, onSelect: handleCoverLetter },
     primaryAction !== 'prep' && { key: 'prep', label: 'Interview prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
     onPractise && { key: 'practise', label: 'Practice interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
+    primaryAction !== 'negotiate' && { key: 'negotiate', label: 'Negotiation practice', icon: HandCoins, onSelect: () => setNegotiating(true) },
+    onPlanPath && { key: 'career', label: 'Plan a path to this kind of role', icon: Route, onSelect: planPath },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
     job.cover_letter_path && { key: 'cover-docx', label: 'Download cover letter (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/cover-letter.docx`, download: true },
     onOpenFiles && { key: 'documents', label: 'Show in Files', icon: FolderOpen, onSelect: () => onOpenFiles(job) },
@@ -436,6 +450,11 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                   {generatingPrep ? 'Generating…' : 'Interview prep'}
                 </Button>
               )}
+              {primaryAction === 'negotiate' && (
+                <Button ref={negotiateRef} className="min-h-11" onClick={() => setNegotiating(true)} aria-expanded={negotiating}>
+                  <HandCoins size={16} aria-hidden="true" /> Practice negotiation
+                </Button>
+              )}
               <ActionMenu label="More" items={moreItems} />
             </div>
           </div>
@@ -481,6 +500,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
               </span>
             </div>
           )}
+          {negotiating && <NegotiationPractice key={job.id} job={job} onClose={closeNegotiation} />}
         </div>
       </div>
 
@@ -548,6 +568,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
           </div>
         );
       })()}
+
+      <PayCard variant="job" jobId={job.id} key={`pay-${job.id}`} />
 
       <AiExposure
         job={job}
