@@ -236,6 +236,22 @@ export function shapeTimeline(jobs) {
 }
 
 // Scored jobs with any pay figure: [{ title, company, score, comp }] (comp in $K).
+// One short line on why a job fits, for job lists: the first sentence of the AI
+// fit analysis, else its top matching skills. '' when the job has neither.
+export function fitSummary(job, maxLen = 180) {
+  const rf = job?.score_breakdown?.role_fit;
+  const rationale = typeof rf?.rationale === 'string' ? rf.rationale.replace(/\s+/g, ' ').trim() : '';
+  if (rationale) {
+    // A sentence ends at . ! or ? followed by a space (so "3.5" and "e.g.," don't cut it).
+    const first = rationale.match(/^.*?[.!?](?=\s|$)/)?.[0] || rationale;
+    return first.length > maxLen ? `${first.slice(0, maxLen - 1).trimEnd()}…` : first;
+  }
+  const skills = Array.isArray(rf?.matching_skills)
+    ? rf.matching_skills.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
+    : [];
+  return skills.length ? `Matches ${skills.join(', ')}` : '';
+}
+
 export function shapeScatter(jobs) {
   if (!Array.isArray(jobs)) return [];
   return jobs
@@ -250,6 +266,7 @@ export function shapeScatter(jobs) {
         comp: Math.round(comp / 1000), remote: String(j.remote_policy || 'unknown').toLowerCase(),
         status: String(j.status || 'saved').toLowerCase(),
         lo: lo ? Math.round(lo / 1000) : null, hi: hi ? Math.round(hi / 1000) : null,
+        summary: fitSummary(j),
       };
     });
 }
@@ -271,7 +288,7 @@ export function groupScatter(points, xKey = 'score') {
       groups.set(key, g);
     }
     g.count += 1;
-    g.jobs.push({ id: p.id, title: p.title, company: p.company, total: p.score, roleFit: p.roleFit, comp: p.comp, lo: p.lo ?? null, hi: p.hi ?? null, remote: p.remote, status: p.status });
+    g.jobs.push({ id: p.id, title: p.title, company: p.company, total: p.score, roleFit: p.roleFit, comp: p.comp, lo: p.lo ?? null, hi: p.hi ?? null, remote: p.remote, status: p.status, summary: p.summary || '' });
     if (p.lo != null) g.lo = g.lo == null ? p.lo : Math.min(g.lo, p.lo);
     if (p.hi != null) g.hi = g.hi == null ? p.hi : Math.max(g.hi, p.hi);
   }
