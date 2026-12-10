@@ -9,6 +9,9 @@ import {
 } from '../jobFilters';
 import { aiRiskOf, DEFAULT_RANKING, describeRanking } from '../ranking';
 import {
+  arrangementOf, knownArrangement, rememberArrangement, remoteFilterDefault, saveRemoteFilterChoice,
+} from '../workArrangement';
+import {
   changeStatus, deleteJobs, followUpInDays, patchJob, rescoreJob, restoreStatus, setArchived, waitForNewJob,
 } from '../jobActions';
 import { errorText, toastError } from '../errors';
@@ -86,7 +89,26 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
   const [companyFilter, setCompanyFilter] = useState([]);
   const [sortBy, setSortBy] = useState(DEFAULT_SORT);
   const [sortSalary, setSortSalary] = useState(false);
-  const [remoteOnly, setRemoteOnly] = useState(false);
+  // "Remote only" starts on when the profile's work arrangement is Remote only.
+  const [arrangement, setArrangement] = useState(knownArrangement);
+  const [remoteOnly, setRemoteOnlyState] = useState(() => remoteFilterDefault(knownArrangement()));
+  const remoteTouched = useRef(false);
+  const setRemoteOnly = (on) => {
+    remoteTouched.current = true;
+    setRemoteOnlyState(on);
+    saveRemoteFilterChoice(arrangement, on);
+  };
+  useEffect(() => {
+    let live = true;
+    api('/api/settings/profile').then((profile) => {
+      if (!live || !profile) return;
+      const next = arrangementOf(profile);
+      rememberArrangement(next);
+      setArrangement(next);
+      if (!remoteTouched.current) setRemoteOnlyState(remoteFilterDefault(next));
+    }).catch(() => { /* keep the default filter */ });
+    return () => { live = false; };
+  }, []);
   const [view, setView] = useState(isSavedView(initialView) ? initialView : 'all');
   const [layout, setLayout] = useState(readLayout);
   const [polling, setPolling] = useState(false);

@@ -86,8 +86,9 @@ class TestAtsEndpoints:
 
     def test_job_report_reflects_accepted_overrides(self, client, job_id):
         before = client.get(f"/api/jobs/{job_id}/ats").json()
-        _put(client, job_id, {"experience_index": 0, "bullet_index": 0,
-                              "text": "Led the backend team running Kubernetes microservices for [N users]."})
+        # A row saved before accepted wording had to be bracket-free (PUT now refuses brackets).
+        db.set_resume_override(job_id, 0, 0, "Led the backend team running Kubernetes microservices for [N users].",
+                               MASTER["experience"][0]["bullets"][0])
         after = client.get(f"/api/jobs/{job_id}/ats").json()
         assert "Kubernetes" in after["keyword_coverage"]["matched"]
         assert after["keyword_coverage"]["pct"] > before["keyword_coverage"]["pct"]
@@ -150,12 +151,12 @@ class TestOverridesEndpoints:
     def test_put_get_delete_roundtrip(self, client, job_id, master_path):
         res = _put(client, job_id,
                    {"experience_index": 0, "bullet_index": 0, "text": "  Led the backend\n team. "},
-                   {"experience_index": 1, "bullet_index": 0, "text": "Automated CI/CD with Terraform for [N] services."})
+                   {"experience_index": 1, "bullet_index": 0, "text": "Automated CI/CD with Terraform for 12 services."})
         assert res.status_code == 200
         items = res.json()["overrides"]
         assert [(i["experience_index"], i["bullet_index"], i["text"], i["needs_metric"], i["stale"]) for i in items] == [
             (0, 0, "Led the backend team.", False, False),
-            (1, 0, "Automated CI/CD with Terraform for [N] services.", True, False),
+            (1, 0, "Automated CI/CD with Terraform for 12 services.", False, False),
         ]
         assert items[0]["original"] == MASTER["experience"][0]["bullets"][0]
         assert client.get(f"/api/jobs/{job_id}/resume-overrides").json()["overrides"] == items
@@ -164,6 +165,25 @@ class TestOverridesEndpoints:
         assert [i["experience_index"] for i in res.json()["overrides"]] == [1]
         # the master résumé file is never written
         assert json.loads(master_path.read_text(encoding="utf-8")) == MASTER
+
+    @pytest.mark.parametrize("text", [
+        "Automated CI/CD with Terraform for [N] services.", "Cut deploy time by [X%", "Cut deploy time by 20%]",
+    ])
+    def test_brackets_are_refused_and_nothing_is_stored(self, client, job_id, text):
+        res = _put(client, job_id,
+                   {"experience_index": 0, "bullet_index": 0, "text": "Led the backend team."},
+                   {"experience_index": 1, "bullet_index": 0, "text": text})
+        assert res.status_code == 422
+        assert "placeholder" in res.json()["detail"]
+        assert db.get_resume_overrides(job_id) == []
+
+    def test_legacy_placeholder_row_is_flagged(self, client, job_id):
+        db.set_resume_override(job_id, 1, 0, "Automated CI/CD with Terraform for [N] services.",
+                               MASTER["experience"][1]["bullets"][0])
+        item = client.get(f"/api/jobs/{job_id}/resume-overrides").json()["overrides"][0]
+        assert item["needs_metric"] is True
+        # Undo (empty text) still clears it.
+        assert _put(client, job_id, {"experience_index": 1, "bullet_index": 0, "text": ""}).json() == {"overrides": []}
 
     def test_overrides_are_per_job(self, client, job_id):
         other = db.create_job(title="X", company="Y", url="https://example.com/jobs/ats-2")
@@ -218,7 +238,8 @@ class TestDocxExport:
         assert not doc.tables
 
     def test_placeholder_blocks_export_and_lists_bullets(self, client, job_id):
-        _put(client, job_id, {"experience_index": 1, "bullet_index": 0, "text": "Cut deploy time by [X%] with Terraform."})
+        # Rows saved before PUT refused brackets can still hold a placeholder.
+        db.set_resume_override(job_id, 1, 0, "Cut deploy time by [X%] with Terraform.", MASTER["experience"][1]["bullets"][0])
         res = client.get(f"/api/jobs/{job_id}/ats-resume.docx")
         assert res.status_code == 409
         detail = res.json()["detail"]

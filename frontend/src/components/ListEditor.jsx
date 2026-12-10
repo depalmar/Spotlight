@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { moveItem, removeAt, replaceAt } from '../resumeForm';
 import { ICON_BTN_CLS, INPUT_CLS, SMALL_BTN_CLS } from './settings/settingsApi';
+import FieldHint from './FieldHint';
 
 // Editable list of strings: one labelled input per row, add / remove, and
 // optional move up / down buttons. Blank rows are the caller's to drop on save.
@@ -15,7 +16,7 @@ export default function ListEditor({
   return (
     <fieldset className="min-w-0">
       <legend className="block text-sm font-medium text-ink-soft mb-1.5">{legend}</legend>
-      {hint && <p className="text-xs text-ink-2 mb-2">{hint}</p>}
+      <FieldHint className="mb-2">{hint}</FieldHint>
       {rows.length === 0 && <p className="text-sm text-ink-2 mb-2">{emptyText}</p>}
       <ol className="space-y-2">
         {rows.map((value, i) => (

@@ -688,6 +688,40 @@ def api_generate_interview_prep(job_id: int) -> dict[str, Any]:
         raise _server_error(e) from e
 
 
+@app.get("/api/jobs/{job_id}/interview-prep.docx")
+def api_interview_prep_docx(job_id: int) -> FileResponse:
+    """The job's interview prep notes as a .docx (no AI call).
+
+    Built in a temporary folder and removed after sending, like the ATS résumé
+    export; the file name comes from the job id only.
+    """
+    import tempfile
+
+    from starlette.background import BackgroundTask
+
+    from api_resume import _cleanup
+    from modules.notes_docx import notes_to_docx
+
+    job = db.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    notes = job.get("interview_notes") or ""
+    if not notes.strip():
+        raise HTTPException(status_code=404, detail="No interview prep yet. Generate questions first.")
+    title = " at ".join(p for p in (str(job.get("title") or "").strip(), str(job.get("company") or "").strip()) if p)
+    try:
+        out_path = str(Path(tempfile.mkdtemp(prefix="spotlight-prep-")) / "interview-prep.docx")
+        notes_to_docx(notes, out_path, title=f"Interview prep: {title}" if title else "Interview prep")
+    except Exception as e:
+        raise _server_error(e) from e
+    return FileResponse(
+        out_path,
+        filename=f"interview-prep-{job_id}.docx",
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        background=BackgroundTask(_cleanup, out_path),
+    )
+
+
 class PracticeMessage(BaseModel):
     """One turn of a mock interview, as kept in the browser."""
 
@@ -1749,6 +1783,9 @@ class ProfileRequest(BaseModel):
     # Optional: AI role-fit criteria + weights. Omitted => keep the saved value;
     # [] => remove it (scorer falls back to its generic default criteria).
     role_fit_criteria: list[RoleFitCriterion] | None = Field(default=None, max_length=12)
+    # Optional: how the candidate wants to work (moves the remote score; see
+    # scorer._score_remote). Omitted => keep the saved value.
+    work_arrangement: Literal["remote_only", "remote_or_hybrid", "any"] | None = None
 
 
 # POST, not GET: this makes a paid AI call, so it must not be triggerable by a
@@ -2135,8 +2172,22 @@ async def api_get_profile() -> dict[str, Any]:
     except Exception:
         return {"core_skills": [], "target_titles": [], "preferred_regions": [], "preferred_companies": []}
 
+def _remote_inputs(profile: dict[str, Any]) -> tuple[str, list[str]]:
+    """The profile fields the remote score depends on (arrangement, regions)."""
+    from modules.scorer import work_arrangement
+
+    regions = profile.get("preferred_regions")
+    if not isinstance(regions, list):
+        regions = []
+    return work_arrangement(profile), [r.strip().lower() for r in regions if isinstance(r, str)]
+
+
 @app.put("/api/settings/profile")
-async def api_put_profile(profile: ProfileRequest):
+def api_put_profile(profile: ProfileRequest) -> dict[str, Any]:
+    """Save the profile (merged into the file). When the work arrangement or the
+    preferred regions change, every job's remote score moves, so all jobs are
+    re-scored WITHOUT AI (stored role fit and factor scores are reused);
+    ``rescored`` says how many totals changed."""
     import json
     # Merge into the existing file so fields the UI doesn't edit (ai_ml_skills,
     # leadership, certifications, ...) are preserved.
@@ -2146,8 +2197,10 @@ async def api_put_profile(profile: ProfileRequest):
             loaded = json.load(f)
         if isinstance(loaded, dict):
             existing = loaded
-    updates = profile.model_dump(exclude={"role_fit_criteria"})
+    updates = profile.model_dump(exclude={"role_fit_criteria", "work_arrangement"})
     merged = {**existing, **updates}
+    if profile.work_arrangement is not None:
+        merged["work_arrangement"] = profile.work_arrangement
     if profile.role_fit_criteria is not None:
         criteria = [
             {"criterion": c.criterion.strip(), "weight": int(c.weight) if c.weight.is_integer() else c.weight}
@@ -2164,7 +2217,12 @@ async def api_put_profile(profile: ProfileRequest):
     with contextlib.suppress(Exception):
         from modules.scorer import _load_candidate_profile
         _load_candidate_profile.cache_clear()
-    return {"status": "ok"}
+    rescored = 0
+    if _remote_inputs(merged) != _remote_inputs(existing):
+        from api_ranking import rescore_all_without_ai
+
+        rescored = rescore_all_without_ai(ranking.load_config())
+    return {"status": "ok", "rescored": rescored}
 
 @app.get("/api/settings/search")
 async def api_get_search():

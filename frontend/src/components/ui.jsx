@@ -3,6 +3,7 @@ import { meterStep, meterFillClass, meterWidthPct } from '../meter';
 import { createPortal } from 'react-dom';
 import { ChevronDown, AlertCircle, Check, Info, Loader2 } from 'lucide-react';
 import { API_BASE } from '../lib';
+import FieldHint from './FieldHint';
 
 // ===========================================================================
 // Design-system primitives (Phase 0 — the calm direction).
@@ -84,10 +85,10 @@ export const Field = ({
       {label && <label className="block text-sm font-medium text-ink-soft mb-1.5">{label}</label>}
       {control}
       {error ? (
-        <p className="text-xs text-danger mt-1.5">{error}</p>
-      ) : hint ? (
-        <p className="text-xs text-ink-2 mt-1.5">{hint}</p>
-      ) : null}
+        <FieldHint tone="error" className="mt-1.5">{error}</FieldHint>
+      ) : (
+        <FieldHint className="mt-1.5">{hint}</FieldHint>
+      )}
     </div>
   );
 };

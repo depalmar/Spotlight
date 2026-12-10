@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import { HINT_CLS, INPUT_CLS, LABEL_CLS } from './settingsApi';
+import { INPUT_CLS, LABEL_CLS } from './settingsApi';
+import FieldHint from '../FieldHint';
 
 // Labelled input / textarea / select with the label wired to the control,
 // the hint as its description and the error announced.
@@ -20,8 +21,8 @@ export function TextField({ label, hint, error, as = 'input', className = '', co
       >
         {children}
       </Control>
-      {hint && <p id={`${id}-hint`} className={HINT_CLS}>{hint}</p>}
-      {error && <p id={`${id}-err`} role="alert" className="text-xs text-danger mt-1.5">{error}</p>}
+      <FieldHint id={`${id}-hint`} className="mt-1.5">{hint}</FieldHint>
+      {error && <FieldHint id={`${id}-err`} role="alert" tone="error" className="mt-1.5">{error}</FieldHint>}
     </div>
   );
 }

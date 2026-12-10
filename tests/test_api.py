@@ -696,6 +696,82 @@ class TestProfileRoleFitCriteria:
         assert resp.status_code == 422
 
 
+class TestProfileWorkArrangement:
+    """``work_arrangement`` in the profile, and the no-AI re-score when it changes."""
+
+    @pytest.fixture
+    def profile_path(self, tmp_path):
+        import json
+
+        import modules.scorer as scorer
+
+        path = tmp_path / "p.json"
+        path.write_text(json.dumps({"core_skills": ["Python"], "preferred_regions": ["boston"]}))
+        # The scorer reads the same file in production; point both at the temp copy.
+        with patch("api.CANDIDATE_PROFILE_PATH", path), patch("modules.scorer.CANDIDATE_PROFILE_PATH", path):
+            scorer._load_candidate_profile.cache_clear()
+            yield path
+        scorer._load_candidate_profile.cache_clear()
+
+    @staticmethod
+    def _job(policy, location="Boston, MA"):
+        import db
+        breakdown = {"role_fit": {"score": 80.0, "ai_scored": True, "rationale": "Good."}}
+        return db.create_job(title=f"{policy} job", company="Acme", url=f"https://example.com/{policy}",
+                             remote_policy=policy, location=location, score_role_fit=80.0,
+                             score_breakdown=breakdown)
+
+    def test_round_trip_and_omitted_keeps_saved(self, client, profile_path):
+        body = {"core_skills": ["Python"], "preferred_regions": ["boston"], "work_arrangement": "remote_only"}
+        assert client.put("/api/settings/profile", json=body).status_code == 200
+        assert client.get("/api/settings/profile").json()["work_arrangement"] == "remote_only"
+        client.put("/api/settings/profile", json={"core_skills": ["Go"], "preferred_regions": ["boston"]})
+        got = client.get("/api/settings/profile").json()
+        assert got["work_arrangement"] == "remote_only"
+        assert got["core_skills"] == ["Go"]
+
+    @pytest.mark.parametrize("value", ["onsite_only", "", "REMOTE_ONLY", 1])
+    def test_invalid_value_is_422_and_nothing_is_written(self, client, profile_path, value):
+        before = profile_path.read_text()
+        resp = client.put("/api/settings/profile", json={"work_arrangement": value})
+        assert resp.status_code == 422
+        assert profile_path.read_text() == before
+
+    def test_change_rescores_every_job_without_ai(self, client, profile_path):
+        import db
+        hybrid, onsite, remote = self._job("hybrid"), self._job("onsite"), self._job("remote")
+        with patch("modules.ai_client.call_ai", side_effect=AssertionError("no AI")), \
+             patch("modules.ai_client.call_ai_json", side_effect=AssertionError("no AI")):
+            resp = client.put("/api/settings/profile", json={
+                "core_skills": ["Python"], "preferred_regions": ["boston"], "work_arrangement": "remote_only"})
+            assert resp.status_code == 200
+            assert resp.json()["rescored"] >= 2
+            assert db.get_job(hybrid)["score_remote"] == 15.0
+            assert db.get_job(onsite)["score_remote"] == 0.0
+            assert db.get_job(remote)["score_remote"] == 100.0
+            # the stored role fit is reused, never recomputed
+            assert db.get_job(hybrid)["score_role_fit"] == 80.0
+
+            client.put("/api/settings/profile", json={
+                "core_skills": ["Python"], "preferred_regions": ["boston"], "work_arrangement": "any"})
+            assert db.get_job(hybrid)["score_remote"] == 85.0
+            assert db.get_job(onsite)["score_remote"] == 80.0
+
+    def test_region_change_rescores_too(self, client, profile_path):
+        import db
+        onsite = self._job("onsite", "Austin, TX")
+        resp = client.put("/api/settings/profile", json={"preferred_regions": ["boston", "Austin"]})
+        assert resp.json()["rescored"] >= 1
+        assert db.get_job(onsite)["score_remote"] == 40.0
+
+    def test_no_rescore_when_remote_inputs_are_unchanged(self, client, profile_path):
+        self._job("hybrid")
+        with patch("api_ranking.rescore_all_without_ai") as rescore:
+            resp = client.put("/api/settings/profile", json={"core_skills": ["Go"], "preferred_regions": ["Boston "]})
+        assert resp.json() == {"status": "ok", "rescored": 0}
+        rescore.assert_not_called()
+
+
 class TestUnscoredJobsExcludedFromAnalytics:
     """Fallback totals (AI scoring failed) must not count as real match scores."""
 

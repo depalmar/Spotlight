@@ -85,10 +85,20 @@ class TestValidator:
 
     def test_placeholder_sets_needs_metric(self):
         out = validate_suggestion(
-            _s(0, 2, "Resolved [N] customer escalations per week, improving satisfaction by [X%].", needs_metric=False),
+            _s(0, 2, "Resolved customer escalations, improving satisfaction by [X%].", needs_metric=False),
             RESUME, JOB,
         )
         assert out and out["needs_metric"] is True
+
+    def test_more_than_one_placeholder_is_dropped(self):
+        two = _s(0, 2, "Resolved [N] customer escalations per week, improving satisfaction by [X%].")
+        assert validate_suggestion(two, RESUME, JOB) is None
+
+    def test_impact_wording_without_a_number_is_kept(self):
+        out = validate_suggestion(
+            _s(0, 2, "Resolved customer escalations quickly, measurably improving satisfaction."), RESUME, JOB,
+        )
+        assert out and out["needs_metric"] is False
 
     def test_digits_inside_a_placeholder_are_allowed_outside_are_not(self):
         assert validate_suggestion(_s(0, 2, "Resolved [10-20] customer escalations weekly."), RESUME, JOB)
@@ -148,6 +158,10 @@ class TestSuggestBulletRewrites:
         # the app's rules come after the reference block
         assert system.index(resume_skills.GUIDANCE_END) < system.index("APPLICATION RULES")
         assert "NEVER invent facts" in system and "[X%]" in system and "needs_metric" in system
+        # impact wording first; a placeholder only when the number is the point, never two
+        assert "Prefer wording that conveys impact without a number" in system
+        assert "whole point of the bullet" in system and "Never more than one placeholder" in system
+        assert "At most two placeholders" not in system
 
     def test_tech_guidance_only_for_technical_jobs(self):
         job = {"title": "Office Manager", "company": "X", "description_raw": "Manage the office."}

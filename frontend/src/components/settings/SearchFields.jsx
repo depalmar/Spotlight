@@ -43,7 +43,7 @@ export function CompaniesField({ companies, onChange }) {
           {busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Zap size={13} aria-hidden="true" />}
           {busy ? 'Researching…' : 'Suggest companies'}
         </button>
-        <span className="ml-2 text-xs text-ink-2">Uses your saved profile and an AI call.</span>
+        <span className="ml-2 text-sm leading-relaxed text-ink-2">Uses your saved profile and an AI call.</span>
       </div>
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       <div role="status">

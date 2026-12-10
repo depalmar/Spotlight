@@ -1,40 +1,104 @@
 """Tests for modules/scorer.py — scoring logic."""
 from unittest.mock import patch
 
+import pytest
+
 import config
 from modules.scorer import (
+    DEFAULT_WORK_ARRANGEMENT,
     _score_comp,
     _score_company,
     _score_remote,
     _validate_role_fit_result,
+    work_arrangement,
 )
 
 
+def _profile(**fields):
+    return patch("modules.scorer._load_candidate_profile", return_value=fields)
+
+
 class TestScoreRemote:
+    """Default arrangement (remote or hybrid): the scores from before the setting existed."""
+
     def test_remote_is_100(self):
-        assert _score_remote("remote") == 100.0
+        with _profile():
+            assert _score_remote("remote") == 100.0
 
     def test_hybrid_is_60(self):
-        assert _score_remote("hybrid") == 60.0
+        with _profile(preferred_regions=["boston"]):
+            assert _score_remote("hybrid") == 60.0
+            assert _score_remote("hybrid", "Boston, MA") == 60.0
 
     def test_onsite_no_location_is_25(self):
-        assert _score_remote("onsite", None) == 25.0
+        with _profile():
+            assert _score_remote("onsite", None) == 25.0
 
     def test_onsite_preferred_region(self):
-        with patch("modules.scorer._load_candidate_profile") as mock:
-            mock.return_value = {"preferred_regions": ["boston", "ma"]}
-            score = _score_remote("onsite", "Boston, MA")
-            assert score == 40.0
+        with _profile(preferred_regions=["boston", "ma"]):
+            assert _score_remote("onsite", "Boston, MA") == 40.0
 
     def test_onsite_non_preferred_is_10(self):
-        with patch("modules.scorer._load_candidate_profile") as mock:
-            mock.return_value = {"preferred_regions": ["boston"]}
-            score = _score_remote("onsite", "San Francisco, CA")
-            assert score == 10.0
+        with _profile(preferred_regions=["boston"]):
+            assert _score_remote("onsite", "San Francisco, CA") == 10.0
 
     def test_unknown_is_50(self):
-        assert _score_remote("unknown") == 50.0
-        assert _score_remote("") == 50.0
+        with _profile():
+            assert _score_remote("unknown") == 50.0
+            assert _score_remote("") == 50.0
+
+    def test_region_match_ignores_case(self):
+        # Regions typed in Settings keep their capitals; locations are matched case-insensitively.
+        with _profile(preferred_regions=["New York", " "]):
+            assert _score_remote("onsite", "new york, ny") == 40.0
+
+    def test_explicit_default_matches_missing_field(self):
+        with _profile(work_arrangement="remote_or_hybrid", preferred_regions=["boston"]):
+            assert [_score_remote(p, "Boston") for p in ("remote", "hybrid", "onsite")] == [100.0, 60.0, 40.0]
+
+
+class TestWorkArrangement:
+    @pytest.mark.parametrize(("location", "regions"), [("Boston, MA", ["boston"]), ("Austin, TX", ["boston"]), (None, [])])
+    def test_remote_only_scores_hybrid_15_and_onsite_0_anywhere(self, location, regions):
+        with _profile(work_arrangement="remote_only", preferred_regions=regions):
+            assert _score_remote("remote", location) == 100.0
+            assert _score_remote("hybrid", location) == 15.0
+            assert _score_remote("onsite", location) == 0.0
+            assert _score_remote("unknown", location) == 50.0
+
+    def test_any_lifts_hybrid_and_onsite_in_a_preferred_region(self):
+        with _profile(work_arrangement="any", preferred_regions=["boston"]):
+            assert _score_remote("hybrid", "Boston, MA") == 85.0
+            assert _score_remote("onsite", "Boston, MA") == 80.0
+            assert _score_remote("remote", "Boston, MA") == 100.0
+
+    def test_any_elsewhere_keeps_the_default_scores(self):
+        with _profile(work_arrangement="any", preferred_regions=["boston"]):
+            assert _score_remote("hybrid", "Austin, TX") == 60.0
+            assert _score_remote("onsite", "Austin, TX") == 10.0
+            assert _score_remote("onsite", None) == 25.0
+            assert _score_remote("hybrid", None) == 60.0
+            assert _score_remote("unknown", "Boston") == 50.0
+
+    @pytest.mark.parametrize("value", [None, "", "hybrid_only", 3, ["remote_only"]])
+    def test_unknown_values_fall_back_to_the_default(self, value):
+        assert work_arrangement({"work_arrangement": value}) == DEFAULT_WORK_ARRANGEMENT
+        assert work_arrangement({}) == "remote_or_hybrid"
+        assert work_arrangement("not a dict") == "remote_or_hybrid"
+
+    def test_reads_the_cached_profile_by_default(self):
+        with _profile(work_arrangement="any"):
+            assert work_arrangement() == "any"
+
+    def test_rescore_without_ai_follows_the_arrangement(self):
+        from modules.scorer import rescore_without_ai
+
+        job = {"remote_policy": "hybrid", "location": "Boston, MA", "score_role_fit": 80.0,
+               "score_breakdown": {"role_fit": {"score": 80.0, "ai_scored": True}}}
+        with _profile(work_arrangement="remote_only"):
+            assert rescore_without_ai(job)["score_remote"] == 15.0
+        with _profile(work_arrangement="any", preferred_regions=["boston"]):
+            assert rescore_without_ai(job)["score_remote"] == 85.0
 
 
 class TestScoreComp:

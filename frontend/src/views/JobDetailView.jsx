@@ -13,7 +13,10 @@ import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ScoreBreakdown from '../components/job/ScoreBreakdown';
 import AiExposure from '../components/job/AiExposure';
 import AtsPanel from '../components/resume/AtsPanel';
+import MarkdownExportActions from '../components/MarkdownExportActions';
+import { markdownFileName, prepMarkdown } from '../markdownExport';
 import { notesToMarkdown } from '../notesFormat';
+import { splitSentences } from '../sentences';
 
 // Job page tabs. Ids double as the tabpanel suffix.
 const TABS = [
@@ -439,43 +442,52 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
       </div>
 
       {/* Analysis Boxes (from the AI role-fit breakdown) */}
-      {(job.score_breakdown?.role_fit?.rationale || job.score_breakdown?.role_fit?.matching_skills?.length || job.score_breakdown?.role_fit?.missing_skills?.length) && (
-      <div className="grid gap-4 pt-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
-        {job.score_breakdown?.role_fit?.rationale && (
-        <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-ink-soft leading-relaxed">
-          <div className="flex items-center gap-2 mb-2.5">
-            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-info"></span>
-            <span className="font-semibold text-info text-xs">AI fit analysis</span>
-          </div>
-          <p className="max-w-[75ch]">{job.score_breakdown.role_fit.rationale}</p>
-        </div>
-        )}
-
-        {/* Strengths and gaps: side by side below xl, stacked beside the analysis on wide screens. */}
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-          {[
-            { key: 'matching_skills', label: 'Matching strengths', dot: 'bg-success', text: 'text-success' },
-            { key: 'missing_skills', label: 'Identified gaps', dot: 'bg-warning', text: 'text-warning' },
-          ].map(({ key, label, dot, text }) => {
-            const items = job.score_breakdown?.role_fit?.[key] || [];
-            if (!items.length) return null;
-            return (
-              <div key={key} className="p-5 bg-surface border border-hairline rounded-xl text-sm">
-                <div className="flex items-center gap-2 mb-3">
-                  <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dot}`}></span>
-                  <h3 className={`font-semibold text-xs ${text}`}>{label}</h3>
-                </div>
-                <ul className="flex flex-wrap gap-1.5">
-                  {items.map((item) => (
-                    <li key={item} className="px-2.5 py-1 rounded-md bg-surface-2 border border-hairline text-ink-soft text-xs leading-snug">{item}</li>
-                  ))}
-                </ul>
+      {(job.score_breakdown?.role_fit?.rationale || job.score_breakdown?.role_fit?.matching_skills?.length || job.score_breakdown?.role_fit?.missing_skills?.length) && (() => {
+        const fit = job.score_breakdown?.role_fit || {};
+        const tagCards = [
+          { key: 'matching_skills', label: 'Matching strengths', dot: 'bg-success', text: 'text-success' },
+          { key: 'missing_skills', label: 'Identified gaps', dot: 'bg-warning', text: 'text-warning' },
+        ].filter(({ key }) => fit[key]?.length);
+        const sentences = splitSentences(fit.rationale);
+        return (
+          <div className="space-y-4 pt-4">
+            {/* Strengths and gaps side by side (stacked on phones), the analysis below at full width. */}
+            {tagCards.length > 0 && (
+              <div className={`grid gap-4 items-start ${tagCards.length > 1 ? 'md:grid-cols-2' : ''}`}>
+                {tagCards.map(({ key, label, dot, text }) => (
+                  <div key={key} className="p-5 bg-surface border border-hairline rounded-xl text-sm">
+                    <div className="flex items-center gap-2 mb-3">
+                      <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dot}`}></span>
+                      <h3 className={`font-semibold text-xs ${text}`}>{label}</h3>
+                    </div>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {fit[key].map((item) => (
+                        <li key={item} className="px-2.5 py-1 rounded-md bg-surface-2 border border-hairline text-ink-soft text-xs leading-snug">{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
-            );
-          })}
-        </div>
-      </div>
-      )}
+            )}
+
+            {sentences.length > 0 && (
+              <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-ink-soft leading-relaxed">
+                <div className="flex items-center gap-2 mb-3">
+                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-info"></span>
+                  <h3 className="font-semibold text-info text-xs">AI fit analysis</h3>
+                </div>
+                {sentences.length === 1 ? (
+                  <p className="max-w-[90ch]">{sentences[0]}</p>
+                ) : (
+                  <ul className="max-w-[90ch] list-disc pl-5 space-y-1.5 marker:text-ink-muted">
+                    {sentences.map((s, i) => <li key={i} className="pl-1">{s}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       <AiExposure
         job={job}
@@ -817,7 +829,16 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                )}
 
                {job.interview_notes ? (
-                 <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
+                 <>
+                   <MarkdownExportActions
+                     className="mb-3"
+                     what="interview prep"
+                     markdown={prepMarkdown(job)}
+                     fileName={markdownFileName('interview-prep', job)}
+                     docxHref={`${API_BASE}/api/jobs/${job.id}/interview-prep.docx`}
+                   />
+                   <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
+                 </>
                ) : (
                  <div className="p-8 text-center text-ink-muted border border-dashed border-hairline rounded-xl leading-relaxed">
                    Click <strong className="text-ink-soft">Generate questions</strong> to create 10-12 targeted interview questions based on this job and your résumé.

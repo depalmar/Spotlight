@@ -18,6 +18,7 @@ import {
 } from '../components/settings/settingsApi';
 import { initResumeState, resumeFromState } from '../resumeForm';
 import { rankingFormFromApi, rankingPayload, rankingProblem } from '../ranking';
+import { rememberArrangement } from '../workArrangement';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -119,6 +120,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
       };
       setForm(next);
       setSaved(next);
+      if (p) rememberArrangement(next.profile.work_arrangement);
       setRankingMeta(k);
       setLoadFailed(['profile', 'search', 'resume', 'env', 'ranking'].filter((_, i) => results[i].status === 'rejected'));
       setLoaded(true);
@@ -188,21 +190,28 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
     const ok = (name) => !loadFailed.includes(name);
     setSaving(true); setError(''); setSuccess('');
     try {
-      if ((changed.profile || changed.companies) && ok('profile')) await saveProfile(snap.profile, snap.criteria);
+      let reranked = 0;
+      if ((changed.profile || changed.companies) && ok('profile')) {
+        // A new work arrangement or new regions re-score every job without AI.
+        const res = await saveProfile(snap.profile, snap.criteria);
+        reranked += Number(res?.rescored) || 0;
+      }
       if (changed.queries && ok('search')) await saveSearchQueries(snap.queries);
       if (changed.resume && ok('resume')) await api('/api/settings/resume', { method: 'PUT', body: JSON.stringify(resumeFromState(snap.resume)) });
       let nextEnv = snap.env;
       if (envDirty && ok('env')) nextEnv = await saveEnv(snap.env);
       // The server scales the weights to 100 and re-ranks every job without AI.
       let nextRanking = snap.ranking;
-      let reranked = null;
+      let rankingSaved = false;
       if (changed.ranking && ok('ranking')) {
         const res = await api('/api/ranking', { method: 'PUT', body: JSON.stringify(rankingPayload(snap.ranking)) });
         nextRanking = rankingFormFromApi(res, nextEnv.SCORING_WEIGHTS);
-        reranked = Number(res?.rescored) || 0;
+        reranked = Math.max(reranked, Number(res?.rescored) || 0);
         setRankingMeta(res);
-        onRankingChanged?.();
+        rankingSaved = true;
       }
+      // App reloads the jobs (and the weights) so the dashboard shows the new scores.
+      if (rankingSaved || reranked) onRankingChanged?.();
       // Masked keys / Console sign-in status come back from the re-read.
       setForm((f) => ({
         ...f,
@@ -364,7 +373,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
             <summary className={`cursor-pointer hover:text-ink rounded-sm py-1 ${FOCUS_RING}`}>How scoring works</summary>
             <ul className="mt-2 space-y-1 list-disc ml-5">
               <li><b>Overall</b>: each factor that is on in your ranking preset, times its share. A factor with no data counts as a neutral 50.</li>
-              <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10.</li>
+              <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10. Your work arrangement (Profile tab) changes this: Remote only scores hybrid 15 and onsite 0; Any scores hybrid 85 and onsite 80 in a preferred region.</li>
               <li><b>Fit</b>: AI compares the job to your profile, weighing your <b>role-fit criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
               <li><b>Company</b>: headcount trend, layoffs and funding signals (needs a search key to enrich).</li>
               <li><b>Pay</b>: total comp vs your floor/ceiling: 100 at or above the ceiling, 60 at the floor; no salary data scores a neutral 50.</li>
@@ -399,7 +408,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               />
               <span>
                 <span className="block text-sm font-medium text-ink-soft">Enable automated polling</span>
-                <span className="block text-xs text-ink-2">Automatically search for new jobs on a schedule.</span>
+                <span className="block text-sm leading-relaxed text-ink-2">Automatically search for new jobs on a schedule.</span>
               </span>
             </label>
             <TextField

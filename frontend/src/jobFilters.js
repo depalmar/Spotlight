@@ -128,7 +128,7 @@ export function matchesFilters(job, filters = {}, { skipCompanies = false } = {}
   const wanted = String(status || '').toLowerCase();
   if (wanted && wanted !== 'all statuses' && statusOf(job) !== wanted) return false;
   if (!skipCompanies && companies.length > 0 && !companies.includes(job.company)) return false;
-  if (remoteOnly && !['remote', 'hybrid'].includes(String(job.remote_policy || '').toLowerCase())) return false;
+  if (remoteOnly && String(job.remote_policy || '').toLowerCase() !== 'remote') return false;
   const q = String(search || '').trim().toLowerCase();
   if (q && !String(job.title || '').toLowerCase().includes(q) && !String(job.company || '').toLowerCase().includes(q)) return false;
   return true;

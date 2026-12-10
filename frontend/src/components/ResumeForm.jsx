@@ -4,6 +4,7 @@ import { api } from '../lib';
 import { Button } from './ui';
 import TagInput from './TagInput';
 import ListEditor from './ListEditor';
+import FieldHint from './FieldHint';
 import { Group, TextField } from './settings/Fields';
 import { friendlyErr, ICON_BTN_CLS, INPUT_CLS, SMALL_BTN_CLS } from './settings/settingsApi';
 import {
@@ -49,9 +50,9 @@ export function ResumeUpload({ onParsed }) {
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-ink">Upload a Word résumé</p>
-          <p className="text-xs text-ink-2 mt-1">
+          <FieldHint className="mt-1">
             Spotlight reads the .docx with your AI provider and fills in the form below. This needs a connected AI provider and replaces the saved résumé.
-          </p>
+          </FieldHint>
         </div>
         <input ref={inputRef} type="file" accept=".docx" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
         <Button type="button" variant="secondary" className="min-h-11 shrink-0 self-start sm:self-auto" loading={busy} onClick={() => inputRef.current?.click()}>
@@ -307,7 +308,7 @@ export default function ResumeEditor({ state, onChange, onValidityChange }) {
             {jsonError ? (
               <p role="alert" className="text-sm text-danger mt-1.5">{jsonError} Fix it to save or to go back to the form.</p>
             ) : (
-              <p className="text-xs text-ink-2 mt-1.5">Valid JSON. Keys the form does not show are kept as they are.</p>
+              <FieldHint className="mt-1.5">Valid JSON. Keys the form does not show are kept as they are.</FieldHint>
             )}
           </div>
         </div>
