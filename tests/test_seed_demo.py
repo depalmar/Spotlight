@@ -219,3 +219,101 @@ def test_demo_resume_is_complete_and_fictional():
     assert {s.lower() for s in profile["ai_ml_skills"]} <= resume_skills
     assert {"python", "go", "kubernetes", "kafka"} <= {s.lower() for s in profile["core_skills"]}
     assert all("<" not in c["criterion"] for c in profile["role_fit_criteria"])
+
+
+# --- Records for the newer screens -------------------------------------------------------
+
+def _example_profile():
+    """The demo's gaps depend on the profile: use the example one, as a recording does."""
+    from unittest.mock import patch
+
+    return patch("config.CANDIDATE_PROFILE_PATH", ROOT / "candidate_profile.example.json")
+
+
+def test_demo_extras_pass_the_app_checks_and_clear_removes_them(tmp_db):
+    from modules import career_path, gap_plan, insights, interview_debrief
+
+    with _example_profile():
+        seed_demo.seed()
+        seed_demo.seed()  # a re-run adds nothing twice
+        debriefs = db.list_debriefs()
+        assert len(debriefs) == sum(len(v) for v in seed_demo._DEMO_DEBRIEFS.values())
+        out = [interview_debrief.debrief_out(d) for d in debriefs]
+        reviewed = [d for d in out if d.get("feedback")]
+        assert len(reviewed) == len(out) - 1  # the newest still waits for "Get feedback"
+        assert not any(d.get("feedback_outdated") for d in out)
+        assert {lesson["status"] for d in reviewed for lesson in d["feedback"]["lessons"]} == {
+            "working", "practiced", None}
+        jobs = {j["id"]: j for j in db.get_all_jobs()}
+        assert all(jobs[d["job_id"]]["status"] in ("screen", "interview", "offer") for d in debriefs)
+
+        plan = db.get_latest_career_plan()
+        assert (plan["target"], plan["target_kind"], plan["months"]) == ("Engineering Manager", "title", 6)
+        stored = career_path.stored_plan(plan["plan"], plan["months"], plan["baseline"].get("gaps"))
+        assert len(stored["stages"]) == 3
+        assert career_path.clean_progress(plan["progress"], stored) == seed_demo._DEMO_PLAN_PROGRESS
+        linked = {r["job_id"] for st in stored["stages"] for r in st["roles"] if "job_id" in r}
+        assert {jobs[i]["title"] for i in linked} == {"Engineering Manager, API",
+                                                     "Engineering Manager, Developer Platform"}
+
+        profile = json.loads((ROOT / "candidate_profile.example.json").read_text(encoding="utf-8"))
+        gaps = gap_plan.top_gaps(db.get_all_jobs(), profile)
+        view = gap_plan.view(db.get_meta(gap_plan.META_KEY), gaps, cost={}, running=False, problem="")
+        assert len(view["recommendations"]["items"]) == len(gaps) and not view["outdated"]
+
+        summary = insights.ai_risk_summary(db.get_all_jobs())
+        assert len(summary["by_month"]) >= 2
+        assert len(summary["by_role"]) >= 6
+
+    assert seed_demo.clear() == len(seed_demo.SAMPLE_JOBS)
+    assert db.list_debriefs() == []
+    assert db.get_latest_career_plan() is None
+    assert db.get_meta(gap_plan.META_KEY) is None
+    assert db.get_meta(seed_demo.DEMO_RECORDS_KEY) is None
+
+
+def test_demo_extras_never_replace_or_remove_the_users_own(tmp_db):
+    from modules import gap_plan
+
+    mine = {"version": 1, "items": [], "note": "made by the user"}
+    db.set_meta(gap_plan.META_KEY, json.dumps(mine))
+    plan_id = db.create_career_plan(target="Principal Engineer", target_kind="custom", target_job_id=None,
+                                    months=12, current_role=None, plan={"stages": []}, baseline={}, model=None)
+    with _example_profile():
+        seed_demo.seed()
+    assert db.get_latest_career_plan()["id"] == plan_id
+    assert json.loads(db.get_meta(gap_plan.META_KEY)) == mine
+    seed_demo.clear()
+    assert db.get_career_plan(plan_id) is not None
+    assert json.loads(db.get_meta(gap_plan.META_KEY)) == mine
+
+
+def test_clear_keeps_recommendations_made_after_seeding(tmp_db):
+    from modules import gap_plan
+
+    with _example_profile():
+        seed_demo.seed()
+    real = json.loads(db.get_meta(gap_plan.META_KEY))
+    real["generated_at"] = "2030-01-01T00:00:00Z"  # a real run since replaced the seeded ones
+    db.set_meta(gap_plan.META_KEY, json.dumps(real))
+    seed_demo.clear()
+    assert json.loads(db.get_meta(gap_plan.META_KEY))["generated_at"] == "2030-01-01T00:00:00Z"
+
+
+def test_demo_conversations_link_seeded_jobs(tmp_db):
+    with _example_profile():
+        seed_demo.seed()
+    state = seed_demo.demo_conversations()
+    assert state["version"] == 2 and state["activeId"] == "demo-offers"
+    ids = {j["id"] for j in db.get_all_jobs()}
+    convs = {c["id"]: c for c in state["conversations"]}
+    assert convs["demo-offers"]["pinned"] is True
+    links = {int(n) for n in re.findall(r"\(job:(\d+)\)", convs["demo-offers"]["messages"][1]["content"])}
+    assert len(links) == 2 and links <= ids
+    practice = convs["demo-practice"]
+    assert practice["type"] == "interview" and practice["job"]["id"] in ids
+    assert sum(m["role"] == "user" for m in practice["messages"]) == 2
+    for conv in state["conversations"]:
+        assert conv["messages"] and all(m["role"] in ("user", "assistant") and m["content"] for m in conv["messages"])
+    seed_demo.clear()
+    assert seed_demo.demo_conversations()["conversations"] == []

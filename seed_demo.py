@@ -14,6 +14,12 @@ five companies carry made-up, sourced company intel (sources on the reserved
 notes and sample documents in ``output/`` (a tailored résumé, a cover letter
 and tailoring notes, built from the demo résumé in master_resume.example.json
 with the app's own generators, no AI). An existing file is never overwritten.
+
+The newer screens get records too, each passed through the validator the app
+uses on a real AI reply: interview debriefs with feedback and lessons, a saved
+career plan with progress, and gap recommendations (the last two only when the
+database has none, and only while the demo jobs set the top gaps).
+``demo_conversations()`` returns chat history for a recording browser.
 """
 import argparse
 import contextlib
@@ -507,6 +513,36 @@ _DEMO_AI_RISK: dict[str, tuple[int, list[str], str]] = {
         ["Dispute workflows follow fixed card network rules that are easy to encode and test.",
          "Evidence gathering for chargebacks is already being automated across the industry."],
         "Move toward fraud strategy or merchant-facing work.",
+    ),
+    "lumenforge/eng-manager": (
+        18,
+        ["Hiring, coaching and unblocking a team of eight is people work that tools do not do.",
+         "Planning documents and status updates are easy to draft with AI, but they are a small part of the job."],
+        "Keep the time on people and priorities, and let tools draft the reports.",
+    ),
+    "lanternfish/threat-intel-backend": (
+        39,
+        ["Parsing and enriching threat feeds is repetitive pipeline work that AI tools already help write.",
+         "Deciding which signals are trustworthy, and why, needs analysts and engineers who know the adversaries."],
+        "Own the data quality and scoring decisions rather than the feed connectors.",
+    ),
+    "bluebird/data-engineer": (
+        57,
+        ["Standard pipelines and SQL transformations are increasingly generated from a description.",
+         "Health data adds privacy and audit rules where an accountable engineer has to sign off."],
+        "Lean into data governance and the privacy side of the platform.",
+    ),
+    "quantum/data-platform": (
+        52,
+        ["Batch jobs and warehouse models follow well-known patterns that tools can write and test.",
+         "Choosing what to store and how long, under cost limits, is a judgment call for the team."],
+        "Move toward platform ownership and cost decisions.",
+    ),
+    "junipersage/fullstack": (
+        64,
+        ["Product screens and CRUD endpoints are work AI tools build quickly from a short description.",
+         "Shaping a feature with customers and designers is still human work."],
+        "Spend more time on product discovery and the hard parts of the user experience.",
     ),
     "quantum/routing": (
         44,
@@ -1068,6 +1104,620 @@ def _write_demo_docs(job_id: int, job: dict[str, Any], doc: dict[str, Any], resu
     return fields
 
 
+# ---------------------------------------------------------------------------
+# Records for the newer screens: interview debriefs with AI feedback and
+# lessons, a saved career plan with progress, and gap recommendations. Each one
+# is written as the app would write it after an AI reply, and goes through the
+# same validator first (``feedback_record``, ``validate_plan``,
+# ``validate_recommendations``), so a seeded record cannot hold anything a real
+# reply could not. No AI is called. The plan and the recommendations are not
+# tied to a job, so what the seeder made is noted in ``schema_meta`` under
+# ``DEMO_RECORDS_KEY`` and ``--clear`` removes exactly that; debriefs go with
+# their demo job.
+# ---------------------------------------------------------------------------
+
+DEMO_RECORDS_KEY = "demo_seed_records"
+
+# slug -> debriefs. ``days_ago`` falls after the job reached that stage.
+# ``feedback`` is the model reply as the debrief endpoint would receive it;
+# ``lesson_status`` marks lessons the user has worked on (lesson id -> status).
+_DEMO_DEBRIEFS: dict[str, list[dict[str, Any]]] = {
+    "harbor/agent-platform": [
+        {
+            "days_ago": 13, "stage": "screen", "rating": 4,
+            "questions": [
+                ("Why agent infrastructure rather than application work?",
+                 "Said I like owning the layer other teams build on, and used the internal LLM gateway at Fernhill "
+                 "as the example."),
+                ("Tell us about a time a long-running job failed halfway. How did you make sure no work was lost?",
+                 "Walked through the nightly export failure: idempotent steps, a checkpoint after each partition, "
+                 "replay from the last good one. Forgot to give the recovery time until the very end."),
+                ("What does your on-call look like today?",
+                 "Explained the weekly rotation and the runbook clean-up I led."),
+            ],
+            "answer_notes": "Recruiter screen; the hiring manager joined for the last ten minutes. They care most "
+                            "about reliability for agents that run for days.",
+            "do_differently": "Lead with the result and a number, then the story. I buried the recovery time.",
+            "feedback": {
+                "questions": [
+                    {"number": 1, "strong_answer": [
+                        "Name the layer you own and who depends on it",
+                        "Tie it to this team's users: engineers shipping agents",
+                        "Close with what you want to learn on the platform"],
+                     "feedback": "A specific, relevant example. Say up front why the platform layer suits you "
+                                 "instead of leaving them to infer it."},
+                    {"number": 2, "strong_answer": [
+                        "Open with what failed and what it cost",
+                        "Explain the checkpoint design in two sentences",
+                        "Give the measured result, such as the recovery time",
+                        "Say what you changed so it could not happen again"],
+                     "feedback": "The design was right, but the result came last. Lead with the recovery time "
+                                 "and the fix that followed."},
+                    {"number": 3, "strong_answer": [
+                        "Describe the rotation and the page load in numbers",
+                        "Show one improvement you drove and its effect"],
+                     "feedback": "Solid. Add how much the runbook work cut time to recovery."},
+                ],
+                "overall_feedback": "A strong screen with examples that match what the team needs. The main gap is "
+                                    "structure: results and numbers arrived late or not at all.",
+                "lessons": [
+                    "Open each story with the result and one number",
+                    "Explain a design in two sentences before the details",
+                    "Prepare one metric for every project on the résumé",
+                ],
+            },
+            "lesson_status": {"l1": "practiced", "l3": "working"},
+        },
+        {
+            "days_ago": 3, "stage": "technical", "rating": 3,
+            "questions": [
+                ("Design a checkpoint store for agents that run for days and must survive a node restart.",
+                 "Proposed an append-only log in Postgres with periodic snapshots to object storage. Spent too "
+                 "long on the schema and ran short on failure cases."),
+                ("How would you isolate two customers' agents on the same Kubernetes cluster?",
+                 "Namespaces per customer, network policies and separate service accounts. Did not cover noisy "
+                 "neighbors or quotas."),
+                ("Walk through how you would trace one agent run across services and model calls.", ""),
+            ],
+            "answer_notes": "Two interviewers, 60 minutes, shared drawing board.",
+            "do_differently": "Agree on scale and recovery targets before drawing anything, and leave time for "
+                              "failure modes.",
+            "feedback": {
+                "questions": [
+                    {"number": 1, "strong_answer": [
+                        "Confirm scale and recovery targets before designing",
+                        "Separate the write path from snapshots and say why",
+                        "Cover partial writes, duplicate steps and restore time",
+                        "Say how you would test a restore"],
+                     "feedback": "The design was sound, but failure cases are what this team asked about most. "
+                                 "Keep the last third of the time for them."},
+                    {"number": 2, "strong_answer": [
+                        "Start with the isolation boundary: namespace, node pool or cluster",
+                        "Cover resource quotas and noisy neighbors",
+                        "Mention secrets and network egress per customer"],
+                     "feedback": "Good security basics. Add resource isolation: on an agent platform, one "
+                                 "customer's spike is the likelier problem."},
+                    {"number": 3, "strong_answer": [
+                        "Carry one trace id from the API through every model call",
+                        "Record each step's inputs, outputs and cost on its span",
+                        "Explain how you would sample without losing failed runs"]},
+                ],
+                "overall_feedback": "You know the building blocks. Frame design answers with requirements first "
+                                    "and failure modes last, and keep time for both.",
+                "lessons": [
+                    "Ask about scale and recovery targets before designing",
+                    "Save the last third of a design answer for failure modes",
+                    "Cover noisy neighbors whenever isolation comes up",
+                ],
+            },
+            "lesson_status": {"l1": "working"},
+        },
+    ],
+    "meridian/internal-tools": [
+        {
+            "days_ago": 20, "stage": "onsite", "rating": 4,
+            "questions": [
+                ("Tell us about a tool you built that other engineers adopted without being told to.",
+                 "The LLM gateway: it started as a script for one team and twelve teams adopted it in six months. "
+                 "Explained how I ran the feedback loop with early users."),
+                ("How would you replace a homegrown admin panel used by 200 people without a freeze?",
+                 "Replace it page by page behind feature flags, with shadow traffic for the risky writes."),
+                ("Describe a time you disagreed with a product manager.",
+                 "The audit log scope. We agreed to ship reads first. I could have been clearer about the "
+                 "trade-off I gave up."),
+            ],
+            "answer_notes": "Four rounds. The team lead asked twice who the technicians are and what slows them down.",
+            "do_differently": "Ask who the users are before answering a design question.",
+            "feedback": {
+                "questions": [
+                    {"number": 1, "strong_answer": [
+                        "Show the adoption curve with one or two numbers",
+                        "Explain what made teams choose it without a mandate",
+                        "Name what you would do differently next time"],
+                     "feedback": "A strong example with real adoption numbers. Say more about why teams chose it."},
+                    {"number": 2, "strong_answer": [
+                        "Start from the people who use the panel and their worst pain",
+                        "Replace it in slices behind flags, risky writes last",
+                        "Describe how you would roll back a slice"],
+                     "feedback": "A good migration plan. Starting from the users would have answered the "
+                                 "question they asked twice."},
+                    {"number": 3, "strong_answer": [
+                        "State both positions fairly",
+                        "Explain the trade-off you accepted and why",
+                        "Show the outcome and what you learned"],
+                     "feedback": "Clear and honest. Name the trade-off you accepted in one sentence."},
+                ],
+                "overall_feedback": "A convincing onsite. Lead with the people who use the tool, and state "
+                                    "trade-offs outright.",
+                "lessons": [
+                    "Name the users and their pain before proposing a design",
+                    "State the trade-off you accepted in every disagreement story",
+                ],
+            },
+            "lesson_status": {"l1": "practiced", "l2": "practiced"},
+        },
+    ],
+    "bluebird/eng-manager": [
+        {
+            "days_ago": 22, "stage": "screen", "rating": 3,
+            "questions": [
+                ("Why healthcare, and why management now?",
+                 "Talked about mentoring six engineers and leading the platform team, and about wanting work "
+                 "with a direct effect on patients."),
+                ("How do you handle a deadline the team thinks is unrealistic?",
+                 "Split the scope, showed the trade-offs to the product lead and agreed on a smaller first release."),
+            ],
+            "answer_notes": "Thirty minutes with the director of engineering.",
+            "do_differently": "Have a crisper answer to why management now. It sounded like a fallback.",
+            "feedback": {
+                "questions": [
+                    {"number": 1, "strong_answer": [
+                        "Give one clear reason for moving into management",
+                        "Back it with an example of growing someone",
+                        "Connect healthcare to something specific you want to work on"],
+                     "feedback": "The mentoring example is strong, but the reason for management came across as "
+                                 "general. Make it one sentence you could not say about any job."},
+                    {"number": 2, "strong_answer": [
+                        "Show how you protected the team while negotiating scope",
+                        "Explain how you made the trade-offs visible",
+                        "Say what shipped and when"],
+                     "feedback": "A good, practical answer. Add how the team felt about the outcome."},
+                ],
+                "overall_feedback": "Solid for a first manager screen. Sharpen the why-management story; it is "
+                                    "the question every manager interview will ask.",
+                "lessons": [
+                    "Give one clear reason for moving into management, with an example",
+                    "Show how you protect the team when you negotiate scope",
+                ],
+            },
+            "lesson_status": {},
+        },
+    ],
+    # The newest interview has no feedback yet, so its "Get feedback" button shows.
+    "lumenforge/eval-platform": [
+        {
+            "days_ago": 1, "stage": "technical", "rating": 4,
+            "questions": [
+                ("Design storage for millions of evaluation results a day that customers compare across model "
+                 "versions.",
+                 "A columnar store partitioned by customer and day, with a small rollup table for the comparison "
+                 "view."),
+                ("How would you keep ingestion cheap when one customer sends 100 times the usual volume?",
+                 "Per-customer queues with backpressure, and a separate ingestion tier for the largest accounts."),
+            ],
+            "answer_notes": "",
+            "do_differently": "",
+        },
+    ],
+}
+
+# The gap recommendations, keyed by the gap they answer. Only gaps that are
+# among the top recurring gaps when seeding are written, so on a database with
+# other jobs the recommendations are simply skipped.
+_DEMO_GAP_STEPS: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
+    "people management": (
+        "Three of your good-fit jobs are manager roles, and this is the gap they share.",
+        [("practice", "Run weekly one-on-ones for two engineers",
+          "Agree with your lead to mentor two engineers formally for a quarter, with goals you review together "
+          "each month."),
+         ("reading", "The Manager's Path by Camille Fournier",
+          "Read the chapters on managing a team and on hiring, and pick one practice to try with your mentees."),
+         ("project", "Lead one planning cycle end to end",
+          "Own your team's next quarterly plan: gather input, set priorities and present the trade-offs.")],
+    ),
+    "rust": (
+        "Two strong fits list Rust for performance-critical services you would own.",
+        [("course", "The Rust Programming Language, chapters 1 to 16",
+          "Work through the core chapters of the official book and finish each chapter's exercises."),
+         ("project", "Rewrite one small Go service in Rust",
+          "Port a self-contained service such as a rate limiter, then compare latency and memory with the "
+          "original.")],
+    ),
+    "bazel": (
+        "Two good-fit platform roles expect experience with large build systems.",
+        [("project", "Move one repository's build to Bazel",
+          "Convert a mid-sized service and its tests, then measure clean and cached build times before and after."),
+         ("reading", "Software Engineering at Google, the build system chapters",
+          "Read how artifact-based builds work and why remote caching matters at scale.")],
+    ),
+    "agent evaluation": (
+        "A strong fit at Harbor AI asks for it, and it is a growing part of AI platform work.",
+        [("project", "Build a small evaluation harness for an agent",
+          "Write test tasks with expected outcomes, run an agent against them nightly and track pass rates by "
+          "version."),
+         ("practice", "Review failed agent runs each week",
+          "Label why each failed run went wrong, to learn the common failure modes and what catches them.")],
+    ),
+    "api gateway design at scale": (
+        "The Saltmarsh API platform role, a strong fit, centers on it.",
+        [("project", "Design a rate-limited gateway for three services",
+          "Write a short design covering routing, authentication, per-customer limits and how a bad deploy is "
+          "rolled back."),
+         ("reading", "Designing Data-Intensive Applications, partitioning and replication",
+          "Use these chapters to reason about how a gateway shares its state across regions.")],
+    ),
+    "azure": (
+        "One strong fit runs on Azure, and your cloud experience is on AWS.",
+        [("certification", "Microsoft Certified: Azure Administrator Associate",
+          "Map the AWS services you know to their Azure equivalents while studying, then sit the exam."),
+         ("project", "Run one service on Azure Kubernetes Service",
+          "Deploy an existing containerized service with its own monitoring, and note what differed from EKS.")],
+    ),
+}
+
+# The saved career plan: the model reply the plan endpoint would validate.
+# ``{job:slug}`` in a role is replaced with that demo job's id.
+_DEMO_PLAN_TARGET = "Engineering Manager"
+_DEMO_PLAN_MONTHS = 6
+_DEMO_PLAN_DAYS_AGO = 18
+_DEMO_PLAN_PROGRESS = {"s1a1": "done", "s1a2": "done", "s2a1": "in_progress"}
+_DEMO_PLAN: dict[str, Any] = {
+    "summary": "Move from staff engineer to engineering manager in six months: lead people formally, build "
+               "hiring experience, then apply to the manager roles already in your pipeline.",
+    "translation": {
+        "summary": "Hiring managers will read your team lead and mentoring work as early management, so lead with "
+                   "people outcomes rather than systems.",
+        "points": [
+            {"from": "Lead a platform team of 8 engineers",
+             "to": "Managed priorities, delivery and growth for a team of eight engineers"},
+            {"from": "Mentored 6 engineers, 3 of whom were promoted to senior",
+             "to": "Grew three engineers into senior roles through coaching and clear growth plans"},
+            {"from": "Introduced design reviews and a blameless incident process",
+             "to": "Set team practices that cut Sev-1 incidents by 45 percent year over year"},
+        ],
+    },
+    "stages": [
+        {
+            "title": "Lead without the title", "start_month": 1, "end_month": 2,
+            "goal": "Take on the people side of your current team so you have management examples to point to.",
+            "skills": ["People management", "Mentoring"],
+            "actions": [
+                {"type": "experience", "title": "Run one-on-ones for two engineers",
+                 "detail": "Agree with your manager to hold weekly one-on-ones and growth plans for two engineers.",
+                 "resume": "Coached two engineers through quarterly growth plans with weekly one-on-ones."},
+                {"type": "project", "title": "Lead the next quarterly plan",
+                 "detail": "Gather input, set priorities and present the trade-offs to leadership.",
+                 "resume": "Led quarterly planning for an eight-person platform team."},
+                {"type": "course", "title": "A course on feedback and difficult conversations",
+                 "detail": "Pick a short course and practice its approach in your one-on-ones.",
+                 "resume": "Not for the résumé; use it in interview stories about feedback."},
+            ],
+            "roles": [],
+        },
+        {
+            "title": "Build hiring experience", "start_month": 3, "end_month": 4,
+            "goal": "Run hiring loops so you can answer the hiring questions every manager interview asks.",
+            "skills": ["Hiring at scale", "People management"],
+            "actions": [
+                {"type": "experience", "title": "Lead the interview panel for one open role",
+                 "detail": "Write the scorecard, brief the panel and run the debriefs for one hire.",
+                 "resume": "Led the hiring loop for a senior engineer, from scorecard to offer."},
+                {"type": "course", "title": "Structured interviewing for hiring managers",
+                 "detail": "Learn to write consistent questions and score them against a rubric.",
+                 "resume": "Introduced structured interview scorecards for the platform team."},
+            ],
+            "roles": [
+                {"job_id": "{job:saltmarsh/eng-manager-api}", "title": None,
+                 "why": "A first-line manager role on an API team, close to the platform work you lead today."},
+            ],
+        },
+        {
+            "title": "Apply and interview as a manager", "start_month": 5, "end_month": 6,
+            "goal": "Apply to manager roles with management stories ready for every interview round.",
+            "skills": ["People management"],
+            "actions": [
+                {"type": "project", "title": "Write a 90-day plan for a new team",
+                 "detail": "Draft how you would learn the team, set goals and earn trust in your first three months.",
+                 "resume": "Not for the résumé; bring it to final-round interviews."},
+                {"type": "experience", "title": "Stand in as manager for two weeks",
+                 "detail": "Cover your manager's duties during leave, including one-on-ones and planning.",
+                 "resume": "Acted as engineering manager for the platform team during a two-week leave."},
+            ],
+            "roles": [
+                {"job_id": "{job:lumenforge/eng-manager}", "title": None,
+                 "why": "Leads the developer platform team, which matches your platform background."},
+                {"job_id": None, "title": "Engineering Manager, Infrastructure",
+                 "why": "Infrastructure teams value managers who have run on-call and incident reviews."},
+            ],
+        },
+    ],
+}
+
+
+def _stamp(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _demo_profile() -> dict[str, Any]:
+    """The profile the app reads now (the example one when there is none)."""
+    from config import CANDIDATE_PROFILE_PATH
+
+    for path in (CANDIDATE_PROFILE_PATH, Path(__file__).resolve().parent / "candidate_profile.example.json"):
+        with contextlib.suppress(OSError, ValueError):
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    return {}
+
+
+def _demo_records() -> dict[str, Any]:
+    raw = db.get_meta(DEMO_RECORDS_KEY)
+    with contextlib.suppress(TypeError, ValueError):
+        data = json.loads(raw) if raw else {}
+        if isinstance(data, dict):
+            return data
+    return {}
+
+
+def _seed_debriefs(ids: dict[str, int], now: datetime) -> int:
+    """Debriefs (with validated feedback and lesson progress) for demo jobs added in this run."""
+    from modules import interview_debrief as rules
+
+    added = 0
+    for slug, debriefs in _DEMO_DEBRIEFS.items():
+        job_id = ids.get(slug)
+        if job_id is None:
+            continue
+        for spec in debriefs:
+            when = now - timedelta(days=spec["days_ago"])
+            fields = {
+                "interview_date": when.date().isoformat(), "stage": spec["stage"],
+                "questions": [{"question": q, "answer": a} for q, a in spec["questions"]],
+                "answer_notes": spec["answer_notes"], "rating": spec["rating"],
+                "do_differently": spec["do_differently"],
+            }
+            if rules.date_problem(fields["interview_date"]) or spec["stage"] not in rules.STAGE_LABELS:
+                raise ValueError(f"Demo debrief for {slug} has a bad date or stage")
+            debrief_id = db.create_debrief(job_id, fields)
+            stamp = _iso(when + timedelta(hours=5))
+            with db.get_db() as conn:
+                conn.execute("UPDATE interview_debriefs SET created_at = ?, updated_at = ? WHERE id = ?",
+                             (stamp, stamp, debrief_id))
+            if spec.get("feedback"):
+                record = rules.feedback_record(spec["feedback"], db.get_debrief(debrief_id))
+                record["generated_at"] = _stamp(when + timedelta(hours=6))
+                for lesson_id, status in spec.get("lesson_status", {}).items():
+                    if not rules.set_lesson_status(record, lesson_id, status):
+                        raise ValueError(f"Demo debrief for {slug} marks an unknown lesson {lesson_id}")
+                db.set_debrief_feedback(debrief_id, record)
+            added += 1
+    return added
+
+
+def _seed_gap_recommendations(now: datetime, records: dict[str, Any]) -> bool:
+    """Saved gap recommendations, when none are saved and the top gaps are the demo's."""
+    from modules import gap_plan
+
+    if db.get_meta(gap_plan.META_KEY):
+        return False
+    gaps = gap_plan.top_gaps(db.get_all_jobs(), _demo_profile())
+    labels = gap_plan.gap_labels(gaps)
+    reply = {"items": [
+        {"gap": labels[key], "why": why, "steps": [{"type": t, "title": ti, "detail": de} for t, ti, de in steps]}
+        for key, (why, steps) in _DEMO_GAP_STEPS.items() if key in labels
+    ]}
+    try:
+        items = gap_plan.validate_recommendations(reply, labels)
+    except ValueError:
+        return False  # other jobs in the database: their gaps are not the demo's
+    rec = gap_plan.record(items, model="", input_fp=gap_plan.input_fingerprint(gaps))
+    rec["generated_at"] = _stamp(now - timedelta(days=2, hours=3))
+    db.set_meta(gap_plan.META_KEY, json.dumps(rec))
+    records["gap_recommendations"] = rec["generated_at"]
+    return True
+
+
+def _resolve_job_refs(value: Any, ids: dict[str, int]) -> Any:
+    if isinstance(value, str) and value.startswith("{job:") and value.endswith("}"):
+        return ids.get(value[5:-1])
+    if isinstance(value, dict):
+        return {k: _resolve_job_refs(v, ids) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_resolve_job_refs(v, ids) for v in value]
+    return value
+
+
+def _seed_career_plan(ids: dict[str, int], now: datetime, records: dict[str, Any]) -> bool:
+    """A saved six-month plan toward Engineering Manager, with three actions under way."""
+    from modules import career_path
+
+    if records.get("career_plan") or db.get_latest_career_plan():
+        return False
+    if any(slug not in ids for slug in ("saltmarsh/eng-manager-api", "lumenforge/eng-manager")):
+        return False
+    profile, resume = _demo_profile(), _load_demo_resume() or {}
+    jobs = db.get_all_jobs()
+    analysis = career_path.analyse(jobs, profile, _DEMO_PLAN_TARGET)
+    try:
+        plan = career_path.validate_plan(
+            _resolve_job_refs(_DEMO_PLAN, ids), months=_DEMO_PLAN_MONTHS,
+            gap_labels={g["key"]: g["skill"] for g in analysis["gaps"] if not g["closed"]},
+            job_ids={j["id"] for j in jobs if j.get("id") is not None},
+        )
+    except ValueError:
+        return False  # other jobs or another profile: the plan's gaps are not there
+    role = career_path.current_role(resume)
+    known = {t.lower() for t in career_path.target_titles(profile)}
+    plan_id = db.create_career_plan(
+        target=_DEMO_PLAN_TARGET, target_kind="title" if _DEMO_PLAN_TARGET.lower() in known else "custom",
+        target_job_id=None, months=_DEMO_PLAN_MONTHS,
+        current_role=(f"{role['title']} at {role['company']}" if role and role.get("company")
+                      else role["title"] if role else None),
+        plan=plan, baseline=career_path.baseline(analysis), model=None,
+    )
+    for action_id, state in _DEMO_PLAN_PROGRESS.items():
+        db.set_career_plan_progress(plan_id, action_id, state)
+    with db.get_db() as conn:
+        conn.execute("UPDATE career_plans SET created_at = ?, updated_at = ? WHERE id = ?",
+                     (_iso(now - timedelta(days=_DEMO_PLAN_DAYS_AGO)), _iso(now - timedelta(days=2)), plan_id))
+    records["career_plan"] = plan_id
+    return True
+
+
+def _seed_extras(ids: dict[str, int], now: datetime) -> str:
+    """Debriefs for the demo jobs added in this run, then the plan and the recommendations (once)."""
+    records = _demo_records()
+    debriefs = _seed_debriefs(ids, now)
+    plan = _seed_career_plan(ids, now, records)
+    recs = _seed_gap_recommendations(now, records)
+    if plan or recs:
+        db.set_meta(DEMO_RECORDS_KEY, json.dumps(records))
+    parts = [f"{debriefs} interview debrief(s)"]
+    if plan:
+        parts.append("a career plan")
+    if recs:
+        parts.append("gap recommendations")
+    return ", ".join(parts)
+
+
+def _clear_extras(conn: Any) -> int:
+    """Remove the career plan and gap recommendations the seeder made (debriefs go with their jobs).
+
+    Gap recommendations are removed only while they are still the seeded ones:
+    a real run made since replaced them and stays.
+    """
+    from modules import gap_plan
+
+    row = conn.execute("SELECT value FROM schema_meta WHERE key = ?", (DEMO_RECORDS_KEY,)).fetchone()
+    records: Any = {}
+    with contextlib.suppress(TypeError, ValueError):
+        records = json.loads(row["value"]) if row else {}
+    if not isinstance(records, dict):
+        records = {}
+    removed = 0
+    plan_id = records.get("career_plan")
+    if isinstance(plan_id, int):
+        removed += conn.execute("DELETE FROM career_plans WHERE id = ?", (plan_id,)).rowcount
+    made = records.get("gap_recommendations")
+    saved = conn.execute("SELECT value FROM schema_meta WHERE key = ?", (gap_plan.META_KEY,)).fetchone()
+    if isinstance(made, str) and saved:
+        with contextlib.suppress(TypeError, ValueError, AttributeError):
+            if json.loads(saved["value"]).get("generated_at") == made:
+                removed += conn.execute("DELETE FROM schema_meta WHERE key = ?", (gap_plan.META_KEY,)).rowcount
+    conn.execute("DELETE FROM schema_meta WHERE key = ?", (DEMO_RECORDS_KEY,))
+    return removed
+
+
+# --- Browser data for recordings ------------------------------------------------
+
+def demo_conversations() -> dict[str, Any]:
+    """Chat history for the browser's ``spotlight.chats.v2`` key: a pinned chat about the
+    two offers, a thank-you note and an interview practice in progress, built from the
+    seeded jobs (no conversations when they are missing). ``scripts/record_demo.py`` puts
+    it in the recording browser. Nothing here is sent to an AI."""
+    with db.get_db() as conn:
+        rows = conn.execute("SELECT id, url, title, company, remote_policy FROM jobs WHERE source = ?",
+                            (DEMO_SOURCE,)).fetchall()
+    jobs = {r["url"].removeprefix("https://demo.example/"): dict(r) for r in rows}
+    need = ("cobalt/platform", "meridian/internal-tools", "harbor/agent-platform")
+    if any(slug not in jobs for slug in need):
+        return {"version": 2, "activeId": None, "conversations": []}
+    cobalt, meridian, harbor = (jobs[s] for s in need)
+
+    def link(job: dict[str, Any]) -> str:
+        return f"[{job['title']}](job:{job['id']})"
+
+    def where(job: dict[str, Any]) -> str:
+        return {"remote": "Remote", "hybrid": "Hybrid", "onsite": "On-site"}.get(job["remote_policy"] or "", "Not stated")
+
+    now = datetime.now(timezone.utc)
+
+    def ago(**kw: float) -> str:
+        return _iso(now - timedelta(**kw))
+
+    offers = {
+        "id": "demo-offers", "type": "chat", "title": "", "pinned": True,
+        "createdAt": ago(days=2, hours=4), "updatedAt": ago(days=2, hours=3),
+        "messages": [
+            {"role": "user", "content": "Which of my offers should I prioritize, and what should I ask each "
+                                        "company before deciding?"},
+            {"role": "assistant", "content": (
+                "You have two offers. Here is how they compare on what your profile weighs most:\n\n"
+                "| Offer | Company | Work | Why it stands out |\n|---|---|---|---|\n"
+                f"| {link(cobalt)} | {cobalt['company']} | {where(cobalt)} | Platform scope that matches your "
+                "Kubernetes and Kafka work |\n"
+                f"| {link(meridian)} | {meridian['company']} | {where(meridian)} | A staff title and a team to "
+                "lead |\n\n"
+                "**Ask before deciding**\n\n"
+                f"- {cobalt['company']}: how on-call is shared, and what the first-year scope looks like.\n"
+                f"- {meridian['company']}: how the role grows into people management, and who you would report "
+                "to.\n\n"
+                "Your saved career plan points at engineering management, so the Meridian role is closer to that "
+                "path; if you would rather stay hands-on, Cobalt Grid's platform scope is the better fit.")},
+        ],
+    }
+    thanks = {
+        "id": "demo-thanks", "type": "chat", "title": "",
+        "createdAt": ago(days=3, hours=1), "updatedAt": ago(days=3),
+        "messages": [
+            {"role": "user", "content": f"Draft a short thank-you note after my technical interview for "
+                                        f"{harbor['title']} at {harbor['company']}."},
+            {"role": "assistant", "content": (
+                "Here is a short note you can adapt:\n\n"
+                "> Thank you both for the time today. I enjoyed working through the checkpoint store design, and "
+                "your question about isolating customers on one cluster stayed with me. On reflection I would add "
+                "per-customer resource quotas so one busy customer cannot slow the others. I'm excited about "
+                "building reliable infrastructure for agents that run for days, and I look forward to hearing "
+                "about next steps.\n\n"
+                "Keep it to one specific point from the conversation; the quota detail shows you kept thinking "
+                "about their problem.")},
+        ],
+    }
+    practice = {
+        "id": "demo-practice", "type": "interview", "title": "",
+        "job": {"id": harbor["id"], "title": harbor["title"], "company": harbor["company"]},
+        "ended": False, "createdAt": ago(days=1, hours=5), "updatedAt": ago(days=1, hours=4),
+        "messages": [
+            {"role": "assistant", "content": (
+                f"Hi, I'm on the {harbor['company']} platform team. Thanks for making the time.\n\n"
+                "**Question 1 of 6**\n\nTell me about a time a long-running job failed halfway. How did you make "
+                "sure no work was lost?")},
+            {"role": "user", "content": (
+                "Our nightly export at Fernhill failed after 25 of 40 partitions. Recovery took four hours "
+                "instead of a full rerun of twelve, because every step was idempotent and we checkpointed after "
+                "each partition. Afterwards I added an alert on checkpoint lag, so the next failure was caught "
+                "within minutes.")},
+            {"role": "assistant", "content": (
+                "- Good: you opened with the failure and the recovery time.\n"
+                "- Say what the four hours meant for the people waiting on the export.\n"
+                "- The checkpoint-lag alert is a strong close.\n\n"
+                "**Question 2 of 6**\n\nHow would you isolate two customers' agents on the same Kubernetes "
+                "cluster?")},
+            {"role": "user", "content": (
+                "A namespace per customer with network policies and its own service account, resource quotas so "
+                "one customer's spike can't starve the other, and secrets scoped to the namespace. The largest "
+                "customers get dedicated node pools.")},
+            {"role": "assistant", "content": (
+                "- Strong: you covered noisy neighbors, which is easy to miss.\n"
+                "- Mention egress controls for agents that call outside services.\n"
+                "- One sentence on how you would test the isolation would round it out.\n\n"
+                "**Question 3 of 6**\n\nWalk through how you would trace one agent run across services and model "
+                "calls.")},
+        ],
+    }
+    return {"version": 2, "activeId": "demo-offers", "conversations": [offers, practice, thanks]}
+
+
 def seed() -> tuple[int, int]:
     """Insert the demo jobs, skipping any whose URL already exists."""
     from modules.text_safety import inline_field
@@ -1076,6 +1726,7 @@ def seed() -> tuple[int, int]:
     now = datetime.now(timezone.utc)
     resume = _load_demo_resume()
     added = skipped = 0
+    ids: dict[str, int] = {}
     for job in SAMPLE_JOBS:
         if db.job_exists_by_url(job["url"]):
             skipped += 1
@@ -1083,7 +1734,11 @@ def seed() -> tuple[int, int]:
         slug = job["url"].removeprefix("https://demo.example/")
         fields = {k: v for k, v in job.items() if not k.startswith("_") and v is not None}
         fields = _with_demo_intel(fields, now)
+        if isinstance(fields.get("ai_risk"), dict):  # estimated the day after the job was added
+            estimated = min(now - timedelta(days=job["_days_ago"] - 1, hours=-2), now - timedelta(hours=1))
+            fields["ai_risk"] = {**fields["ai_risk"], "estimated_at": _stamp(estimated)}
         job_id = db.create_job(source=DEMO_SOURCE, **fields)
+        ids[slug] = job_id
         _backdate(job_id, job, now)
         extra: dict[str, Any] = {}
         notes: list[str] = []
@@ -1106,7 +1761,8 @@ def seed() -> tuple[int, int]:
             with db.get_db() as conn:  # keep the backdated "last changed" time
                 conn.execute("UPDATE jobs SET updated_at = ? WHERE id = ?", (updated, job_id))
         added += 1
-    print(f"Demo data: {added} added, {skipped} already present.")
+    extras = _seed_extras(ids, now)
+    print(f"Demo data: {added} added, {skipped} already present; {extras}.")
     return added, skipped
 
 
@@ -1156,12 +1812,15 @@ def clear() -> int:
     db.ensure_initialized()
     with db.get_db() as conn:
         files = _remove_demo_files(conn)
+        records = _clear_extras(conn)
         conn.execute("DELETE FROM activity_log WHERE job_id IN (SELECT id FROM jobs WHERE source = ?)", (DEMO_SOURCE,))
         conn.execute("DELETE FROM status_history WHERE job_id IN (SELECT id FROM jobs WHERE source = ?)", (DEMO_SOURCE,))
         conn.execute("DELETE FROM resume_overrides WHERE job_id IN (SELECT id FROM jobs WHERE source = ?)", (DEMO_SOURCE,))
+        conn.execute("DELETE FROM interview_debriefs WHERE job_id IN (SELECT id FROM jobs WHERE source = ?)",
+                     (DEMO_SOURCE,))
         cur = conn.execute("DELETE FROM jobs WHERE source = ?", (DEMO_SOURCE,))
         removed = cur.rowcount
-    print(f"Removed {removed} demo job(s) and {files} sample document(s).")
+    print(f"Removed {removed} demo job(s), {files} sample document(s) and {records} other demo record(s).")
     return removed
 
 
