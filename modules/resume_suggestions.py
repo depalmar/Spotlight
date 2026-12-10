@@ -8,6 +8,8 @@ what the prompt asks for:
 * no new numbers: every number in the suggestion must already be in the
   original bullet, unless it sits inside a bracketed placeholder (``[X%]``,
   ``[N users]``) that the user has to fill in;
+* at most one placeholder: the prompt prefers impact wording without a
+  number, so a suggestion that needs two or more figures is dropped;
 * no new tools, employers or other names: a capitalised or tech-shaped word
   that is in neither the original bullet nor the rest of the résumé drops the
   suggestion, as does a job-posting skill the résumé does not show;
@@ -30,6 +32,7 @@ from modules.resume_skills import safe_skill_guidance
 MAX_SUGGESTIONS = 12
 MAX_SUGGESTION_CHARS = 400
 MAX_REASON_CHARS = 300
+MAX_PLACEHOLDERS = 1
 
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9+#]*(?:[./'’-][A-Za-z0-9+#]+)*")
@@ -49,7 +52,8 @@ SUGGESTION_RULES = """APPLICATION RULES (these override the reference guidance a
 - You are proposing OPTIONAL rewordings of existing resume bullets. The user reviews every one; nothing is applied automatically.
 - NEVER invent facts. Do not add an employer, job title, date, tool, technology, certification, team size, amount, percentage or any other number that is not in the ORIGINAL bullet.
 - Every digit in your suggestion must already appear in the original bullet. Do not estimate, round, approximate or convert numbers, and do not spell new numbers out as words.
-- Where a metric would make the bullet stronger and the original has none, insert a bracketed placeholder for the user to fill in, for example [X%], [N users], [$N], [N hours/week], and set "needs_metric" to true. At most two placeholders per bullet.
+- Prefer wording that conveys impact without a number, for example "cut triage time noticeably", "measurably improved on-call response", "sharply reduced manual work". Such wording must still be supported by the original bullet.
+- Use a bracketed placeholder for the user to fill in, for example [X%], [N users] or [$N], ONLY when a number is the whole point of the bullet and the original has none. Never more than one placeholder per bullet. Set "needs_metric" to true when you use one.
 - Do not add a keyword from the job description unless the resume already shows that skill.
 - Keep each suggestion to one sentence of at most 2 lines, starting with a strong past- or present-tense verb. No first person.
 - Only suggest a rewrite when it is a real improvement. Skip bullets that are already strong.
@@ -159,6 +163,8 @@ def validate_suggestion(
         return None
 
     placeholders = PLACEHOLDER_RE.findall(suggestion)
+    if len(placeholders) > MAX_PLACEHOLDERS:
+        return None
     outside = PLACEHOLDER_RE.sub(" ", suggestion)
     if "[" in outside or "]" in outside:  # malformed / oversized placeholder
         return None

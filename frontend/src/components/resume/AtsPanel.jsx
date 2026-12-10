@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { API_BASE, api, toast } from '../../lib';
 import { Button } from '../ui';
 import { Attribution, CheckList, InlineError, ScoreSummary, SectionHeading } from './AtsParts';
 import {
   MAX_OVERRIDE_CHARS,
+  MAX_PLACEHOLDER_VALUE,
   blockingOverrides,
   bulletKey,
   bulletLabel,
+  cleanPlaceholderValue,
   draftProblem,
+  dropPlaceholders,
   errorMessage,
+  fillPlaceholders,
   findPlaceholders,
   pendingSuggestions,
+  splitPlaceholders,
 } from './atsHelpers';
 
 const TEXTAREA =
@@ -70,14 +75,67 @@ export const KeywordCoverage = ({ coverage }) => {
   );
 };
 
-// One suggested rewrite: original vs suggestion, the reason, an editable draft,
-// and Accept / Dismiss. Accept stays disabled while a [placeholder] remains.
+const TRUE_NOTE = 'Only accept wording that is true for you. It applies to this job only.';
+
+// One fill-in inside the sentence. Its value replaces the whole [token].
+const PlaceholderInput = ({ part, value, onChange, onEnter, describedBy }) => (
+  <input
+    type="text"
+    inputMode="text"
+    autoComplete="off"
+    spellCheck={false}
+    value={value}
+    placeholder={part.label}
+    aria-label={`Your figure for ${part.label}`}
+    aria-describedby={describedBy}
+    maxLength={MAX_PLACEHOLDER_VALUE}
+    onChange={(e) => onChange(cleanPlaceholderValue(e.target.value))}
+    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter?.(); } }}
+    style={{ width: `${Math.min(Math.max(value.length, part.label.length, 3) + 3, 22)}ch` }}
+    className="mx-0.5 inline-block h-8 rounded-md border border-info-line bg-canvas px-1.5 align-baseline text-sm font-medium text-ink placeholder:font-normal placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus"
+  />
+);
+
+// One suggested rewrite: original vs suggestion, the reason, and Accept / Dismiss.
+// A suggestion with a [placeholder] shows the bullet with a small input in place
+// of each token: typing replaces the whole token, brackets included. Accept stays
+// disabled until every one is filled, or "Use without a number" removes them.
+// Free editing is always possible; accepted wording never contains brackets.
 export const SuggestionCard = ({ suggestion, onAccept, onDismiss, busy = false }) => {
+  const parts = useMemo(() => splitPlaceholders(suggestion.suggestion), [suggestion.suggestion]);
+  const slots = parts.filter((p) => 'slot' in p);
+  const dropped = useMemo(() => dropPlaceholders(suggestion.suggestion), [suggestion.suggestion]);
+  const [values, setValues] = useState(() => slots.map(() => ''));
+  // fill: inline inputs; plain: "Use without a number"; edit: free text.
+  const [mode, setMode] = useState(slots.length ? 'fill' : 'edit');
   const [draft, setDraft] = useState(suggestion.suggestion);
   const uid = useId();
-  const problem = draftProblem(draft, suggestion.original);
-  const marks = findPlaceholders(draft);
   const hintId = `${uid}-hint`;
+
+  const filled = fillPlaceholders(parts, values);
+  const text = mode === 'edit' ? draft : mode === 'plain' ? dropped.text : filled;
+  const problem = draftProblem(text, suggestion.original);
+  const open = mode === 'fill' ? slots.filter((p) => !cleanPlaceholderValue(values[p.slot]).trim()) : [];
+  const marks = mode === 'edit' ? findPlaceholders(draft) : [];
+  const accept = () => { if (!problem && !busy) onAccept?.(suggestion, text); };
+  const startEditing = () => { setDraft(text); setMode('edit'); };
+
+  let hint;
+  if (mode === 'fill' && open.length) {
+    hint = (
+      <>
+        <span className="font-semibold">Number required. </span>
+        Fill in {open.map((p) => p.label).join(', ')} with your real figure
+        {dropped.ok ? ', or use the bullet without a number.' : '. This one does not read well without it: fill it in, or edit the text.'}
+      </>
+    );
+  } else if (marks.length) {
+    hint = <><span className="font-semibold">Number required. </span>{problem}</>;
+  } else {
+    hint = problem || TRUE_NOTE;
+  }
+  const warn = Boolean(problem);
+
   return (
     <li className="space-y-3 rounded-lg border border-hairline bg-surface-2 p-3 sm:p-4">
       <div className="text-xs font-semibold text-ink-2">{bulletLabel(suggestion)}</div>
@@ -94,34 +152,70 @@ export const SuggestionCard = ({ suggestion, onAccept, onDismiss, busy = false }
       {suggestion.reason && (
         <p className="text-sm text-ink-2"><span className="font-medium text-ink">Why: </span>{suggestion.reason}</p>
       )}
-      <div>
-        <label htmlFor={`${uid}-draft`} className="mb-1 block text-sm font-medium text-ink">
-          Edit before accepting
-        </label>
-        <textarea
-          id={`${uid}-draft`}
-          className={TEXTAREA}
-          value={draft}
-          maxLength={MAX_OVERRIDE_CHARS}
-          onChange={(e) => setDraft(e.target.value)}
-          aria-describedby={hintId}
-          aria-invalid={marks.length > 0}
-        />
-        <p id={hintId} className={`mt-1 text-xs ${problem ? 'text-warning' : 'text-ink-2'}`}>
-          {marks.length > 0 && <span className="font-semibold">Number required. </span>}
-          {problem || 'Only accept wording that is true for you. It applies to this job only.'}
-        </p>
-      </div>
+
+      {mode === 'edit' ? (
+        <div>
+          <label htmlFor={`${uid}-draft`} className="mb-1 block text-sm font-medium text-ink">
+            Edit before accepting
+          </label>
+          <textarea
+            id={`${uid}-draft`}
+            className={TEXTAREA}
+            value={draft}
+            maxLength={MAX_OVERRIDE_CHARS}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-describedby={hintId}
+            aria-invalid={warn}
+          />
+        </div>
+      ) : (
+        <div role="group" aria-labelledby={`${uid}-yours`}>
+          <div id={`${uid}-yours`} className="mb-1 text-sm font-medium text-ink">
+            {mode === 'fill' ? 'Your bullet: fill in the figure' : 'Your bullet, without a number'}
+          </div>
+          <p className="rounded-lg border border-hairline-strong bg-surface px-3 py-2 text-sm leading-8 text-ink break-words">
+            {mode === 'plain'
+              ? dropped.text
+              : parts.map((p, i) => ('slot' in p ? (
+                <PlaceholderInput
+                  key={i}
+                  part={p}
+                  value={values[p.slot] || ''}
+                  describedBy={hintId}
+                  onEnter={accept}
+                  onChange={(v) => setValues((list) => list.map((x, j) => (j === p.slot ? v : x)))}
+                />
+              ) : <span key={i}>{p.text}</span>))}
+          </p>
+        </div>
+      )}
+      <p id={hintId} className={`text-sm leading-relaxed ${warn ? 'text-warning' : 'text-ink-2'}`}>{hint}</p>
+
       <div className="flex flex-wrap gap-2">
-        <Button
-          className="min-h-11"
-          disabled={Boolean(problem)}
-          loading={busy}
-          onClick={() => onAccept?.(suggestion, draft)}
-        >
+        <Button className="min-h-11" disabled={warn} loading={busy} onClick={accept}>
           Accept
         </Button>
-        <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => onDismiss?.(suggestion)}>
+        {mode === 'fill' && dropped.ok && (
+          <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => setMode('plain')}>
+            Use without a number
+          </Button>
+        )}
+        {mode === 'plain' && (
+          <Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => setMode('fill')}>
+            Add the number back
+          </Button>
+        )}
+        {mode !== 'edit' && (
+          <Button variant="ghost" className="min-h-11" disabled={busy} onClick={startEditing}>
+            Edit text
+          </Button>
+        )}
+        {mode === 'edit' && slots.length > 0 && (
+          <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => setMode('fill')}>
+            Discard edits
+          </Button>
+        )}
+        <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => onDismiss?.(suggestion)}>
           Dismiss
         </Button>
       </div>
@@ -283,9 +377,9 @@ const AtsPanel = ({ jobId, onChanged, initialReport = null, initialOverrides = n
       <section aria-labelledby="ats-bullets" className="space-y-3">
         <SectionHeading id="ats-bullets">Stronger bullets</SectionHeading>
         <p className="text-sm text-ink-2">
-          AI proposes rewordings of bullets you already have. It may not add facts or numbers: where a number would
-          help, it leaves a [placeholder] for you to fill in. Nothing changes until you accept it, and accepted wording
-          applies to this job only.
+          AI proposes rewordings of bullets you already have. It may not add facts or numbers. Where a number is the
+          point of the bullet, it leaves a blank for you to fill in with your real figure, or you can use the bullet
+          without one. Nothing changes until you accept it, and accepted wording applies to this job only.
         </p>
         <Button className="min-h-11" onClick={suggest} loading={suggesting}>
           {suggesting ? 'Thinking…' : suggestions ? 'Suggest again' : 'Suggest stronger bullets'}

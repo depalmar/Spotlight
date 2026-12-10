@@ -210,7 +210,8 @@ def api_put_resume_overrides(job_id: int, payload: OverridesRequest) -> dict[str
     """Accept, edit or remove (empty text) rewrites for this job only.
 
     The master résumé file is never written. All items are validated before
-    any is stored.
+    any is stored. Accepted wording never contains square brackets: a
+    ``[placeholder]`` must be filled in or removed first (422).
     """
     _get_job(job_id)
     master = _load_master()
@@ -222,6 +223,12 @@ def api_put_resume_overrides(job_id: int, payload: OverridesRequest) -> dict[str
                 status_code=422,
                 detail=f"No bullet at experience {item.experience_index}, bullet {item.bullet_index} "
                        "in the master resume.",
+            )
+        if "[" in item.text or "]" in item.text:
+            raise HTTPException(
+                status_code=422,
+                detail="Fill in or remove the [placeholder] before accepting: accepted wording "
+                       "can't contain square brackets.",
             )
         resolved.append((item, " ".join(item.text.split()), original))
 

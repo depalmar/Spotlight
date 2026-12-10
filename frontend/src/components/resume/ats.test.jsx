@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import AtsPanel, { AcceptedList, KeywordCoverage, SuggestionCard } from './AtsPanel';
 import ResumeAtsCard from './ResumeAtsCard';
@@ -7,14 +9,20 @@ import {
   bulletKey,
   bulletLabel,
   checkCounts,
+  cleanPlaceholderValue,
   draftProblem,
+  dropPlaceholders,
   errorMessage,
+  fillPlaceholders,
   findPlaceholders,
   hasPlaceholder,
   pendingSuggestions,
   scoreBand,
   scoreExplanation,
+  splitPlaceholders,
 } from './atsHelpers';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const REPORT = {
   score: 72,
@@ -74,6 +82,69 @@ describe('draftProblem', () => {
 
   it('allows a real edit', () => {
     expect(draftProblem('Cut cost by 12%.', 'Cut cost.')).toBe('');
+  });
+
+  it('blocks any stray square bracket', () => {
+    expect(draftProblem('Cut cost by [12%', 'Cut cost.')).toMatch(/square brackets/);
+    expect(draftProblem('Cut cost by 12%]', 'Cut cost.')).toMatch(/square brackets/);
+  });
+});
+
+describe('inline placeholders', () => {
+  it('splits a suggestion into text and numbered fill-ins', () => {
+    expect(splitPlaceholders('Cut triage time by [X%] across [N teams].')).toEqual([
+      { text: 'Cut triage time by ' },
+      { slot: 0, token: '[X%]', label: 'X%' },
+      { text: ' across ' },
+      { slot: 1, token: '[N teams]', label: 'N teams' },
+      { text: '.' },
+    ]);
+    expect(splitPlaceholders('No fill-ins.')).toEqual([{ text: 'No fill-ins.' }]);
+    expect(splitPlaceholders('[ ] first')[0]).toEqual({ slot: 0, token: '[ ]', label: 'number' });
+  });
+
+  it('replaces the whole token, brackets included, and keeps unfilled ones', () => {
+    const parts = splitPlaceholders('Cut triage time by [X%] across [N teams].');
+    // The value stands in for everything between the brackets, unit words included.
+    expect(fillPlaceholders(parts, ['25%', '4 teams'])).toBe('Cut triage time by 25% across 4 teams.');
+    expect(fillPlaceholders(parts, ['25%', '4'])).toBe('Cut triage time by 25% across 4.');
+    expect(fillPlaceholders(parts, ['  25% ', ''])).toBe('Cut triage time by 25% across [N teams].');
+    expect(fillPlaceholders(parts, ['[25%]', '\n4 teams'])).toBe('Cut triage time by 25% across 4 teams.');
+    expect(cleanPlaceholderValue(`[${'9'.repeat(60)}]`)).toHaveLength(40);
+  });
+
+  it('drops a figure with the dangling article or preposition in front of it', () => {
+    expect(dropPlaceholders('Delivered a [X%] improvement in uptime.')).toEqual({ text: 'Delivered an improvement in uptime.', ok: true });
+    expect(dropPlaceholders('Achieved an [N-fold] speedup.')).toEqual({ text: 'Achieved a speedup.', ok: true });
+    expect(dropPlaceholders('Cut triage time by [X%] across the on-call rotation.')).toEqual({ text: 'Cut triage time across the on-call rotation.', ok: true });
+    expect(dropPlaceholders('Grew revenue to [$N].')).toEqual({ text: 'Grew revenue.', ok: true });
+    expect(dropPlaceholders('Cut costs by more than [X%], saving budget.')).toEqual({ text: 'Cut costs, saving budget.', ok: true });
+    expect(dropPlaceholders('Mentored [N] engineers on incident response.')).toEqual({ text: 'Mentored engineers on incident response.', ok: true });
+    expect(dropPlaceholders('Led a team of [N] engineers.')).toEqual({ text: 'Led a team of engineers.', ok: true });
+    expect(dropPlaceholders('Reduced costs by [X%] year over year.')).toEqual({ text: 'Reduced costs year over year.', ok: true });
+  });
+
+  it('refuses when the result would not read cleanly', () => {
+    for (const text of [
+      'Saved [N hours] for the team.', // the figure is the verb's object
+      '[N] engineers mentored.', // nothing in front of it
+      'Reduced deploy time to [N] minutes.', // "to minutes"
+      'Handled over [N] tickets weekly.', // "over tickets"
+      'Saved $[N] a year.', // glued to a unit
+      'Improved accuracy by [X]%.',
+      'Reduced [X%] of incidents.',
+    ]) {
+      expect(dropPlaceholders(text), text).toEqual({ text: '', ok: false });
+    }
+  });
+
+  it('never leaves brackets behind', () => {
+    for (const text of ['Grew revenue to [$N] across [N regions].', 'Cut cost by [X%].']) {
+      const out = dropPlaceholders(text);
+      if (out.ok) expect(out.text).not.toMatch(/[[\]]/);
+    }
+    // "[N regions]" carries its noun, so it goes with "across".
+    expect(dropPlaceholders('Grew revenue to [$N] across [N regions].')).toEqual({ text: 'Grew revenue.', ok: true });
   });
 });
 
@@ -161,12 +232,15 @@ describe('AtsPanel (server render with mocked data)', () => {
     expect(body).toContain('1 of 2 pass');
   });
 
-  it('renders suggestions with original, suggestion, reason and a labelled textarea', () => {
+  it('renders a placeholder suggestion with an inline, labelled fill-in', () => {
     expect(body).toContain('Helped with customer escalations.');
     expect(body).toContain('Active verb and a measurable result.');
-    expect(html).toMatch(/<label[^>]+for="[^"]+"[^>]*>Edit before accepting<\/label>/);
-    expect(html).toContain('<textarea');
+    expect(html).toMatch(/<input[^>]+aria-label="Your figure for N"/);
+    expect(html).toMatch(/<input[^>]+placeholder="N"/);
     expect(body).toContain('Number required.');
+    expect(body).toContain('Use without a number');
+    expect(body).toContain('Edit text');
+    expect(html).not.toContain('<textarea');
   });
 
   it('disables Accept while a placeholder remains', () => {
@@ -196,13 +270,25 @@ describe('AtsPanel (server render with mocked data)', () => {
 });
 
 describe('AtsPanel pieces', () => {
-  it('enables Accept once the placeholder is gone', () => {
+  it('a suggestion without placeholders keeps the labelled textarea and can be accepted', () => {
     const html = renderToString(
       <ul><SuggestionCard suggestion={{ ...SUGGESTION, suggestion: 'Resolved customer escalations within one business day.' }} /></ul>,
     );
     const accept = html.match(/<button[^>]*>(?:<!-- -->)?Accept<\/button>/);
     expect(accept[0]).not.toMatch(/ disabled=""/);
+    expect(html).toMatch(/<label[^>]+for="[^"]+"[^>]*>Edit before accepting<\/label>/);
+    expect(html).toContain('<textarea');
     expect(text(html)).not.toContain('Number required.');
+    expect(text(html)).not.toContain('Use without a number');
+  });
+
+  it('offers no "without a number" when that would not read cleanly', () => {
+    const body = text(renderToString(
+      <ul><SuggestionCard suggestion={{ ...SUGGESTION, suggestion: 'Saved [N hours] for the support team.' }} /></ul>,
+    ));
+    expect(body).not.toContain('Use without a number');
+    expect(body).toContain('does not read well without it: fill it in, or edit the text');
+    expect(body).toContain('Edit text');
   });
 
   it('blocks export when an accepted rewrite still has a placeholder', () => {
@@ -246,5 +332,85 @@ describe('ResumeAtsCard (server render with mocked data)', () => {
 
   it('renders a loading state before data arrives', () => {
     expect(text(renderToString(<ResumeAtsCard />))).toContain('Checking your résumé');
+  });
+});
+
+describe('SuggestionCard fill-ins (mounted)', () => {
+  let host;
+  let root;
+  const mount = async (suggestion, onAccept) => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root.render(<ul><SuggestionCard suggestion={suggestion} onAccept={onAccept} /></ul>); });
+  };
+  const typeInto = async (el, value) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+    await act(async () => { setter.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); });
+  };
+  const button = (label) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === label);
+  const click = async (el) => { await act(async () => { el.click(); }); };
+
+  afterEach(async () => {
+    if (root) await act(async () => root.unmount());
+    host?.remove();
+    root = null;
+  });
+
+  it('typing a value replaces the whole token and unlocks Accept', async () => {
+    const onAccept = vi.fn();
+    await mount({ ...SUGGESTION, suggestion: 'Cut triage time by [X%] across the on-call rotation.' }, onAccept);
+    expect(button('Accept').disabled).toBe(true);
+    const input = host.querySelector('input[aria-label="Your figure for X%"]');
+    await typeInto(input, '[25%]');
+    expect(input.value).toBe('25%');
+    expect(button('Accept').disabled).toBe(false);
+    expect(host.textContent).not.toContain('Number required.');
+    await click(button('Accept'));
+    expect(onAccept).toHaveBeenCalledWith(expect.objectContaining({ bullet_index: 2 }), 'Cut triage time by 25% across the on-call rotation.');
+  });
+
+  it('Enter in a filled input accepts; an empty one does not', async () => {
+    const onAccept = vi.fn();
+    await mount(SUGGESTION, onAccept);
+    const input = host.querySelector('input[aria-label="Your figure for N"]');
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(onAccept).not.toHaveBeenCalled();
+    await typeInto(input, '12');
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(onAccept).toHaveBeenCalledWith(expect.anything(), 'Resolved 12 customer escalations per week.');
+  });
+
+  it('"Use without a number" removes the token with its article and can be undone', async () => {
+    const onAccept = vi.fn();
+    await mount({ ...SUGGESTION, suggestion: 'Delivered a [X%] improvement in escalation handling.' }, onAccept);
+    await click(button('Use without a number'));
+    expect(host.textContent).toContain('Delivered an improvement in escalation handling.');
+    expect(host.querySelector('input')).toBeNull();
+    expect(button('Accept').disabled).toBe(false);
+    await click(button('Add the number back'));
+    expect(host.querySelector('input[aria-label="Your figure for X%"]')).not.toBeNull();
+    await click(button('Use without a number'));
+    await click(button('Accept'));
+    expect(onAccept).toHaveBeenCalledWith(expect.anything(), 'Delivered an improvement in escalation handling.');
+  });
+
+  it('Edit text starts from the filled wording and still refuses brackets', async () => {
+    const onAccept = vi.fn();
+    await mount(SUGGESTION, onAccept);
+    await typeInto(host.querySelector('input'), '30');
+    await click(button('Edit text'));
+    const area = host.querySelector('textarea');
+    expect(area.value).toBe('Resolved 30 customer escalations per week.');
+    await typeInto(area, 'Resolved [N] escalations.');
+    expect(button('Accept').disabled).toBe(true);
+    expect(host.textContent).toContain('Number required.');
+    await typeInto(area, 'Resolved 30 escalations a week.');
+    await click(button('Accept'));
+    expect(onAccept).toHaveBeenCalledWith(expect.anything(), 'Resolved 30 escalations a week.');
+    await click(button('Discard edits'));
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.querySelector('input').value).toBe('30');
   });
 });
