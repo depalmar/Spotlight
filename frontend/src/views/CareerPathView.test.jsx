@@ -123,7 +123,7 @@ describe('CareerPathView: inputs and the deterministic part', () => {
     expect(calls.length).toBe(before);  // typing alone asks nothing
     await click(button('Use'));
     expect(calls.at(-1).path).toBe('/api/career-path?target=Head+of+Platform&months=12');
-    await act(async () => { radio('Like a job').click(); await flush(); });
+    await act(async () => { radio('Based on a saved job').click(); await flush(); });
     expect(calls.at(-1).path).toBe('/api/career-path?job_id=3&months=12');
   });
 

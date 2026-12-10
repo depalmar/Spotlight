@@ -339,12 +339,11 @@ describe('quick stats', () => {
     const byId = Object.fromEntries(tiles.map((t) => [t.id, t]));
     expect(tiles.map((t) => t.label)).toEqual(['Tracked', 'Active', 'Top matches', 'Follow-ups due', 'Added this week', 'Interviews']);
     expect(byId.tracked).toMatchObject({ value: 12, view: 'all' });
-    expect(byId.active).toMatchObject({ value: 3 }); // applied, interview, offer
-    expect(byId.active.view).toBeUndefined();
+    expect(byId.active).toMatchObject({ value: 3, view: 'active' }); // applied, interview, offer
     expect(byId.top).toMatchObject({ value: 2, view: 'top-matches' }); // saved and Fit 70+
     expect(byId.due).toMatchObject({ value: 2, view: 'due', tone: 'warning' });
-    expect(byId.week).toMatchObject({ value: 2 }); // 1 and 2 days ago; 7 days ago is out
-    expect(byId.interviews).toMatchObject({ value: 1 });
+    expect(byId.week).toMatchObject({ value: 2, view: 'week' }); // 1 and 2 days ago; 7 days ago is out
+    expect(byId.interviews).toMatchObject({ value: 1, view: 'interviews' });
     expect(sidebarStats({ jobs: [], stats: {}, followUpsDue: 0, today: TODAY }).find((t) => t.id === 'due').tone).toBeUndefined();
     // Without the job list, Tracked and Active fall back to /api/stats.
     const fallback = sidebarStats({ jobs: [], stats: { total: 9, in_progress: 4 }, today: TODAY });
@@ -359,21 +358,16 @@ describe('quick stats', () => {
     expect(sidebarInsight([], TODAY)).toBeNull();
   });
 
-  it('opens the matching Dashboard view; stats without one are plain text', async () => {
+  it('opens the matching Dashboard view from every stat', async () => {
     const p = props();
     await mount(<Sidebar {...p} />);
     const statButtons = [...host.querySelectorAll('[data-stat]')];
-    expect(statButtons.map((b) => b.dataset.stat)).toEqual(['all', 'top-matches', 'due']);
-    await click(host.querySelector('[data-stat="top-matches"]'));
-    expect(p.onOpenView).toHaveBeenLastCalledWith('top-matches');
-    await click(host.querySelector('[data-stat="due"]'));
-    expect(p.onOpenView).toHaveBeenLastCalledWith('due');
-    const rows = [...host.querySelectorAll('section li')];
-    expect(rows).toHaveLength(6);
-    for (const label of ['Active', 'Added this week', 'Interviews']) {
-      const li = rows.find((r) => r.textContent.startsWith(label));
-      expect(li.querySelector('button')).toBeNull();
+    expect(statButtons.map((b) => b.dataset.stat)).toEqual(['all', 'active', 'top-matches', 'due', 'week', 'interviews']);
+    for (const view of ['top-matches', 'due', 'active', 'week', 'interviews']) {
+      await click(host.querySelector(`[data-stat="${view}"]`));
+      expect(p.onOpenView).toHaveBeenLastCalledWith(view);
     }
+    expect([...host.querySelectorAll('section li')]).toHaveLength(6);
     expect(host.querySelector('[data-stat="top-matches"]').textContent).toBe('Top matches2');
   });
 

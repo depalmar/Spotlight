@@ -471,6 +471,32 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     </button>
   );
 
+  // Select lives with the list it acts on: a toggle, then "Select all" for
+  // the jobs the current view and filters show (List layout only).
+  const selectControls = () => (layout === 'list' ? (
+    <div className="inline-flex items-center gap-2">
+      {selectMode && (
+        <button
+          type="button"
+          onClick={() => setSelectedJobs(new Set(filteredJobs.map(j => j.id)))}
+          className={`inline-flex items-center h-10 sm:h-9 px-3 rounded-lg text-sm font-medium text-ink-2 hover:text-ink hover:bg-surface-3 transition-colors ${FOCUS}`}
+        >
+          Select all {filteredJobs.length}
+        </button>
+      )}
+      <button
+        type="button"
+        aria-pressed={selectMode}
+        title={selectMode ? 'Cancel selection' : 'Select jobs'}
+        onClick={() => { setSelectMode(!selectMode); setSelectedJobs(new Set()); }}
+        className={`inline-flex items-center gap-2 h-10 sm:h-9 px-3 rounded-lg text-sm font-medium transition-colors border ${FOCUS} ${selectMode ? 'bg-info-soft text-info border-info-line' : 'bg-surface hover:bg-surface-3 text-ink border-hairline'}`}
+      >
+        {selectMode ? <X size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
+        <span className="max-sm:sr-only">{selectMode ? 'Cancel' : 'Select'}</span>
+      </button>
+    </div>
+  ) : null);
+
   const layoutToggle = (className) => (
     <div role="group" aria-label="Layout" className={`rounded-lg border border-hairline bg-surface p-0.5 ${className}`}>
       {[{ id: 'list', label: 'List', icon: List }, { id: 'board', label: 'Board', icon: Columns3 }].map(({ id, label, icon }) => {
@@ -514,17 +540,6 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
         <Button variant="secondary" onClick={handleFindJobs} disabled={polling} loading={polling} title="Search the web and your company feeds for new jobs">
           {polling ? 'Finding jobs…' : 'Find new jobs'}
         </Button>
-        {layout === 'list' && (
-          <button
-            type="button"
-            aria-pressed={selectMode}
-            onClick={() => { setSelectMode(!selectMode); setSelectedJobs(new Set()); }}
-            className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium transition-colors border ${FOCUS} ${selectMode ? 'bg-info-soft text-info border-info-line' : 'bg-surface-3 hover:bg-hairline text-ink border-hairline-strong'}`}
-          >
-            {selectMode ? <X size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
-            {selectMode ? 'Cancel' : 'Select'}
-          </button>
-        )}
         <Button className="min-h-11 sm:min-h-0" onClick={() => setShowAddJob(!showAddJob)}>
           <Plus size={16} aria-hidden="true" /> Add job
         </Button>
@@ -588,6 +603,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
         <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
       </button>
       <span className="text-sm text-ink-2 tabular-nums whitespace-nowrap mr-auto">{jobsWord(filteredJobs.length)}</span>
+      {selectControls()}
       {layoutToggle('inline-flex')}
     </div>
     <div id="dashboard-filters" className={`${filtersOpen ? 'flex' : 'hidden'} md:flex p-2 bg-surface border border-hairline rounded-xl flex-wrap gap-x-3 gap-y-2 items-center`}>
@@ -665,7 +681,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     {/* Saved views + layout toggle */}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div role="group" aria-label="Saved views" className="flex flex-nowrap md:flex-wrap gap-2 overflow-x-auto md:overflow-visible w-full md:w-auto -mx-1 px-1 pb-1 md:pb-0">
-        {SAVED_VIEWS.map(v => {
+        {SAVED_VIEWS.filter(v => !v.sidebarOnly || v.id === view).map(v => {
           const active = view === v.id;
           return (
             <button
@@ -681,10 +697,16 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           );
         })}
       </div>
-      {layoutToggle('hidden md:inline-flex')}
+      <div className="hidden md:flex items-center gap-2">
+        {selectControls()}
+        {layoutToggle('inline-flex')}
+      </div>
     </div>
     {view === 'top-matches' && (
       <p className="text-sm text-ink-2 -mt-1">Saved jobs with Fit {TOP_MATCH_ROLE_FIT} or higher.</p>
+    )}
+    {SAVED_VIEWS.find(v => v.id === view)?.note && (
+      <p className="text-sm text-ink-2 -mt-1">{SAVED_VIEWS.find(v => v.id === view).note}</p>
     )}
 
     {layout === 'board' ? (

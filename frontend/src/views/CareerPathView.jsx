@@ -110,7 +110,7 @@ function TargetPicker({ data, request, jobs, onRequest }) {
         options={[
           { value: 'profile', label: 'Target titles', disabled: !titles.length },
           { value: 'custom', label: 'Type a role' },
-          { value: 'job', label: 'Like a job', disabled: !jobOptions.length },
+          { value: 'job', label: 'Based on a saved job', disabled: !jobOptions.length },
         ]}
       />
       {request.mode === 'profile' && (
@@ -515,7 +515,7 @@ function MakePlan({ data, months, running, onMake, replacing, onCancel }) {
  * time frame; then what the pipeline says (no AI) and, on demand, an AI plan
  * with progress you keep here.
  *
- * Props: jobs (for "Like a job"), onOpenJob(id).
+ * Props: jobs (for "Based on a saved job"), onOpenJob(id).
  */
 export default function CareerPathView({ jobs = [], onOpenJob }) {
   // `request` is what the inputs show; `query` is what was last asked of the

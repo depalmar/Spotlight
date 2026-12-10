@@ -4,7 +4,7 @@
 // first frame React paints: no flash of the wide sidebar.
 import { useCallback, useEffect, useState } from 'react';
 import { THEME_CHOICES } from './theme';
-import { TOP_MATCH_ROLE_FIT, addDays, dateOnly, matchesView, roleFitOf, statusOf } from './jobFilters';
+import { ACTIVE_STAGES, TOP_MATCH_ROLE_FIT, addDays, dateOnly, matchesView, roleFitOf, statusOf } from './jobFilters';
 
 export const SIDEBAR_KEY = 'spotlight.sidebar.v1';
 export const SIDEBAR_SHORTCUT = '[';
@@ -86,7 +86,6 @@ export function useSidebarCollapsed() {
 // Counted from the same job list the Dashboard filters, so a stat and the
 // Dashboard view it opens agree. `view` is the Dashboard saved view a stat
 // opens; stats with no matching view have none and are not clickable.
-const ACTIVE_STAGES = ['applied', 'screen', 'interview', 'offer'];
 
 const addedSince = (job, since) => {
   const d = dateOnly(job?.created_at);
@@ -100,11 +99,11 @@ export function sidebarStats({ jobs = [], stats = {}, followUpsDue = 0, today })
   const active = list.length ? count((j) => ACTIVE_STAGES.includes(statusOf(j))) : Number(stats.in_progress ?? stats.active) || 0;
   return [
     { id: 'tracked', label: 'Tracked', value: stats.total ?? list.length, view: 'all' },
-    { id: 'active', label: 'Active', value: active, hint: 'Applied, screen, interview or offer' },
+    { id: 'active', label: 'Active', value: active, view: 'active', hint: 'Applied, screen, interview or offer' },
     { id: 'top', label: 'Top matches', value: count((j) => matchesView(j, 'top-matches', today)), view: 'top-matches', hint: `Saved, Fit ${TOP_MATCH_ROLE_FIT}+` },
     { id: 'due', label: 'Follow-ups due', value: followUpsDue, view: 'due', tone: followUpsDue > 0 ? 'warning' : undefined },
-    { id: 'week', label: 'Added this week', value: count((j) => addedSince(j, weekAgo)), hint: 'Added in the last 7 days' },
-    { id: 'interviews', label: 'Interviews', value: count((j) => statusOf(j) === 'interview') },
+    { id: 'week', label: 'Added this week', value: count((j) => addedSince(j, weekAgo)), view: 'week', hint: 'Added in the last 7 days' },
+    { id: 'interviews', label: 'Interviews', value: count((j) => statusOf(j) === 'interview'), view: 'interviews' },
   ];
 }
 

@@ -273,15 +273,15 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
           <p className="text-sm text-ink-2" role="status">
             {loaded ? 'Your profile, résumé, scoring, search and AI connections.' : 'Loading settings…'}
           </p>
+          {onRunSetup && (
+            <button type="button" onClick={onRunSetup} className={`mt-1 -ml-2 min-h-11 px-2 text-sm text-info underline hover:decoration-2 rounded-lg ${FOCUS_RING}`}>
+              Run setup again
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap items-end gap-4">
           {/* Applies immediately and is stored in this browser (not part of Save). */}
           <ThemeSwitcher />
-          {onRunSetup && (
-            <button type="button" onClick={onRunSetup} className={`min-h-11 px-2 text-sm text-info underline hover:decoration-2 rounded-lg ${FOCUS_RING}`}>
-              Run setup again
-            </button>
-          )}
         </div>
       </div>
 

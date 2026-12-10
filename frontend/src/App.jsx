@@ -240,10 +240,10 @@ export default function App() {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: followUpsDue, badgeLabel: `${followUpsDue} follow-up${followUpsDue === 1 ? '' : 's'} due` },
-    { id: 'files', label: 'Files', icon: FolderOpen },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'chat', label: 'Chat', icon: MessageSquare },
     { id: 'career', label: 'Career path', icon: Route },
+    { id: 'files', label: 'Files', icon: FolderOpen },
     { id: 'settings', label: 'Settings', icon: Settings },
     // Only while setup is incomplete (or the wizard is open).
     ...(setupIncomplete || inSetup

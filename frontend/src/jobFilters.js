@@ -19,7 +19,14 @@ export const SAVED_VIEWS = [
   { id: 'due', label: 'Follow-ups due' },
   { id: 'not-scored', label: 'Not scored' },
   { id: 'needs-data', label: 'Needs data' },
+  // Opened from the sidebar's quick stats; shown as a chip only while selected.
+  { id: 'active', label: 'Active', sidebarOnly: true, note: 'Jobs at applied, screen, interview or offer.' },
+  { id: 'interviews', label: 'Interviews', sidebarOnly: true, note: 'Jobs at the interview stage.' },
+  { id: 'week', label: 'Added this week', sidebarOnly: true, note: 'Jobs added in the last 7 days.' },
 ];
+
+// Pipeline stages that count as an application in progress.
+export const ACTIVE_STAGES = ['applied', 'screen', 'interview', 'offer'];
 // Fit (role fit) is the match; Overall is the weighted total. Fit is the default.
 export const SORT_OPTIONS = [
   { value: 'Fit', label: 'Fit, highest first' },
@@ -116,6 +123,14 @@ export function matchesView(job, view, today = localISODate()) {
       return !isScored(job);
     case 'needs-data':
       return needsData(job);
+    case 'active':
+      return ACTIVE_STAGES.includes(statusOf(job));
+    case 'interviews':
+      return statusOf(job) === 'interview';
+    case 'week': {
+      const added = dateOnly(job?.created_at);
+      return Boolean(added) && added > addDays(today, -7);
+    }
     default:
       return true;
   }
