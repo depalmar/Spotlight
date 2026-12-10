@@ -10,10 +10,10 @@ import {
   ConfidencePanel,
   CoveragePanel,
   EmptyNote,
+  OverallMakeupPanel,
   Panel,
   PipelinePanel,
   RoleFitPanel,
-  ScoreBucketsPanel,
   SkillsPanel,
   TopMatchesPanel,
 } from '../components/analytics/Panels';
@@ -21,9 +21,9 @@ import { API_BASE, authHeaders } from '../lib';
 import { errorText } from '../errors';
 import { useCssVars } from '../theme';
 import {
+  coverageSummary,
+  fitStats,
   plural,
-  shapeBuckets,
-  TOTAL_SCORE_BUCKETS,
   shapeAiRisk,
   shapeConfidence,
   shapeCoverage,
@@ -76,15 +76,18 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
 
   const header = shapeHeader(data, stats);
   const skills = shapeSkills(data);
+  const fit = useMemo(() => fitStats(jobList), [jobList]);
+  const coverage = shapeCoverage(data);
+  // Display names for ranking factors, when the backend lists them.
+  const factorNames = useMemo(() => {
+    const list = Array.isArray(data?.ranking?.factors) ? data.ranking.factors : [];
+    return Object.fromEntries(list.filter((f) => f && f.key && typeof f.label === 'string').map((f) => [String(f.key), f.label]));
+  }, [data]);
   const timelineData = useMemo(() => shapeTimeline(jobList), [jobList]);
   const scatterData = useMemo(() => shapeScatter(jobList), [jobList]);
   // Top matches come from /api/analytics; the one-line "why it fits" comes from the full job objects.
-  const jobsById = new Map(jobList.map((j) => [j.id, j]));
+  const jobsById = useMemo(() => new Map(jobList.map((j) => [j.id, j])), [jobList]);
   const topMatches = shapeTopMatches(data).map((r) => ({ ...r, summary: fitSummary(jobsById.get(r.id)) }));
-
-  const gapHint = skills?.distinctGapPhrases
-    ? `Skills job descriptions ask for that your profile does not show. ${skills.distinctGapPhrases} different gap ${plural(skills.distinctGapPhrases, 'phrase')} seen in total.`
-    : 'Skills job descriptions ask for that your profile does not show.';
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-12">
@@ -130,21 +133,13 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         )}
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <ConfidencePanel
           rows={shapeConfidence(data)}
           footer={<CompanyDataAction missing={Number(data?.confidence?.company?.placeholder) || 0} onRefresh={onRefresh} />}
         />
-        <RoleFitPanel buckets={shapeBuckets(data?.role_fit_buckets)} />
-        <ScoreBucketsPanel
-          title="Overall"
-          hint="Fit combined with the other factors in your ranking. Placeholders pull the overall score toward 50."
-          emptyText="No jobs have a score yet."
-          listLabel="Jobs by overall score range"
-          barLabel="Overall"
-          barClassFor={() => 'bg-ink-2/50'}
-          buckets={shapeBuckets(data?.score_buckets, TOTAL_SCORE_BUCKETS)}
-        />
+        <RoleFitPanel jobs={jobList} onOpenJob={onOpenJob} />
+        <OverallMakeupPanel jobs={jobList} names={factorNames} />
         <SkillsPanel
           title="Skills employers match you on"
           hint="Skills from your profile that show up most in the jobs you have scored."
@@ -153,18 +148,29 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
           emptyText="No matched skills yet. Score some jobs to see them."
           barClass="bg-info"
           listLabel="Matched skills by number of jobs"
+          kind="matched"
+          scored={skills?.scored ?? null}
+          strongTotal={fit.strong}
+          jobsById={jobsById}
+          onOpenJob={onOpenJob}
         />
         <SkillsPanel
           title="Gaps that keep coming up"
-          hint={gapHint}
+          hint="Skills job descriptions ask for that your profile does not show."
           rows={skills?.gaps || []}
           available={Boolean(skills)}
           emptyText="No repeated gaps found."
           barClass="bg-warning"
           listLabel="Skill gaps by number of jobs"
+          kind="gaps"
+          scored={skills?.scored ?? null}
+          strongTotal={fit.strong}
+          distinctGapPhrases={skills?.distinctGapPhrases ?? null}
+          jobsById={jobsById}
+          onOpenJob={onOpenJob}
         />
         <PipelinePanel funnel={shapeFunnel(data)} />
-        <CoveragePanel coverage={shapeCoverage(data)} />
+        <CoveragePanel coverage={coverage} summary={coverageSummary(coverage, jobList, header.total)} />
         <AiExposurePanel summary={shapeAiRisk(data)} onRefresh={onRefresh} />
       </div>
 

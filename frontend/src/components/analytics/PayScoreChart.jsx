@@ -55,26 +55,37 @@ const Dot = ({ cx, cy, size, payload, selectedKey, colors }) => {
   );
 };
 
-const JobRows = ({ jobs, onOpenJob }) => (
-  <ul className="divide-y divide-hairline border border-hairline rounded-lg overflow-hidden">
+// Job list used under the charts on Analytics. `jobs` are shaped like
+// groupScatter()'s jobs or analyticsData.jobRow(). The layout follows the
+// list's own width (container query), not the window: in a narrow panel the
+// "why it fits" line sits under the title; from 42rem it gets its own column.
+export const JobRows = ({ jobs, onOpenJob }) => (
+  <ul className="@container divide-y divide-hairline border border-hairline rounded-lg overflow-hidden">
     {jobs.map((j) => {
       const body = (
         <>
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink leading-snug">{j.title}</span>
-            <span className="block text-xs text-ink-2 mt-0.5">
-              {j.company} · {REMOTE_LABELS[j.remote] || 'Unknown'} · {cap(j.status)}
+            <span className="block text-sm text-ink-2 mt-0.5">
+              {[j.company, REMOTE_LABELS[j.remote] || 'Unknown', cap(j.status)].filter(Boolean).join(' · ')}
             </span>
           </span>
-          {/* Why it fits: the first sentence of the AI fit analysis (wide screens only). */}
-          <span className="hidden md:block min-w-0 text-xs leading-snug text-ink-2 line-clamp-2">{j.summary}</span>
-          <span className="text-right text-xs text-ink-2 tabular-nums">
-            <span className="block text-sm text-ink">{payText(j)}</span>
-            Fit {j.roleFit} · Overall {j.total}
+          {/* Why it fits: the first sentence of the AI fit analysis. */}
+          <span
+            className={`col-start-1 row-start-2 @2xl:col-start-auto @2xl:row-start-auto min-w-0 text-sm leading-snug text-ink-2 line-clamp-2 ${j.summary ? '' : 'hidden @2xl:block'}`}
+          >
+            {j.summary}
+          </span>
+          <span className="col-start-2 row-start-1 row-span-2 @2xl:col-start-auto @2xl:row-start-auto @2xl:row-span-1 self-center text-right text-sm text-ink-2 tabular-nums whitespace-nowrap">
+            {j.comp > 0 && <span className="block text-ink">{payText(j)}</span>}
+            {/* Two short lines in a narrow list, one line beside the summary column. */}
+            <span className="block @2xl:inline">Fit {j.roleFit}</span>
+            <span className="hidden @2xl:inline"> · </span>
+            <span className="block @2xl:inline">Overall {j.total}</span>
           </span>
         </>
       );
-      const row = 'w-full min-h-11 grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(12rem,1fr)_minmax(0,1.4fr)_auto] items-center gap-x-6 px-3 py-2.5 text-left';
+      const row = 'w-full min-h-11 grid grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(12rem,1fr)_minmax(0,1.6fr)_auto] items-center gap-x-6 gap-y-1 px-3 py-2.5 text-left';
       return (
         <li key={j.id ?? `${j.title}-${j.company}`} className="bg-surface-2">
           {onOpenJob && j.id != null ? (
