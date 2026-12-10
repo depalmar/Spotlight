@@ -410,7 +410,7 @@ export const MatchMeter = ({ score, label = 'Fit', size = 'md', showLabel = fals
       title={provisional ? PROVISIONAL_NOTE : undefined}
     >
       {showLabel && <span aria-hidden="true" className={`text-ink-2 ${size === 'sm' ? 'text-xs' : 'text-sm'}`}>{label}</span>}
-      <span aria-hidden="true" className={`tabular-nums ${showLabel ? '' : 'text-right'} ${size === 'sm' ? `${showLabel ? '' : 'w-6 '}text-xs` : `${showLabel ? '' : 'w-7 '}text-sm`} ${strong && !provisional ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
+      <span aria-hidden="true" className={`tabular-nums ${showLabel ? '' : 'text-right'} ${size === 'sm' ? `${showLabel ? '' : 'w-6 '}text-xs` : `${showLabel ? '' : 'w-7 '}text-sm`} ${strong && !provisional ? 'font-semibold text-accent-ink' : 'font-medium text-ink-2'}`}>
         {value}
       </span>
       <span aria-hidden="true" className={`relative shrink-0 ${METER_TRACK[size] || METER_TRACK.md} rounded-full ${provisional ? 'ring-1 ring-inset ring-ink-muted/70' : 'bg-meter-track'}`}>

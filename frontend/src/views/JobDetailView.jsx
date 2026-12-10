@@ -31,12 +31,12 @@ import { peekDebriefOpen } from '../debriefs';
 const TABS = [
   { id: 'description', label: 'Description' },
   { id: 'documents', label: 'Documents' },
+  { id: 'prep', label: 'Interview prep' },
   { id: 'ats', label: 'ATS check' },
   { id: 'company', label: 'Company intel' },
+  { id: 'activity', label: 'Activity' },
   { id: 'contacts', label: 'Contacts' },
   { id: 'notes', label: 'Notes' },
-  { id: 'prep', label: 'Interview prep' },
-  { id: 'activity', label: 'Activity' },
 ];
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const PROSE = 'prose prose-invert max-w-[75ch] text-ink-soft prose-headings:text-ink prose-headings:font-semibold prose-h3:text-base prose-h4:text-sm prose-h5:text-sm prose-h6:text-sm prose-h3:mt-6 prose-h3:mb-2 prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4';

@@ -202,18 +202,18 @@
   --meter-weak: #6e5a32;
   --meter-good: #c0913d;
   --meter-strong: #ffc65e;
-  --lit: color-mix(in srgb, var(--accent) 9%, transparent);
+  --lit: color-mix(in srgb, var(--accent) 14%, transparent); /* strong-fit rows; text-muted 4.75:1 on it */
   --lit-soft: color-mix(in srgb, var(--accent) 5%, transparent);
 
-  /* Sidebar nav hues, in nav order (Dashboard, Files, Analytics, Chat, Career path,
+  /* Sidebar nav hues, in nav order (Dashboard, Analytics, Chat, Career path, Files,
      Settings, Setup). Checked with the dataviz validate_palette.js as a categorical set
      against --surface (adjacent pairs: CVD and normal-vision separation, band,
      chroma, 3:1 contrast); the icon keeps >= 3:1 on its own tinted chip. */
   --nav-dashboard: #4a90f0;
-  --nav-files: #e06aa8; /* 5.22:1 on surface, 4.46:1 on its chip, 5.89:1 under on-nav */
   --nav-analytics: #2fae4a;
   --nav-chat: #9887ef;
   --nav-career: #ef6f5e; /* 5.46:1 on surface, 4.70:1 on its chip, 6.16:1 under on-nav */
+  --nav-files: #c86be0; /* 5.10:1 on surface, 4.34:1 on its chip, 5.75:1 under on-nav */
   --nav-settings: #14a88e;
   --nav-setup: #e76624;
   --on-nav: #0e1526; /* icon on the active (filled) chip: 5.5:1 or more on every hue */
@@ -304,15 +304,15 @@
   --meter-weak: #d29627;
   --meter-good: #b37700;
   --meter-strong: #956500;
-  --lit: color-mix(in srgb, var(--accent) 10%, transparent);
+  --lit: color-mix(in srgb, var(--accent) 14%, transparent); /* strong-fit rows; text-muted 5.75:1 on it */
   --lit-soft: color-mix(in srgb, var(--accent) 7%, transparent);
 
   /* Sidebar nav hues (same check as the dark set); each icon >= 3:1 on its 12% chip. */
   --nav-dashboard: #2563c9;
-  --nav-files: #b3307e; /* 5.43:1 on surface, 4.54:1 on its chip, 5.77:1 under on-nav */
   --nav-analytics: #1d7f33;
   --nav-chat: #6a4ce2;
   --nav-career: #c4402f; /* 4.79:1 on surface, 4.06:1 on its chip, 5.10:1 under on-nav */
+  --nav-files: #9b3bb5; /* 5.36:1 on surface, 4.51:1 on its chip, 5.70:1 under on-nav */
   --nav-settings: #00897b;
   --nav-setup: #c2510f;
   --on-nav: #ffffff; /* 4.3:1 or more on every hue */

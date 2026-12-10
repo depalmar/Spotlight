@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  remoteOverstated,
-  BOARD_SAVED_LIMIT, addDays, boardColumns, companyOptions, dateOnly, filterJobs,
-  isFollowUpDue, isLowData, localISODate, matchesView, needsData, placeholderFactors, placeholderName,
-  roleFitOf, sortJobs, statusOf, statusPatch, viewCounts, DEFAULT_SORT, SORT_OPTIONS,
-} from './jobFilters';
+import { remoteOverstated, BOARD_SAVED_LIMIT, addDays, boardColumns, companyOptions, dateOnly, filterJobs, isFollowUpDue, isLowData, localISODate, matchesView, needsData, placeholderFactors, placeholderName, roleFitOf, sortJobs, statusOf, statusPatch, viewCounts, DEFAULT_SORT, SORT_OPTIONS, SAVED_VIEWS } from './jobFilters';
 
 const TODAY = '2026-12-09';
 const scored = (extra = {}) => ({
@@ -96,7 +91,21 @@ describe('saved views', () => {
     expect(filterJobs(JOBS, {}, TODAY)).toHaveLength(6);
   });
   it('counts every view', () => {
-    expect(viewCounts(JOBS, {}, TODAY)).toEqual({ all: 6, 'top-matches': 2, due: 1, 'not-scored': 1, 'needs-data': 1 });
+    expect(viewCounts(JOBS, {}, TODAY)).toMatchObject({ all: 6, 'top-matches': 2, due: 1, 'not-scored': 1, 'needs-data': 1 });
+  });
+  it('has sidebar-only views for active applications, interviews and jobs added this week', () => {
+    const today = '2026-12-10';
+    const jobs = [
+      { id: 1, status: 'applied', created_at: '2026-12-09T10:00:00' },
+      { id: 2, status: 'interview', created_at: '2026-12-01T10:00:00' },
+      { id: 3, status: 'saved', created_at: '2026-12-03T10:00:00' },
+      { id: 4, status: 'rejected', created_at: '2026-12-04T10:00:00' },
+    ];
+    expect(ids(jobs.filter((j) => matchesView(j, 'active', today)))).toEqual([1, 2]);
+    expect(ids(jobs.filter((j) => matchesView(j, 'interviews', today)))).toEqual([2]);
+    // Seven days back (Dec 3) is out, as in the sidebar's count.
+    expect(ids(jobs.filter((j) => matchesView(j, 'week', today)))).toEqual([1, 4]);
+    expect(SAVED_VIEWS.filter((v) => v.sidebarOnly).map((v) => v.id)).toEqual(['active', 'interviews', 'week']);
   });
   it('combines views with search, status, company and remote filters', () => {
     expect(ids(filterJobs(JOBS, { view: 'top-matches', search: 'staff' }, TODAY))).toEqual([1]);

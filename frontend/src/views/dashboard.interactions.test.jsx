@@ -274,7 +274,7 @@ describe('job page (F12, F14, F19, D1)', () => {
     await mount(<JobDetailView job={job} onBack={() => {}} onRefresh={() => {}} />);
     const tabs = [...host.querySelectorAll('[role="tab"]')];
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(tabs.map((t) => t.textContent)).toEqual(['Description', 'Documents', 'ATS check', 'Company intel', 'Contacts', 'Notes', 'Interview prep', 'Activity']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Description', 'Documents', 'Interview prep', 'ATS check', 'Company intel', 'Activity', 'Contacts', 'Notes']);
     expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1, -1]);
     expect(host.querySelectorAll('[role="tabpanel"]').length).toBe(8);
     await press(tabs[0], 'ArrowRight');
