@@ -286,7 +286,7 @@ export default function App() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-8 scroll-smooth">
+      <main className="relative flex-1 min-w-0 overflow-y-auto p-4 sm:p-8 scroll-smooth">
         <ErrorBoundary>
         <div className="max-w-[1400px] mx-auto">
           {connectionDown && (

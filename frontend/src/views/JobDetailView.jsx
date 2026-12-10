@@ -420,36 +420,39 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, weights, provisiona
 
       {/* Analysis Boxes (from the AI role-fit breakdown) */}
       {(job.score_breakdown?.role_fit?.rationale || job.score_breakdown?.role_fit?.matching_skills?.length || job.score_breakdown?.role_fit?.missing_skills?.length) && (
-      <div className="space-y-4 pt-4">
+      <div className="grid gap-4 pt-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
         {job.score_breakdown?.role_fit?.rationale && (
         <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-ink-soft leading-relaxed">
           <div className="flex items-center gap-2 mb-2.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-info"></span>
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-info"></span>
             <span className="font-semibold text-info text-xs">AI fit analysis</span>
           </div>
           <p className="max-w-[75ch]">{job.score_breakdown.role_fit.rationale}</p>
         </div>
         )}
 
-        <div className="grid md:grid-cols-2 gap-4">
-          {job.score_breakdown?.role_fit?.matching_skills?.length > 0 && (
-          <div className="p-6 bg-surface border border-hairline rounded-xl text-sm leading-relaxed">
-            <div className="flex items-center gap-2 mb-2.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-success"></span>
-              <span className="font-semibold text-success text-xs">Matching strengths</span>
-            </div>
-            <p className="text-ink-soft">{job.score_breakdown.role_fit.matching_skills.join(', ')}</p>
-          </div>
-          )}
-          {job.score_breakdown?.role_fit?.missing_skills?.length > 0 && (
-          <div className="p-6 bg-surface border border-hairline rounded-xl text-sm leading-relaxed">
-            <div className="flex items-center gap-2 mb-2.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-warning"></span>
-              <span className="font-semibold text-warning text-xs">Identified gaps</span>
-            </div>
-            <p className="text-ink-soft">{job.score_breakdown.role_fit.missing_skills.join(', ')}</p>
-          </div>
-          )}
+        {/* Strengths and gaps: side by side below xl, stacked beside the analysis on wide screens. */}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+          {[
+            { key: 'matching_skills', label: 'Matching strengths', dot: 'bg-success', text: 'text-success' },
+            { key: 'missing_skills', label: 'Identified gaps', dot: 'bg-warning', text: 'text-warning' },
+          ].map(({ key, label, dot, text }) => {
+            const items = job.score_breakdown?.role_fit?.[key] || [];
+            if (!items.length) return null;
+            return (
+              <div key={key} className="p-5 bg-surface border border-hairline rounded-xl text-sm">
+                <div className="flex items-center gap-2 mb-3">
+                  <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dot}`}></span>
+                  <h3 className={`font-semibold text-xs ${text}`}>{label}</h3>
+                </div>
+                <ul className="flex flex-wrap gap-1.5">
+                  {items.map((item) => (
+                    <li key={item} className="px-2.5 py-1 rounded-md bg-surface-2 border border-hairline text-ink-soft text-xs leading-snug">{item}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       </div>
       )}
