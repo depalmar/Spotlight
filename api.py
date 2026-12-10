@@ -13,7 +13,7 @@ import time
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import docx
 from dotenv import set_key
@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 import db
+from api_debriefs import router as debriefs_router
 from api_files import router as files_router
 from api_ranking import router as ranking_router
 from api_resume import router as resume_router
@@ -87,6 +88,7 @@ app = FastAPI(title="Spotlight Webhook API")
 app.include_router(resume_router)
 app.include_router(ranking_router)  # ranking presets, custom factors, AI exposure (api_ranking.py)
 app.include_router(files_router)  # generated documents in output/ (api_files.py)
+app.include_router(debriefs_router)  # interview debriefs, AI feedback, lessons (api_debriefs.py)
 
 app.add_middleware(
     CORSMiddleware,
@@ -786,10 +788,16 @@ class PracticeMessage(BaseModel):
 
 
 class InterviewPracticeRequest(BaseModel):
-    """Transcript so far (empty to start). ``end`` asks for the closing summary now."""
+    """Transcript so far (empty to start). ``end`` asks for the closing summary now.
+
+    ``focus`` (optional): the user's own notes for a targeted interview, e.g. questions
+    from a real interview's debrief and lessons to practice; at most 8 lines of 200 chars.
+    """
 
     history: list[PracticeMessage] = Field(default_factory=list, max_length=interview_practice.MAX_HISTORY_MESSAGES)
     end: bool = False
+    focus: list[Annotated[str, Field(max_length=interview_practice.MAX_FOCUS_CHARS)]] = Field(
+        default_factory=list, max_length=interview_practice.MAX_FOCUS_ITEMS)
 
     @field_validator("history")
     @classmethod
@@ -818,7 +826,7 @@ def api_interview_practice(job_id: int, payload: InterviewPracticeRequest) -> di
         import config
         reply = call_ai(
             interview_practice.build_turn_prompt(history, payload.end),
-            system=interview_practice.build_system_prompt(job),
+            system=interview_practice.build_system_prompt(job, focus=payload.focus),
             max_tokens=1500 if finished else 1000,
             provider_name=config.CHAT_AI_PROVIDER,
         )

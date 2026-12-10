@@ -13,7 +13,7 @@ from config import DB_PATH
 logger = logging.getLogger(__name__)
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Columns stored as JSON text and parsed back into lists/dicts on read.
 JSON_FIELDS: frozenset[str] = frozenset({"requirements", "tech_stack", "contacts", "score_breakdown", "ai_risk"})
@@ -203,6 +203,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
         )
 
     _migrate_resume_overrides(conn)  # per-job accepted résumé bullet rewrites (block at end of file)
+    _migrate_interview_debriefs(conn)  # v5: interview debriefs (block at end of file)
 
 
 def init_db() -> None:
@@ -610,3 +611,131 @@ def delete_resume_override(job_id: int, experience_index: int, bullet_index: int
             "DELETE FROM resume_overrides WHERE job_id = ? AND experience_index = ? AND bullet_index = ?",
             (job_id, experience_index, bullet_index),
         )
+
+
+# ===========================================================================
+# Interview debriefs (schema v5)
+#
+# What the user noted after a REAL interview for a job: date, stage, the
+# questions asked (with their answers where noted), a 1-5 rating and what they
+# would do differently. Several per job. ``feedback`` holds the AI feedback as
+# JSON, validated by ``modules/interview_debrief.py`` before it is stored and
+# again on every read. Rows go when their job is deleted (ON DELETE CASCADE).
+# ===========================================================================
+
+INTERVIEW_DEBRIEFS_SQL = """
+CREATE TABLE IF NOT EXISTS interview_debriefs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    interview_date TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    questions TEXT NOT NULL,
+    answer_notes TEXT NOT NULL DEFAULT '',
+    rating INTEGER,
+    do_differently TEXT NOT NULL DEFAULT '',
+    feedback TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)
+"""
+
+_DEBRIEF_FIELDS = ("interview_date", "stage", "questions", "answer_notes", "rating", "do_differently")
+
+
+def _migrate_interview_debriefs(conn: sqlite3.Connection) -> None:
+    """Migration step: create the interview_debriefs table and its index (idempotent)."""
+    conn.execute(INTERVIEW_DEBRIEFS_SQL)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_interview_debriefs_job ON interview_debriefs(job_id)")
+
+
+def _debrief_row(row: sqlite3.Row) -> dict[str, Any]:
+    d = dict(row)
+    for field in ("questions", "feedback"):
+        value = d.get(field)
+        if isinstance(value, str):
+            try:
+                d[field] = json.loads(value)
+            except (json.JSONDecodeError, TypeError):
+                d[field] = None
+    if not isinstance(d.get("questions"), list):
+        d["questions"] = []
+    return d
+
+
+_DEBRIEF_SELECT = (
+    "SELECT d.*, j.title AS job_title, j.company AS job_company, j.status AS job_status "
+    "FROM interview_debriefs d JOIN jobs j ON j.id = d.job_id"
+)
+
+
+def count_debriefs(job_id: int) -> int:
+    """How many debriefs a job has."""
+    ensure_initialized()
+    with get_db() as conn:
+        return conn.execute("SELECT COUNT(*) FROM interview_debriefs WHERE job_id = ?", (job_id,)).fetchone()[0]
+
+
+def list_debriefs(job_id: int | None = None) -> list[dict[str, Any]]:
+    """Debriefs for one job (or all), newest interview first, with the job's title and company."""
+    ensure_initialized()
+    query = _DEBRIEF_SELECT
+    params: list[Any] = []
+    if job_id is not None:
+        query += " WHERE d.job_id = ?"
+        params.append(job_id)
+    query += " ORDER BY d.interview_date DESC, d.id DESC"
+    with get_db() as conn:
+        return [_debrief_row(r) for r in conn.execute(query, params).fetchall()]
+
+
+def get_debrief(debrief_id: int) -> dict[str, Any] | None:
+    """One debrief with its job's title and company, or None."""
+    ensure_initialized()
+    with get_db() as conn:
+        row = conn.execute(_DEBRIEF_SELECT + " WHERE d.id = ?", (debrief_id,)).fetchone()
+    return _debrief_row(row) if row else None
+
+
+def create_debrief(job_id: int, fields: dict[str, Any]) -> int:
+    """Insert a debrief (fields already validated) and return its id."""
+    ensure_initialized()
+    now = _now_iso()
+    v = {k: fields.get(k) for k in _DEBRIEF_FIELDS}
+    with get_db() as conn:
+        cur = conn.execute(
+            "INSERT INTO interview_debriefs (job_id, interview_date, stage, questions, answer_notes, rating, "
+            "do_differently, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (job_id, v["interview_date"], v["stage"], json.dumps(v["questions"] or [], ensure_ascii=False),
+             v["answer_notes"] or "", v["rating"], v["do_differently"] or "", now, now),
+        )
+        return int(cur.lastrowid)
+
+
+def update_debrief(debrief_id: int, fields: dict[str, Any]) -> None:
+    """Replace a debrief's own fields (validated). Its stored feedback is kept."""
+    ensure_initialized()
+    v = {k: fields.get(k) for k in _DEBRIEF_FIELDS}
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE interview_debriefs SET interview_date = ?, stage = ?, questions = ?, answer_notes = ?, "
+            "rating = ?, do_differently = ?, updated_at = ? WHERE id = ?",
+            (v["interview_date"], v["stage"], json.dumps(v["questions"] or [], ensure_ascii=False),
+             v["answer_notes"] or "", v["rating"], v["do_differently"] or "", _now_iso(), debrief_id),
+        )
+
+
+def set_debrief_feedback(debrief_id: int, feedback: dict[str, Any] | None) -> None:
+    """Store (or clear) a debrief's validated feedback. ``updated_at`` is left alone."""
+    ensure_initialized()
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE interview_debriefs SET feedback = ? WHERE id = ?",
+            (json.dumps(feedback, ensure_ascii=False) if feedback is not None else None, debrief_id),
+        )
+
+
+def delete_debrief(debrief_id: int) -> bool:
+    """Delete one debrief; False when it did not exist."""
+    ensure_initialized()
+    with get_db() as conn:
+        return conn.execute("DELETE FROM interview_debriefs WHERE id = ?", (debrief_id,)).rowcount > 0
