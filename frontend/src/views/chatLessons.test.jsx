@@ -244,6 +244,16 @@ describe('interview debriefs on the job page', () => {
     ]);
   });
 
+  it('opens a new debrief from the More menu, on the Interview prep tab', async () => {
+    fetchMock = mockFetch({ '/api/activity?job_id=7&limit=20': [], '/api/jobs/7/debriefs': [] });
+    await mount(<JobDetailView job={JOB} onBack={() => {}} />);
+    await click(buttons().find((b) => b.textContent.trim() === 'More'));
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((m) => m.textContent.trim() === 'Add an interview debrief'));
+    const prepTab = [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === 'Interview prep');
+    expect(prepTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.body.textContent).toContain('New debrief');
+  });
+
   it('asks before deleting a debrief', async () => {
     fetchMock = mockFetch({
       '/api/activity?job_id=7&limit=20': [],
@@ -280,6 +290,20 @@ describe('interview debriefs on the job page', () => {
 describe('lessons overview and focused practice', () => {
   const withFeedback = { ...DEBRIEF, feedback: { ...FEEDBACK, lessons: [...FEEDBACK.lessons, { id: 'l3', text: 'Bring a notebook', status: 'practiced' }] } };
   const interviewer = ({ body }) => ({ reply: `**Question ${body.history.filter((m) => m.role === 'user').length + 1} of 6** Go.`, finished: false });
+
+  it('Add a debrief picks the job and opens its prep tab with a new debrief', async () => {
+    fetchMock = mockFetch({ '/api/debriefs': [] });
+    const onOpenJob = vi.fn();
+    const closed = { id: 8, title: 'Closed Role', company: 'Hooli', status: 'rejected' };
+    await mount(<ChatView jobs={[...JOBS, closed]} onOpenJob={onOpenJob} />);
+    await click(byText('Review the lessons from your real interviews'));
+    await click(byText('Add a debrief'));
+    expect(document.body.textContent).toContain('Pick the job you interviewed for.');
+    expect(document.body.textContent).toContain('Closed Role'); // a rejection after an interview counts
+    await click(buttons().find((b) => b.textContent.startsWith('Detection Engineer')));
+    expect(onOpenJob).toHaveBeenCalledWith(7);
+    expect(peekDebriefOpen(7)).toBe('new');
+  });
 
   it('groups lessons by theme, links back, and practice starts a focused interview', async () => {
     fetchMock = mockFetch({

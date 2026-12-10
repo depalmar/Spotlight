@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Loader2, RotateCcw, UserRoundSearch } from 'lucide-react';
+import { AlertCircle, Loader2, RotateCcw, UserRoundSearch, ClipboardPen } from 'lucide-react';
 import { Button } from '../ui';
 import { api } from '../../lib';
 import { errorText, toastError } from '../../errors';
@@ -16,7 +16,7 @@ const LINK = `rounded-sm underline decoration-hairline-strong underline-offset-4
  * "Practice this" starts a mock interview focused on it.
  * Loads when `active` turns true, so the Chat view spends nothing until opened.
  */
-export default function LessonsOverview({ active = false, onOpenJob, onOpenDebrief, onPractice }) {
+export default function LessonsOverview({ active = false, onOpenJob, onOpenDebrief, onPractice, onAddDebrief }) {
   const [debriefs, setDebriefs] = useState(null); // null = not loaded yet
   const [error, setError] = useState('');
   const [hidePracticed, setHidePracticed] = useState(false);
@@ -67,6 +67,12 @@ export default function LessonsOverview({ active = false, onOpenJob, onOpenDebri
             From the feedback on your real interviews, grouped by theme. Mark each one as you work on it, or practice it in a mock interview.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {onAddDebrief && (
+          <Button variant="secondary" className="min-h-11" onClick={onAddDebrief}>
+            <ClipboardPen size={16} aria-hidden="true" /> Add a debrief
+          </Button>
+        )}
         {lessons.length > 0 && (
           <label className="inline-flex items-center gap-2 min-h-11 text-sm text-ink-soft cursor-pointer">
             <input
@@ -78,6 +84,7 @@ export default function LessonsOverview({ active = false, onOpenJob, onOpenDebri
             Hide practiced
           </label>
         )}
+        </div>
       </div>
 
       {debriefs === null && !error && (
@@ -101,9 +108,8 @@ export default function LessonsOverview({ active = false, onOpenJob, onOpenDebri
         <div className="mt-6 p-6 rounded-xl border border-dashed border-hairline text-sm text-ink-2 leading-relaxed max-w-[75ch]">
           <p className="font-medium text-ink">No lessons yet.</p>
           <p className="mt-1">
-            After a real interview, open the job&apos;s <strong className="font-medium text-ink-soft">Interview prep</strong> tab,
-            add a debrief under <strong className="font-medium text-ink-soft">After the interview</strong> and get feedback.
-            The lessons from that feedback collect here.
+            After a real interview, select <strong className="font-medium text-ink-soft">Add a debrief</strong>, pick the job,
+            note what you were asked and how it went, and get feedback. The lessons from that feedback collect here.
           </p>
         </div>
       )}

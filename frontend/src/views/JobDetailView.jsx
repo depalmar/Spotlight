@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen, CheckCircle2, X, HandCoins, Route } from 'lucide-react';
+import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch, FolderOpen, CheckCircle2, X, HandCoins, Route, ClipboardPen } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
 import WorkArrangement from '../components/WorkArrangement';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
@@ -25,7 +25,7 @@ import { markdownFileName, prepMarkdown } from '../markdownExport';
 import { notesToMarkdown } from '../notesFormat';
 import { splitSentences } from '../sentences';
 import InterviewDebriefs from '../components/debrief/InterviewDebriefs';
-import { peekDebriefOpen } from '../debriefs';
+import { peekDebriefOpen, requestDebriefOpen } from '../debriefs';
 
 // Job page tabs. Ids double as the tabpanel suffix.
 const TABS = [
@@ -46,6 +46,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
   const [job, setJob] = useState(initialJob);
   // A lesson in Chat links to its debrief: the page then opens on Interview prep.
   const [activeTab, setActiveTab] = useState(() => (peekDebriefOpen(initialJob.id) != null ? 'prep' : 'description'));
+  // Bumped to remount the debriefs section so it opens a new debrief (see addDebrief).
+  const [debriefKey, setDebriefKey] = useState(0);
   const tabRefs = useRef({});
   const status = statusOf(job);
   const [jobActivity, setJobActivity] = useState([]);
@@ -275,6 +277,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
     { key: 'cover', label: generatingCover ? 'Writing…' : 'Cover letter', icon: FileText, busy: generatingCover, onSelect: handleCoverLetter },
     primaryAction !== 'prep' && { key: 'prep', label: 'Interview prep', icon: MessagesSquare, onSelect: handleInterviewPrep },
     onPractise && { key: 'practise', label: 'Practice interview', icon: UserRoundSearch, onSelect: () => onPractise(job) },
+    { key: 'debrief', label: 'Add an interview debrief', icon: ClipboardPen, onSelect: () => addDebrief(true) },
     primaryAction !== 'negotiate' && { key: 'negotiate', label: 'Negotiation practice', icon: HandCoins, onSelect: () => setNegotiating(true) },
     onPlanPath && { key: 'career', label: 'Plan a path to this kind of role', icon: Route, onSelect: planPath },
     job.tailored_resume_path && { key: 'resume-docx', label: 'Download résumé (.docx)', icon: Download, href: `${API_BASE}/api/jobs/${job.id}/ats-resume.docx`, download: true },
@@ -286,6 +289,13 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
   ];
 
   const officeHints = remoteOverstated(job);
+  // Open the Interview prep tab with a new debrief form, scrolled to it.
+  const addDebrief = (focusTab = false) => {
+    requestDebriefOpen(job.id, 'new');
+    setDebriefKey((k) => k + 1);
+    selectTab('prep', focusTab);
+  };
+
   const selectTab = (id, focus = false) => {
     setActiveTab(id);
     if (focus) tabRefs.current[id]?.focus();
@@ -796,6 +806,9 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                        <UserRoundSearch size={14} aria-hidden="true" /> Practice interview
                      </Button>
                    )}
+                   <Button variant="secondary" size="sm" onClick={() => addDebrief(false)}>
+                     <ClipboardPen size={14} aria-hidden="true" /> Add a debrief
+                   </Button>
                  </div>
                </div>
                {onPractise && (
@@ -822,7 +835,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                )}
              </div>
 
-             <InterviewDebriefs job={job} onPractice={onPractise} />
+             <InterviewDebriefs key={debriefKey} job={job} onPractice={onPractise} />
           </div>
         )}
         </div>

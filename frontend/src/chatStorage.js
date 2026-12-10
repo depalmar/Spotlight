@@ -112,6 +112,7 @@ export const normalizeConversation = (value, now = new Date().toISOString()) => 
     updatedAt: isoOr(value.updatedAt, createdAt),
     messages: normalizeMessages(value.messages),
   };
+  if (value.pinned === true) conv.pinned = true;
   if (job) {
     conv.job = job;
     conv.ended = value.ended === true;
@@ -132,9 +133,15 @@ export const normalizeState = (value) => {
     .filter((c) => c && !seen.has(c.id) && seen.add(c.id))
     .sort(newestFirst);
   const activeId = seen.has(value?.activeId) ? value.activeId : null;
-  const conversations = all.slice(0, MAX_CONVERSATIONS);
-  if (activeId && !conversations.some((c) => c.id === activeId)) {
-    conversations[conversations.length - 1] = all.find((c) => c.id === activeId);
+  // Past the cap the oldest go first, but never a pinned one or the open one.
+  let conversations = all;
+  if (all.length > MAX_CONVERSATIONS) {
+    const keep = new Set(all.filter((c) => c.pinned || c.id === activeId).map((c) => c.id));
+    for (const c of all) { // newest first
+      if (keep.size >= MAX_CONVERSATIONS) break;
+      keep.add(c.id);
+    }
+    conversations = all.filter((c) => keep.has(c.id));
   }
   return { activeId, conversations };
 };
@@ -244,6 +251,35 @@ export const renameConversation = (state, id, title) => ({
   ...state,
   conversations: state.conversations.map((c) => (c.id === id ? { ...c, title: oneLine(title, MAX_TITLE_LENGTH) } : c)),
 });
+
+/** Pin or unpin; like rename it keeps the conversation's date and place. */
+export const pinConversation = (state, id, pinned) => ({
+  ...state,
+  conversations: state.conversations.map((c) => {
+    if (c.id !== id) return c;
+    const { pinned: _old, ...rest } = c;
+    return pinned ? { ...rest, pinned: true } : rest;
+  }),
+});
+
+const TYPE_FILTERS = new Set(['chat', 'interview', 'check-in']);
+
+/**
+ * What the History list shows for a search and a type filter: pinned first,
+ * then the rest, each newest first. The search matches the title and the text
+ * of every message, case-insensitively.
+ */
+export const filterConversations = (conversations = [], { query = '', type = 'all' } = {}) => {
+  const q = String(query || '').trim().toLowerCase();
+  const matches = (c) => {
+    if (TYPE_FILTERS.has(type) && c.type !== type) return false;
+    if (!q) return true;
+    if (conversationTitle(c).toLowerCase().includes(q)) return true;
+    return (c.messages || []).some((m) => String(m.content || '').toLowerCase().includes(q));
+  };
+  const shown = conversations.filter(matches);
+  return { pinned: shown.filter((c) => c.pinned), others: shown.filter((c) => !c.pinned) };
+};
 
 export const removeConversation = (state, id) => ({
   activeId: state.activeId === id ? null : state.activeId,

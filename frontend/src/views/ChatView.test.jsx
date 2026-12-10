@@ -155,6 +155,20 @@ describe('chat history', () => {
     expect(rows()).toEqual(['first question']);
   });
 
+  it('pins a conversation above the rest and searches titles and message text', async () => {
+    seed(chat('a', 5, 'newer'), chat('b', 500, 'older'));
+    await mount(<ChatView jobs={JOBS} />);
+    await menu('older', 'Pin to top');
+    expect(rows()).toEqual(['older', 'newer']);
+    expect(history().textContent).toContain('Pinned');
+    expect(saved().conversations.filter((c) => c.pinned)).toHaveLength(1);
+    await type(byLabel('Search chat history'), 'answer to newer');
+    expect(rows()).toEqual(['newer']);
+    await type(byLabel('Search chat history'), 'nothing like this');
+    expect(rows()).toEqual([]);
+    expect(history().textContent).toContain('No chats match.');
+  });
+
   it('deletes with an Undo toast that puts the conversation back', async () => {
     seed(chat('a', 5, 'keep me'), chat('b', 50, 'delete me'));
     await mount(<ChatView jobs={JOBS} />);
@@ -216,6 +230,10 @@ describe('interview practice', () => {
     expect(pickableJobs(JOBS).map((j) => j.id)).toEqual([7, 1]);
     expect(pickableJobs(JOBS, 'north').map((j) => j.id)).toEqual([7]);
     expect(pickableJobs(null)).toEqual([]);
+  });
+
+  it('offers closed jobs too when picking one to debrief', () => {
+    expect(pickableJobs(JOBS, '', { includeClosed: true }).map((j) => j.id)).toEqual([7, 8, 1]);
   });
 
   it('runs a whole interview: pick a job, answer, end, summary', async () => {
