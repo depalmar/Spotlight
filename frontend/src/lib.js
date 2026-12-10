@@ -137,11 +137,14 @@ export const MODEL_OPTIONS = {
   ],
 };
 
+// The recommended model per provider (config.MODEL_DEFAULTS). Settings shows a
+// provider's model as "Not set" until it has a key, then preselects this one.
 export const DEFAULT_MODELS = {
   GEMINI_MODEL: 'gemini-4-hydrogen',
   CLAUDE_MODEL: 'claude-sonnet-5-5',
   GPT_MODEL: 'gpt-6-luna',
 };
+export const RECOMMENDED_MODELS = DEFAULT_MODELS;
 
 export function resolveModel(key, saved) {
   const opts = MODEL_OPTIONS[key] || [];

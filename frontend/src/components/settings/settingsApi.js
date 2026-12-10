@@ -1,5 +1,6 @@
 // Non-component helpers shared by SettingsView and OnboardingView.
-import { api, API_BASE, DEFAULT_MODELS, resolveModel } from '../../lib';
+import { api, API_BASE } from '../../lib';
+import { envForSave, isTypedKey, knownModel } from './modelChoice';
 import { arrangementOf, DEFAULT_ARRANGEMENT, rememberArrangement } from '../../workArrangement';
 
 export const INPUT_CLS =
@@ -88,31 +89,46 @@ export async function saveSearchQueries(queries) {
 export const DEFAULT_ENV = {
   AI_PROVIDER: 'gemini', CHAT_AI_PROVIDER: 'gemini', ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH: 'api_key',
   ANTHROPIC_CONSOLE_PROFILE: '', GOOGLE_API_KEY: '', OPENAI_API_KEY: '', BRAVE_API_KEY: '',
-  SEARCH_PROVIDER: 'brave', TAVILY_API_KEY: '', SERPER_API_KEY: '', FIRECRAWL_API_KEY: '', ...DEFAULT_MODELS,
+  SEARCH_PROVIDER: 'brave', TAVILY_API_KEY: '', SERPER_API_KEY: '', FIRECRAWL_API_KEY: '',
+  // '' = not set: no model is chosen until the provider has a key (see modelChoice.js).
+  GEMINI_MODEL: '', CLAUDE_MODEL: '', GPT_MODEL: '',
   TARGET_COMP_FLOOR: '100000', TARGET_COMP_CEILING: '200000', SCORING_WEIGHTS: '40,30,20,10',
-  POLLING_ENABLED: 'false', POLLING_INTERVAL_HOURS: '6',
+  POLLING_ENABLED: 'false', POLLING_INTERVAL_HOURS: '6', AUTO_AI_EXPOSURE: 'false',
 };
 
-// Retired model IDs are normalised to current defaults so the selects (and the
+// A retired or unknown model ID reads as '' (not set), so the selects (and the
 // next save) never carry a model the provider has shut down.
+const modelOrUnset = (key, value) => (knownModel(key, value) ? value : '');
 export const envFromApi = (e) => ({
   ...DEFAULT_ENV,
   ...(e && typeof e === 'object' ? e : {}),
-  GEMINI_MODEL: resolveModel('GEMINI_MODEL', e?.GEMINI_MODEL),
-  CLAUDE_MODEL: resolveModel('CLAUDE_MODEL', e?.CLAUDE_MODEL),
-  GPT_MODEL: resolveModel('GPT_MODEL', e?.GPT_MODEL),
+  GEMINI_MODEL: modelOrUnset('GEMINI_MODEL', e?.GEMINI_MODEL),
+  CLAUDE_MODEL: modelOrUnset('CLAUDE_MODEL', e?.CLAUDE_MODEL),
+  GPT_MODEL: modelOrUnset('GPT_MODEL', e?.GPT_MODEL),
 });
 
-/** PUT env, then re-read so key masks and the Console sign-in status are current. */
+/**
+ * PUT env (each model as shown: the recommended one is saved once its provider
+ * has a key), then re-read so key masks and the Console sign-in status are current.
+ */
 export async function saveEnv(env) {
-  await api('/api/settings/env', { method: 'PUT', body: JSON.stringify(env) });
+  const body = envForSave(env);
+  await api('/api/settings/env', { method: 'PUT', body: JSON.stringify(body) });
   const fresh = await api('/api/settings/env').catch(() => null);
-  return fresh ? envFromApi({ ...env, ...fresh }) : env;
+  return fresh ? envFromApi({ ...body, ...fresh }) : body;
 }
 
-export const testProviderKey = async (provider) => {
+/**
+ * Live key test. `key` is the value in the key field: sent only when it was typed
+ * here and not saved yet (the server uses it for this one call and keeps nothing);
+ * otherwise the server tests the saved key. `model` is the model selected for the provider.
+ */
+export const testProviderKey = async (provider, { key, model } = {}) => {
+  const body = { provider };
+  if (isTypedKey(key)) body.key = key.trim();
+  if (model) body.model = model;
   try {
-    const res = await api('/api/settings/test-key', { method: 'POST', body: JSON.stringify({ provider }) });
+    const res = await api('/api/settings/test-key', { method: 'POST', body: JSON.stringify(body) });
     return res && res.status ? res : { status: 'error', message: 'Unexpected reply from the backend.' };
   } catch (e) {
     return { status: 'error', message: friendlyErr(e) };

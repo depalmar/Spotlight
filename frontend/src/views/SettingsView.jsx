@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
-import { api, MODEL_OPTIONS, resolveModel } from '../lib';
+import { AlertCircle, CheckCircle2, ChevronRight } from 'lucide-react';
+import { api, RECOMMENDED_MODELS } from '../lib';
 import { Button } from '../components/ui';
 import ProfileFields from '../components/settings/ProfileFields';
 import SearchFields from '../components/settings/SearchFields';
 import ProviderConnection, { KeyField, KeyTest } from '../components/settings/AiProviderFields';
+import ModelSelect from '../components/settings/ModelSelect';
+import CostGuide from '../components/settings/CostGuide';
+import AutoAiExposure from '../components/settings/AutoAiExposure';
+import { aiStatus, displayModel, envForSave, PROVIDER_MODEL_KEY } from '../components/settings/modelChoice';
 import RescorePanel from '../components/settings/RescorePanel';
 import RankingSection from '../components/settings/RankingSection';
 import ResumeEditor, { ResumeSummary, ResumeUpload } from '../components/ResumeForm';
@@ -49,16 +53,19 @@ const EMPTY_FORM = () => ({
 
 // Comparable view of the form: what would actually be written on save.
 // SCORING_WEIGHTS is no longer edited here (the Ranking section replaced it);
-// it is sent back unchanged with the rest of the env.
+// it is sent back unchanged with the rest of the env. Models compare as they
+// would be saved (the recommended model once a provider has a key).
 const snapshot = (f) => {
   const { preferred_companies: companies, ...profile } = f.profile;
-  const { SCORING_WEIGHTS: _unedited, TARGET_COMP_FLOOR, TARGET_COMP_CEILING, POLLING_ENABLED, POLLING_INTERVAL_HOURS, ...aiEnv } = f.env;
+  const {
+    SCORING_WEIGHTS: _unedited, TARGET_COMP_FLOOR, TARGET_COMP_CEILING, POLLING_ENABLED, POLLING_INTERVAL_HOURS, AUTO_AI_EXPOSURE, ...aiEnv
+  } = envForSave(f.env);
   return {
     profile: { profile, criteria: cleanCriteria(f.criteria) },
     companies,
     queries: f.queries.map((q) => q.trim()).filter(Boolean),
     resume: resumeFromState(f.resume),
-    scoring: { TARGET_COMP_FLOOR, TARGET_COMP_CEILING },
+    scoring: { TARGET_COMP_FLOOR, TARGET_COMP_CEILING, AUTO_AI_EXPOSURE },
     ranking: rankingPayload(f.ranking),
     polling: { POLLING_ENABLED, POLLING_INTERVAL_HOURS },
     aiEnv,
@@ -97,6 +104,11 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
 
   const { env } = form;
   const setEnv = (next) => setForm((f) => ({ ...f, env: next }));
+  // What AI features can do right now: from the SAVED settings, since a typed key is not in use yet.
+  const savedAi = aiStatus(saved.env);
+  // The cost guide follows the primary provider's model; its recommended one until it has a key.
+  const primaryModelKey = PROVIDER_MODEL_KEY[String(env.AI_PROVIDER || '').toLowerCase()];
+  const costModel = primaryModelKey ? (displayModel(env, primaryModelKey) || RECOMMENDED_MODELS[primaryModelKey]) : '';
 
   useEffect(() => {
     let cancelled = false;
@@ -338,6 +350,23 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
       </div>
 
       <div role="tabpanel" id="settings-panel-scoring" aria-labelledby="settings-tab-scoring" hidden={tab !== 'scoring'} tabIndex={0} className={`rounded-lg space-y-8 ${FOCUS_RING}`}>
+        {/* First, so the controls below are read with the rules in mind. Collapsible: it is long. */}
+        <details className="group rounded-xl border border-hairline bg-surface text-sm text-ink-2">
+          <summary className={`flex items-center gap-2 min-h-11 px-4 py-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden rounded-xl font-semibold text-ink hover:bg-surface-2 ${FOCUS_RING}`}>
+            <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-ink-2 transition-transform group-open:rotate-90" />
+            How scoring works
+            <span className="font-normal text-ink-2 hidden sm:inline">· Fit, Overall and each factor</span>
+          </summary>
+          <ul className="px-4 pb-4 pt-1 space-y-1.5 list-disc ml-5 leading-relaxed max-w-[85ch]">
+            <li><b className="text-ink">Overall</b>: each factor that is on in your ranking preset, times its share. A factor with no data counts as a neutral 50.</li>
+            <li><b className="text-ink">Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10. Your work arrangement (Profile tab) changes this: Remote only scores hybrid 15 and onsite 0; Any scores hybrid 85 and onsite 80 in a preferred region.</li>
+            <li><b className="text-ink">Fit</b>: AI compares the job to your profile, weighing your <b className="text-ink">role-fit criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
+            <li><b className="text-ink">Company</b>: headcount trend, layoffs and funding signals (needs a search key to enrich).</li>
+            <li><b className="text-ink">Pay</b>: total comp vs your floor/ceiling: 100 at or above the ceiling, 60 at the floor; no salary data scores a neutral 50.</li>
+            <li><b className="text-ink">AI exposure</b>: 100 minus the estimated likelihood, so a lower risk scores higher. It is an AI estimate made when you ask, or automatically for new top matches if you turn that on below. It counts in Overall only when your preset gives it a weight.</li>
+            <li><b className="text-ink">Custom factors</b>: the AI scores each one 0 to 100 from the posting, with a one-line reason.</li>
+          </ul>
+        </details>
         <Group legend="Ranking" hint="What Overall is made of. Fit stays the match meter and the default sort, whichever preset you use.">
           <RankingSection
             form={form.ranking}
@@ -348,6 +377,9 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
             readOnly={loadFailed.includes('ranking')}
             onScored={onFactorsScored}
           />
+        </Group>
+        <Group legend="AI exposure">
+          <AutoAiExposure env={env} setEnv={setEnv} costModel={costModel} aiReady={savedAi.ready} />
         </Group>
         <Group legend="Compensation targets">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -369,18 +401,6 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               onChange={(e) => setEnv({ ...env, TARGET_COMP_CEILING: e.target.value })}
             />
           </div>
-          <details className="mt-4 text-sm text-ink-2">
-            <summary className={`cursor-pointer hover:text-ink rounded-sm py-1 ${FOCUS_RING}`}>How scoring works</summary>
-            <ul className="mt-2 space-y-1 list-disc ml-5">
-              <li><b>Overall</b>: each factor that is on in your ranking preset, times its share. A factor with no data counts as a neutral 50.</li>
-              <li><b>Remote</b>: fully remote = 100, hybrid = 60, onsite in a preferred region = 40, else 10. Your work arrangement (Profile tab) changes this: Remote only scores hybrid 15 and onsite 0; Any scores hybrid 85 and onsite 80 in a preferred region.</li>
-              <li><b>Fit</b>: AI compares the job to your profile, weighing your <b>role-fit criteria</b> (default: core skills 50, title/seniority 25, leadership/scope 25).</li>
-              <li><b>Company</b>: headcount trend, layoffs and funding signals (needs a search key to enrich).</li>
-              <li><b>Pay</b>: total comp vs your floor/ceiling: 100 at or above the ceiling, 60 at the floor; no salary data scores a neutral 50.</li>
-              <li><b>AI exposure</b>: 100 minus the estimated likelihood, so a lower risk scores higher. It is an AI estimate made on demand, and it is off unless you switch it on.</li>
-              <li><b>Custom factors</b>: the AI scores each one 0 to 100 from the posting, with a one-line reason.</li>
-            </ul>
-          </details>
         </Group>
         <RescorePanel dirty={dirty} />
       </div>
@@ -426,6 +446,17 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
 
       <div role="tabpanel" id="settings-panel-ai" aria-labelledby="settings-tab-ai" hidden={tab !== 'ai'} tabIndex={0} className={`rounded-lg space-y-8 ${FOCUS_RING}`}>
         <Group legend="AI providers">
+          {loaded && !loadFailed.includes('env') && (
+            <p
+              role="status"
+              className={`mb-5 flex items-start gap-2.5 p-3 rounded-lg border text-sm leading-relaxed ${savedAi.ready ? 'border-hairline bg-surface-2 text-ink' : 'border-warning-line bg-warning-soft text-warning'}`}
+            >
+              {savedAi.ready
+                ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
+                : <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
+              <span className="max-w-[75ch]">{savedAi.message}</span>
+            </p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <TextField as="select" label="Primary extraction provider" hint="Used for parsing jobs and scoring." value={env.AI_PROVIDER} onChange={(e) => setEnv({ ...env, AI_PROVIDER: e.target.value })}>
               {PROVIDER_OPTIONS}
@@ -440,11 +471,10 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               ['CLAUDE_MODEL', 'Claude model'],
               ['GPT_MODEL', 'GPT model'],
             ].map(([key, label]) => (
-              <TextField key={key} as="select" label={label} value={resolveModel(key, env[key])} onChange={(e) => setEnv({ ...env, [key]: e.target.value })}>
-                {MODEL_OPTIONS[key].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </TextField>
+              <ModelSelect key={key} modelKey={key} label={label} env={env} setEnv={setEnv} />
             ))}
           </div>
+          <CostGuide defaultModel={costModel} notSetUp={Boolean(primaryModelKey) && !displayModel(env, primaryModelKey)} />
         </Group>
 
         <Group legend="AI connections">
@@ -466,13 +496,13 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               <option value="serper">Serper</option>
             </TextField>
             <KeyField label="Brave Search API key" envKey="BRAVE_API_KEY" env={env} setEnv={setEnv} placeholder="BSA...">
-              <KeyTest provider="brave" tests={tests} needsSave={envDirty} />
+              <KeyTest provider="brave" tests={tests} keyValue={env.BRAVE_API_KEY} />
             </KeyField>
             <KeyField label="Tavily API key" envKey="TAVILY_API_KEY" env={env} setEnv={setEnv} placeholder="tvly-...">
-              <KeyTest provider="tavily" tests={tests} needsSave={envDirty} />
+              <KeyTest provider="tavily" tests={tests} keyValue={env.TAVILY_API_KEY} />
             </KeyField>
             <KeyField label="Serper API key" envKey="SERPER_API_KEY" env={env} setEnv={setEnv} placeholder="serper key">
-              <KeyTest provider="serper" tests={tests} needsSave={envDirty} />
+              <KeyTest provider="serper" tests={tests} keyValue={env.SERPER_API_KEY} />
             </KeyField>
             <KeyField
               label="Firecrawl API key (optional)"
@@ -482,7 +512,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               placeholder="fc-..."
               hint="Used to read job pages that need JavaScript or block simple requests. Without it, Spotlight uses a local headless browser."
             >
-              <KeyTest provider="firecrawl" tests={tests} needsSave={envDirty} />
+              <KeyTest provider="firecrawl" tests={tests} keyValue={env.FIRECRAWL_API_KEY} />
             </KeyField>
           </div>
         </Group>

@@ -49,6 +49,8 @@ def _reset_background_runs():
     """The single-flight guards read module state; start every test with no run in progress."""
     import api
     import api_ranking
+    import config
+    from modules import ai_risk_auto
     api_ranking._factor_state = {}
     api_ranking._risk_state = {}
     api._rescore_state = {}
@@ -56,7 +58,11 @@ def _reset_background_runs():
     api._enrich_state = {}
     api._ingest_pending = 0
     api._rate_store.clear()
-    yield
+    ai_risk_auto.reset()
+    # Opt-in automatic AI exposure estimates stay off unless a test turns them on.
+    with patch.object(config, "AUTO_AI_EXPOSURE", False):
+        yield
+    ai_risk_auto.reset()
 
 
 @pytest.fixture

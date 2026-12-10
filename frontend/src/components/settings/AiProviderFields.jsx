@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { AlertCircle, CheckCircle2, ExternalLink, XCircle } from 'lucide-react';
 import { FOCUS_RING, HINT_CLS, INPUT_CLS, KEY_LINKS } from './settingsApi';
+import { displayModel, isTypedKey } from './modelChoice';
 
 const keyIsSet = (v) => !!(v && String(v).trim());
 
@@ -55,21 +56,25 @@ export function TestResult({ result }) {
   );
 }
 
-// "Test saved key" button + result. `tests` comes from useKeyTests().
-// The backend tests what is SAVED, so `needsSave` explains a stale test.
-export function KeyTest({ provider, tests, label = 'Test saved key', needsSave = false }) {
+// "Test key" button + result. `tests` comes from useKeyTests(). `keyValue` is the
+// key field's value: typed and not saved yet, that key is tested as typed (the
+// server uses it once and keeps nothing); a masked value tests the saved key.
+// `needsSave` (Console sign-in, Ollama) says those tests read the saved settings.
+export function KeyTest({ provider, tests, keyValue, model, label = 'Test key', needsSave = false }) {
   if (!tests) return null;
   const busy = tests.testing === provider;
+  const typed = isTypedKey(keyValue);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <button
         type="button"
-        onClick={() => tests.run(provider)}
+        onClick={() => tests.run(provider, { key: keyValue, model })}
         disabled={busy}
         className={`inline-flex items-center min-h-9 px-3 bg-surface-3 hover:bg-hairline-strong disabled:opacity-50 text-ink rounded-lg text-xs font-medium border border-hairline-strong transition-colors ${FOCUS_RING}`}
       >
         {busy ? 'Testing…' : label}
       </button>
+      {typed && !busy && <span className="text-sm leading-relaxed text-ink-2">Tests the key you typed. Select Save to keep it.</span>}
       {needsSave && !busy && <span className="text-sm leading-relaxed text-ink-2">Tests the saved settings. Save first if you just changed them.</span>}
       <TestResult result={tests.results[provider]} />
     </div>
@@ -147,11 +152,11 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
               onChange={(e) => setEnv({ ...env, ANTHROPIC_CONSOLE_PROFILE: e.target.value.trim() })}
             />
           </div>
-          <KeyTest provider="anthropic" tests={tests} label="Test sign-in" needsSave={needsSave} />
+          <KeyTest provider="anthropic" tests={tests} label="Test sign-in" model={displayModel(env, 'CLAUDE_MODEL')} needsSave={needsSave} />
         </div>
       ) : (
         <KeyField label="Anthropic API key" envKey="ANTHROPIC_API_KEY" env={env} setEnv={setEnv} placeholder="sk-ant-...">
-          <KeyTest provider="anthropic" tests={tests} needsSave={needsSave} />
+          <KeyTest provider="anthropic" tests={tests} keyValue={env.ANTHROPIC_API_KEY} model={displayModel(env, 'CLAUDE_MODEL')} />
         </KeyField>
       )}
     </fieldset>
@@ -168,14 +173,14 @@ export default function ProviderConnection({ provider, env, setEnv, tests = null
   if (provider === 'openai') {
     return (
       <KeyField label="OpenAI API key" envKey="OPENAI_API_KEY" env={env} setEnv={setEnv} placeholder="sk-proj-...">
-        <KeyTest provider="openai" tests={tests} needsSave={needsSave} />
+        <KeyTest provider="openai" tests={tests} keyValue={env.OPENAI_API_KEY} model={displayModel(env, 'GPT_MODEL')} />
       </KeyField>
     );
   }
   if (provider === 'gemini') {
     return (
       <KeyField label="Google (Gemini) API key" envKey="GOOGLE_API_KEY" env={env} setEnv={setEnv} placeholder="AIzaSy...">
-        <KeyTest provider="gemini" tests={tests} needsSave={needsSave} />
+        <KeyTest provider="gemini" tests={tests} keyValue={env.GOOGLE_API_KEY} model={displayModel(env, 'GEMINI_MODEL')} />
       </KeyField>
     );
   }

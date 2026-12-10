@@ -312,14 +312,24 @@ class TestRescoreEstimate:
         assert estimate_cost_usd(model, 1_000_000, 1_000_000) == pytest.approx(sum(per_mtok))
         assert estimate_cost_usd("some-other-model", 10, 10) is None
 
-    def test_other_provider_has_no_cost(self, client):
+    def test_model_without_price_data_has_no_cost(self, client):
         make_job(description_raw=LONG_JD)
-        with patch("api.ai_client.active_model", return_value=("gemini", "gemini-4-hydrogen")):
+        with patch("api.ai_client.active_model", return_value=("gemini", "gemini-x")):
             data = client.get("/api/rescore-all/estimate").json()
-        assert data["model"] == "gemini-4-hydrogen"
+        assert data["model"] == "gemini-x"
         assert data["cost_usd_est"] is None
         assert data["input_tokens_est"] > 0
-        assert "Anthropic" in data["note"]
+        assert "no price data" in data["note"]
+
+    def test_gemini_and_openai_models_are_priced(self, client):
+        make_job(description_raw=LONG_JD)
+        prompt_tokens = len(scorer.build_role_fit_prompt({}, LONG_JD)) // 4
+        with patch("api.ai_client.active_model", return_value=("gemini", "gemini-4-hydrogen")):
+            data = client.get("/api/rescore-all/estimate").json()
+        # 4 characters per token and 400 output tokens outside Claude; $1.50 / $7.50 per 1M.
+        assert data["cost_usd_est"] == round((prompt_tokens * 1.5 + 400 * 7.5) / 1_000_000, 4)
+        with patch("api.ai_client.active_model", return_value=("openai", "gpt-6-luna")):
+            assert client.get("/api/rescore-all/estimate").json()["cost_usd_est"] is not None
 
     def test_no_provider(self, client):
         with patch("api.ai_client.active_model", return_value=("", "")):

@@ -166,11 +166,12 @@ The Anthropic SDK reads and refreshes the stored token itself; Spotlight only ch
 | `FIRECRAWL_API_KEY` | Optional | Reads job pages that need JavaScript or block simple requests. Fetch order: plain HTTP, then Firecrawl, then local Playwright. **Privacy:** when set, job-posting URLs that plain HTTP can't read are sent to Firecrawl. Private/internal URLs are never sent. |
 | `AI_PROVIDER`     | No | `anthropic`, `gemini`, `openai`, or `ollama` (default: gemini) |
 | `CHAT_AI_PROVIDER` | No | Provider for pipeline chat (default: same as AI_PROVIDER) |
-| `GEMINI_MODEL`    | No | Gemini model (default: gemini-4-hydrogen) |
-| `CLAUDE_MODEL`    | No | Claude model (default: claude-sonnet-5-5) |
-| `GPT_MODEL`       | No | OpenAI model (default: gpt-6-luna) |
+| `GEMINI_MODEL`    | No | Gemini model (recommended: gemini-4-hydrogen) |
+| `CLAUDE_MODEL`    | No | Claude model (recommended: claude-sonnet-5-5) |
+| `GPT_MODEL`       | No | OpenAI model (recommended: gpt-6-luna) |
+| `AUTO_AI_EXPOSURE` | No | `true` estimates AI exposure once, in the background, for each job scored at Fit 70+ without an estimate (default: false). Settings, Scoring shows the cost per job. |
 
-Model defaults were last updated in Dec 2026. The choices offered in Settings live in `config.py` (`MODEL_OPTIONS`); a saved model id that is no longer listed falls back to the default.
+Model menus were last updated in Dec 2026. Leave the model lines blank to choose in **Settings → AI & keys**: a provider's model shows "Not set" until that provider has a key, then the recommended model is preselected and labelled "(recommended)". While no model is saved, AI calls use the recommended one, and a model you saved earlier is kept. The choices live in `config.py` (`MODEL_OPTIONS`; recommended ones in `MODEL_DEFAULTS`); a saved model id that is no longer listed falls back to the recommended one. Next to the models, a cost guide estimates what typical actions cost with each model (scoring a job, tailoring a résumé, a cover letter, an interview practice session, the AI pipeline analysis, re-scoring all your jobs), from the prompts Spotlight would send for your own jobs. It is an estimate; your provider's bill is the real figure.
 | `POLLING_ENABLED` | No | Enable automated polling (default: false) |
 | `POLLING_INTERVAL_HOURS` | No | Hours between poll cycles (default: 6) |
 

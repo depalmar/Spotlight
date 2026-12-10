@@ -58,8 +58,9 @@ const Dot = ({ cx, cy, size, payload, selectedKey, colors }) => {
 
 // Job list used under the charts on Analytics. `jobs` are shaped like
 // groupScatter()'s jobs or analyticsData.jobRow(). The layout follows the
-// list's own width (container query), not the window: in a narrow panel the
-// "why it fits" line sits under the title; from 42rem it gets its own column.
+// list's own width (container query), not the window: in a half-width panel
+// the title and the figures share the first row and the "why it fits" line
+// runs the full width under them; from 42rem it gets its own column.
 export const JobRows = ({ jobs, onOpenJob }) => (
   <ul className="@container divide-y divide-hairline border border-hairline rounded-lg overflow-hidden">
     {jobs.map((j) => {
@@ -75,16 +76,16 @@ export const JobRows = ({ jobs, onOpenJob }) => (
           </span>
           {/* Why it fits: the first sentence of the AI fit analysis. */}
           <span
-            className={`col-start-1 row-start-2 @2xl:col-start-auto @2xl:row-start-auto min-w-0 text-sm leading-snug text-ink-2 line-clamp-2 ${j.summary ? '' : 'hidden @2xl:block'}`}
+            className={`col-start-1 col-span-2 row-start-2 @2xl:col-span-1 @2xl:col-start-auto @2xl:row-start-auto min-w-0 text-sm leading-snug text-ink-2 line-clamp-2 ${j.summary ? '' : 'hidden @2xl:block'}`}
           >
             {j.summary}
           </span>
-          <span className="col-start-2 row-start-1 row-span-2 @2xl:col-start-auto @2xl:row-start-auto @2xl:row-span-1 self-center text-right text-sm text-ink-2 tabular-nums whitespace-nowrap">
+          <span className="col-start-2 row-start-1 @2xl:col-start-auto @2xl:row-start-auto self-center text-right text-sm text-ink-2 tabular-nums whitespace-nowrap">
             {j.comp > 0 && <span className="block text-ink">{payText(j)}</span>}
-            {/* Two short lines in a narrow list, one line beside the summary column. */}
-            <span className="block @2xl:inline">Fit {j.roleFit}</span>
-            <span className="hidden @2xl:inline"> · </span>
-            <span className="block @2xl:inline">Overall {j.total}</span>
+            {/* Fit and Overall on one line, except in a very narrow list. */}
+            <span className="block @xs:inline">Fit {j.roleFit}</span>
+            <span className="hidden @xs:inline"> · </span>
+            <span className="block @xs:inline">Overall {j.total}</span>
           </span>
         </>
       );

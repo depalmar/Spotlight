@@ -38,18 +38,23 @@ MODEL_OPTIONS: dict[str, list[str]] = {
     "GEMINI_MODEL": ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.5-flash-lite"],
     "GPT_MODEL": ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"],
 }
+# The recommended model per provider. Settings shows a provider's model as
+# "Not set" until that provider has a key, then preselects this one, labelled
+# "(recommended)". AI calls use it while no model is saved in .env, so an
+# install that never picked a model keeps working exactly as before.
 MODEL_DEFAULTS: dict[str, str] = {
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "GEMINI_MODEL": "gemini-4-hydrogen",
     "GPT_MODEL": "gpt-6-luna",
 }
+RECOMMENDED_MODELS = MODEL_DEFAULTS
 
 
 def resolve_model(key: str, value: str | None) -> str:
-    """Return ``value`` if it is a known model for ``key``, else the default.
+    """Return ``value`` if it is a known model for ``key``, else the recommended one.
 
-    Protects against a stale/retired model id saved in .env (e.g. from an older
-    version of the app) breaking the Settings UI or every AI call.
+    Used for AI calls. Protects against a stale/retired model id saved in .env
+    (e.g. from an older version of the app) breaking every AI call.
     """
     default = MODEL_DEFAULTS[key]
     value = (value or "").strip()
@@ -58,6 +63,16 @@ def resolve_model(key: str, value: str | None) -> str:
     if value:
         print(f"[config] {key}={value!r} is not a known model; using {default!r}.", file=sys.stderr)
     return default
+
+
+def saved_model(key: str, value: str | None) -> str:
+    """The model the user chose for ``key``: ``value`` if it is a known model, else "".
+
+    Unlike ``resolve_model`` there is no fallback: "" means "not set", which
+    Settings shows as such instead of silently showing the recommended model.
+    """
+    value = (value or "").strip()
+    return value if value in MODEL_OPTIONS[key] else ""
 
 
 def is_placeholder_key(val: str) -> bool:
@@ -187,6 +202,11 @@ TARGET_COMP_CEILING: int = _parse_comp(os.getenv("TARGET_COMP_CEILING", "200000"
 if TARGET_COMP_FLOOR >= TARGET_COMP_CEILING:
     # Just auto-fix it rather than crashing the whole app
     TARGET_COMP_CEILING = TARGET_COMP_FLOOR + 50000
+
+# Opt-in: after a job is scored and reaches Fit 70+ without an AI exposure
+# estimate, make one estimate in the background (modules/ai_risk_auto.py).
+# Off by default: every estimate is a paid AI call.
+AUTO_AI_EXPOSURE: bool = os.getenv("AUTO_AI_EXPOSURE", "false").strip().lower() == "true"
 
 # Polling
 POLLING_ENABLED: bool = os.getenv("POLLING_ENABLED", "false").lower() == "true"

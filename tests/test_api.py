@@ -325,12 +325,13 @@ class TestEnvSettings:
                 "GPT_MODEL": "gpt-4o-mini",
             }.get(key, default)
             data = client.get("/api/settings/env").json()
-        # Template placeholders read as "not set"; retired model ids read as the default.
+        # Template placeholders and retired model ids read as "not set" (Settings then
+        # preselects the recommended model once the provider has a key).
         assert data["ANTHROPIC_API_KEY"] == ""
         assert data["GOOGLE_API_KEY"] == ""
-        assert data["GEMINI_MODEL"] == "gemini-4-hydrogen"
-        assert data["CLAUDE_MODEL"] == "claude-sonnet-5-5"
-        assert data["GPT_MODEL"] == "gpt-6-luna"
+        assert data["GEMINI_MODEL"] == ""
+        assert data["CLAUDE_MODEL"] == ""
+        assert data["GPT_MODEL"] == ""
 
     def test_get_models_lists_options_and_defaults(self, client):
         data = client.get("/api/settings/models").json()
@@ -562,7 +563,7 @@ class TestKeyTesting:
         with patch.object(config, "ANTHROPIC_API_KEY", ""):
             data = client.post("/api/settings/test-key", json={"provider": "anthropic"}).json()
         assert data["status"] == "error"
-        assert "No key saved" in data["message"]
+        assert "No key to test" in data["message"]
 
     def test_ai_provider_success_round_trip(self, client):
         fake = MagicMock()
@@ -597,7 +598,7 @@ class TestKeyTesting:
         with patch.object(config, "FIRECRAWL_API_KEY", ""), patch("httpx.get") as get:
             data = client.post("/api/settings/test-key", json={"provider": "firecrawl"}).json()
         assert data["status"] == "error"
-        assert "No key saved" in data["message"]
+        assert "No key to test" in data["message"]
         get.assert_not_called()
 
     def test_firecrawl_key_uses_free_credit_check(self, client):

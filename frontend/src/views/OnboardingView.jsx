@@ -5,6 +5,8 @@ import { Button } from '../components/ui';
 import ProfileFields from '../components/settings/ProfileFields';
 import SearchFields from '../components/settings/SearchFields';
 import ProviderConnection, { TestResult } from '../components/settings/AiProviderFields';
+import ModelSelect from '../components/settings/ModelSelect';
+import { initialSetupProvider, PROVIDER_MODEL_KEY } from '../components/settings/modelChoice';
 import ResumeEditor, { ResumeSummary, ResumeUpload } from '../components/ResumeForm';
 import useKeyTests from '../components/settings/useKeyTests';
 import {
@@ -58,7 +60,8 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
   const [resumeValid, setResumeValid] = useState(true);
   const [uploaded, setUploaded] = useState(null);
   const [env, setEnvState] = useState(DEFAULT_ENV);
-  const [provider, setProvider] = useState('anthropic');
+  // No silent default: a provider is preselected only when it already has a key.
+  const [provider, setProvider] = useState(null);
   const tests = useKeyTests();
 
   const [busy, setBusy] = useState(false);
@@ -83,7 +86,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
       setResumeKey((k) => k + 1);
       const nextEnv = envFromApi(e);
       setEnvState(nextEnv);
-      if (AI_PROVIDERS.some((x) => x.value === nextEnv.AI_PROVIDER) && e) setProvider(nextEnv.AI_PROVIDER);
+      setProvider(initialSetupProvider(nextEnv, Boolean(e)));
       setLoadFailed(['profile', 'search', 'resume', 'env'].filter((_, i) => results[i].status === 'rejected'));
       setLoaded(true);
     });
@@ -122,12 +125,13 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
     }
   };
 
-  const setEnv = (next) => { setEnvState(next); tests.clear(provider); };
+  const setEnv = (next) => { setEnvState(next); if (provider) tests.clear(provider); };
   const chooseProvider = (value) => { setProvider(value); setError(''); };
-  const aiTest = tests.results[provider];
+  const aiTest = provider ? tests.results[provider] : null;
   const aiPassed = aiTest?.status === 'ok';
 
   const saveAndTestAi = async () => {
+    if (!provider) { setError('Choose a provider first.'); return; }
     setBusy(true); setError(''); setNote('');
     try {
       // The same provider handles extraction/scoring and chat; Settings can split them later.
@@ -333,10 +337,25 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
                 })}
               </div>
             </fieldset>
-            <ProviderConnection provider={provider} env={env} setEnv={setEnv} />
+            {provider ? (
+              <>
+                <ProviderConnection provider={provider} env={env} setEnv={setEnv} />
+                {PROVIDER_MODEL_KEY[provider] && (
+                  <ModelSelect
+                    modelKey={PROVIDER_MODEL_KEY[provider]}
+                    label="Model"
+                    env={env}
+                    setEnv={setEnv}
+                    containerClassName="max-w-sm"
+                  />
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-ink-2">Choose a provider to see how to connect it. Its model is chosen once it has a key.</p>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Button type="button" variant="secondary" className="min-h-11" loading={busy || tests.testing === provider} disabled={!loaded || failed('env')} onClick={saveAndTestAi}>
-                {tests.testing === provider ? 'Testing…' : busy ? 'Saving…' : 'Save and test'}
+              <Button type="button" variant="secondary" className="min-h-11" loading={busy || (provider && tests.testing === provider)} disabled={!loaded || failed('env') || !provider} onClick={saveAndTestAi}>
+                {provider && tests.testing === provider ? 'Testing…' : busy ? 'Saving…' : 'Save and test'}
               </Button>
               <TestResult result={aiTest} />
             </div>
