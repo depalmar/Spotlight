@@ -122,14 +122,14 @@ const renderMarkdown = (source, { jobLinks = false } = {}) => {
 const PROSE = [
   'prose prose-invert max-w-none break-words',
   '[&>:first-child]:mt-0 [&>:last-child]:mb-0',
-  'prose-headings:text-white prose-headings:font-semibold prose-headings:mt-4 prose-headings:mb-1.5',
+  'prose-headings:text-ink prose-headings:font-semibold prose-headings:mt-4 prose-headings:mb-1.5',
   'prose-h1:text-lg prose-h2:text-base prose-h3:text-sm prose-h4:text-sm prose-h4:text-ink-2',
-  'prose-p:my-2 prose-strong:text-white',
-  'prose-a:text-blue-400 prose-a:underline prose-a:underline-offset-2 hover:prose-a:text-blue-300',
+  'prose-p:my-2 prose-strong:text-ink',
+  'prose-a:text-info prose-a:underline prose-a:underline-offset-2 hover:prose-a:text-info',
   // External links: dashed underline, another hue and a muted host badge, unlike job buttons.
-  '[&_a.external-link]:text-sky-300 [&_a.external-link]:decoration-dashed',
+  '[&_a.external-link]:text-info [&_a.external-link]:decoration-dashed',
   '[&_.external-link-host]:text-xs [&_.external-link-host]:text-ink-2 [&_.external-link-host]:no-underline',
-  '[&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-blue-400',
+  '[&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus',
   'prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-li:marker:text-ink-2',
   '[&_li:has(>input)]:list-none [&_li>input]:mr-2 [&_li>input]:-ml-5 [&_li>input]:align-middle',
   'prose-code:font-mono prose-code:font-normal prose-code:text-ink prose-code:before:content-none prose-code:after:content-none',
@@ -139,7 +139,7 @@ const PROSE = [
   '[&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none',
   'prose-hr:border-hairline-strong prose-hr:my-4',
   'prose-table:my-0 prose-table:w-full prose-table:text-left',
-  'prose-th:bg-surface-2 prose-th:text-white prose-th:font-semibold prose-th:px-3 prose-th:py-2 prose-th:border-b prose-th:border-hairline',
+  'prose-th:bg-surface-2 prose-th:text-ink prose-th:font-semibold prose-th:px-3 prose-th:py-2 prose-th:border-b prose-th:border-hairline',
   'prose-td:px-3 prose-td:py-2 prose-td:border-t prose-td:border-hairline prose-td:align-top',
 ].join(' ');
 

@@ -51,7 +51,7 @@ const ActionMenu = ({ label = 'More', items = [] }) => {
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}
-        className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-surface-3 hover:bg-surface-3 text-ink border border-hairline-strong transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+        className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-surface-3 hover:bg-hairline text-ink border border-hairline-strong transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
         {label}
         <ChevronDown size={14} aria-hidden="true" className={`text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -63,13 +63,13 @@ const ActionMenu = ({ label = 'More', items = [] }) => {
           role="menu"
           aria-label={`${label} actions`}
           onKeyDown={onMenuKey}
-          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 z-40 w-56 max-w-[calc(100vw-2rem)] py-1.5 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 z-40 w-56 max-w-[calc(100vw-2rem)] py-1.5 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)]"
         >
           {visible.map((item) => {
             const Icon = item.busy ? Loader2 : item.icon;
             const tone = item.destructive
-              ? 'text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 focus-visible:bg-rose-500/15'
-              : 'text-ink hover:bg-hairline-strong hover:text-white focus-visible:bg-hairline-strong';
+              ? 'text-danger hover:bg-danger-soft hover:text-danger focus-visible:bg-danger-soft'
+              : 'text-ink hover:bg-hairline-strong hover:text-ink focus-visible:bg-hairline-strong';
             const cls = `${ITEM} ${tone} ${item.separated ? 'border-t border-hairline-strong mt-1' : ''}`;
             const body = (
               <>

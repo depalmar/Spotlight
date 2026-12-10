@@ -102,7 +102,7 @@ describe('JobDetailView smoke', () => {
     expect(html).toContain('Follow-up date');
     expect(html).not.toContain('No data');
     expect(html).not.toContain('In this stage since');
-    expect(html).not.toContain('border-slate-700/60rounded');
+    expect(html).not.toContain('border-hairline-strongrounded');
   });
 
   it('renders a minimal job without crashing', () => {

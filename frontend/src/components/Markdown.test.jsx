@@ -153,7 +153,7 @@ describe('Markdown', () => {
       const el = dom('[A](job:42) [B](https://example.com)', { onOpenJob: () => {} });
       const btn = el.querySelector('button');
       expect(btn.getAttribute('data-job-id')).toBe('42');
-      expect(btn.className).toContain('text-blue-400');
+      expect(btn.className).toContain('text-info');
       expect(el.querySelectorAll('button')).toHaveLength(1);
       expect(el.querySelector('a').className).toBe('external-link');
       expect(el.querySelector('a').className).not.toBe(btn.className);

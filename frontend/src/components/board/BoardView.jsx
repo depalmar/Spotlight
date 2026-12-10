@@ -5,8 +5,9 @@ import {
   ALL_STAGES, BOARD_SAVED_LIMIT, STAGE_LABELS,
   boardColumns, formatDay, isFollowUpDue, roleFitOf, statusOf, totalOf,
 } from '../../jobFilters';
+import { ScoreChip, StatusChip } from '../ui';
 
-const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 
 const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => {
   const status = statusOf(job);
@@ -28,7 +29,7 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
       <button
         type="button"
         onClick={() => onViewJob?.(job)}
-        className={`block w-full text-left text-sm font-semibold text-ink hover:text-blue-300 rounded-sm break-words ${FOCUS}`}
+        className={`block w-full text-left text-sm font-semibold text-ink hover:text-info rounded-sm break-words ${FOCUS}`}
       >
         {job.title || 'Untitled job'}
       </button>
@@ -37,17 +38,17 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         <span className="truncate">{job.company || 'Unknown company'}</span>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        {(status === 'rejected' || status === 'withdrawn') && <StatusChip status={status}>{STAGE_LABELS[status]}</StatusChip>}
         {total == null ? (
           <span className="text-ink-2">Not scored</span>
         ) : (
-          <span className="text-ink-soft tabular-nums">
-            <span className="text-ink-2">Fit</span> {rf == null ? '—' : Math.round(rf)}
-            <span className="text-ink-muted"> · </span>
-            <span className="text-ink-2">Total</span> {Math.round(total)}
+          <span className="inline-flex items-center gap-1.5 text-ink-soft tabular-nums">
+            <ScoreChip score={Math.round(total)} aria-label={`Total score ${Math.round(total)}`} />
+            <span><span className="text-ink-2">Fit</span> {rf == null ? '—' : Math.round(rf)}</span>
           </span>
         )}
         {followUp && (
-          <span className={`inline-flex items-center gap-1 ${due ? 'text-amber-300' : 'text-ink-2'}`}>
+          <span className={`inline-flex items-center gap-1 ${due ? 'text-warning' : 'text-ink-2'}`}>
             <CalendarClock size={12} aria-hidden="true" />
             {due ? 'Follow-up due' : 'Follow up'} {followUp}
           </span>
@@ -106,10 +107,10 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
               onDragOver={(e) => { if (dragId != null) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overCol !== stage) setOverCol(stage); } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverCol((c) => (c === stage ? null : c)); }}
               onDrop={dropOn(stage)}
-              className={`w-64 shrink-0 rounded-xl border bg-surface p-2 transition-colors ${overCol === stage ? 'border-blue-500/60 bg-blue-500/5' : 'border-hairline'}`}
+              className={`w-64 shrink-0 rounded-xl border bg-surface p-2 transition-colors ${overCol === stage ? 'border-info-line bg-info-soft' : 'border-hairline'}`}
             >
-              <h2 id={headingId} className="flex items-center justify-between px-2 py-2 text-xs font-semibold text-ink-2">
-                {STAGE_LABELS[stage]}
+              <h2 id={headingId} className="flex items-center justify-between px-2 py-2 text-xs font-semibold text-ink-2 font-sans tracking-normal">
+                <StatusChip status={stage}>{STAGE_LABELS[stage]}</StatusChip>
                 <span className="tabular-nums text-ink-2 font-medium">{all.length}</span>
               </h2>
               {all.length === 0 ? (
@@ -123,7 +124,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
                 <button
                   type="button"
                   onClick={() => setShowAllSaved((v) => !v)}
-                  className={`mt-2 w-full min-h-11 px-3 rounded-lg text-xs font-medium text-ink bg-surface-3 hover:bg-surface-3 border border-hairline-strong ${FOCUS}`}
+                  className={`mt-2 w-full min-h-11 px-3 rounded-lg text-xs font-medium text-ink bg-surface-3 hover:bg-hairline border border-hairline-strong ${FOCUS}`}
                 >
                   {showAllSaved ? `Show top ${BOARD_SAVED_LIMIT}` : `Show all ${all.length}`}
                 </button>
@@ -140,7 +141,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
             type="button"
             aria-expanded={closedOpen}
             onClick={() => setClosedOpen((v) => !v)}
-            className={`w-full min-h-11 flex items-center justify-between gap-2 px-2 rounded-lg text-xs font-semibold text-ink-2 hover:text-white ${FOCUS}`}
+            className={`w-full min-h-11 flex items-center justify-between gap-2 px-2 rounded-lg text-xs font-semibold text-ink-2 hover:text-ink ${FOCUS}`}
           >
             <span className="flex items-center gap-1">
               {closedOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}

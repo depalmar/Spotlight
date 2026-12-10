@@ -53,7 +53,7 @@ export function CriteriaEditor({ criteria, onChange }) {
           <Plus size={13} aria-hidden="true" /> Add criterion
         </button>
         {rows.length > 0 && (
-          <span className={`text-xs ${total === 100 ? 'text-ink-2' : 'text-amber-300'}`} aria-live="polite">
+          <span className={`text-xs ${total === 100 ? 'text-ink-2' : 'text-warning'}`} aria-live="polite">
             Total: {total}{total !== 100 && ' (not 100; weights will be scaled proportionally)'}
           </span>
         )}

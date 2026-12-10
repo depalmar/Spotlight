@@ -5,9 +5,9 @@ import { checkCounts, scoreBand, scoreExplanation } from './atsHelpers';
 // stated in words ("Pass" / "Needs fixing"); colour and icons only reinforce it.
 
 const TONE_TEXT = {
-  good: 'text-emerald-300',
-  warn: 'text-amber-300',
-  bad: 'text-rose-300',
+  good: 'text-success',
+  warn: 'text-warning',
+  bad: 'text-danger',
   neutral: 'text-ink-2',
 };
 
@@ -24,7 +24,7 @@ export const ScoreSummary = ({ report, title = 'ATS score' }) => {
       <div className="shrink-0">
         <div className="text-xs font-semibold text-ink-2">{title}</div>
         <div className="mt-1 flex items-baseline gap-2">
-          <span className="text-4xl font-semibold tabular-nums text-ink">{report?.score ?? '–'}</span>
+          <span className="font-display text-4xl font-semibold tabular-nums text-ink">{report?.score ?? '–'}</span>
           <span className="text-sm text-ink-2">out of 100</span>
         </div>
         <div className={`mt-1 text-sm font-medium ${TONE_TEXT[band.tone]}`}>{band.label}</div>
@@ -48,7 +48,7 @@ export const CheckList = ({ title, checks, id }) => {
         {list.map((c) => (
           <li key={c.id} className="flex items-start gap-3 px-3 py-2.5">
             <span
-              className={`mt-0.5 inline-flex w-[7.25rem] shrink-0 items-center gap-1.5 text-xs font-semibold ${c.passed ? 'text-emerald-300' : 'text-rose-300'}`}
+              className={`mt-0.5 inline-flex w-[7.25rem] shrink-0 items-center gap-1.5 text-xs font-semibold ${c.passed ? 'text-success' : 'text-danger'}`}
             >
               {c.passed ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
               {c.passed ? 'Pass' : 'Needs fixing'}
@@ -71,7 +71,7 @@ export const Attribution = ({ text = 'ATS guidance adapted from ResumeSkills (MI
       href={ATTRIBUTION_URL}
       target="_blank"
       rel="noreferrer noopener"
-      className="rounded-sm underline underline-offset-2 hover:text-ink focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400"
+      className="rounded-sm underline underline-offset-2 hover:text-ink focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
     >
       Source
     </a>
@@ -79,7 +79,7 @@ export const Attribution = ({ text = 'ATS guidance adapted from ResumeSkills (MI
 );
 
 export const InlineError = ({ children }) => (
-  <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+  <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">
     {children}
   </p>
 );

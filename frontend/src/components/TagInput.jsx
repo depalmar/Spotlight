@@ -26,7 +26,7 @@ export default function TagInput({ label, hint, values, onChange, placeholder = 
   return (
     <div>
       <label htmlFor={id} className={labelHidden ? 'sr-only' : 'block text-sm font-medium text-ink-soft mb-1.5'}>{label}</label>
-      <div className="flex flex-wrap items-center gap-1.5 min-h-11 p-1.5 rounded-lg bg-surface-2 border border-hairline-strong focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/70 transition">
+      <div className="flex flex-wrap items-center gap-1.5 min-h-11 p-1.5 rounded-lg bg-surface-2 border border-hairline-strong focus-within:border-info focus-within:ring-2 focus-within:ring-focus transition">
         {tags.length > 0 && (
           <ul aria-label={`${label}: ${tags.length} added`} className="contents">
             {tags.map((tag, i) => (
@@ -36,7 +36,7 @@ export default function TagInput({ label, hint, values, onChange, placeholder = 
                   type="button"
                   onClick={() => remove(i)}
                   aria-label={`Remove ${tag}`}
-                  className="inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-md text-ink-2 hover:text-rose-300 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70"
+                  className="inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-md text-ink-2 hover:text-danger focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <X size={13} aria-hidden="true" />
                 </button>

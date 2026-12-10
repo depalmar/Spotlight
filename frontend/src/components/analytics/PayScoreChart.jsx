@@ -1,15 +1,13 @@
 import { useId, useMemo, useState } from 'react';
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts';
+import { useCssVars } from '../../theme';
 import { filterScatter, formatPayK, groupScatter, paddedDomain, plural } from '../../analyticsData';
 
-const INK_2 = '#9aa5b8';
-const GRID = '#1c2333';
-const SURFACE = '#0d111a';
-const DOT = '#3b82f6';
-const AXIS = { stroke: '#2a3344', tick: { fill: INK_2, fontSize: 12 }, tickLine: false };
+// Colours come from the theme tokens and are re-read when the theme changes.
+const CHART_VARS = ['text', 'text-2', 'border', 'border-strong', 'surface', 'info'];
 const MAX_LISTED = 5;
 const LIST_LIMIT = 8;
-const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const CONTROL = `h-11 rounded-lg bg-surface-2 border border-hairline-strong px-3 text-sm text-ink ${FOCUS}`;
 
 const X_MODES = [
@@ -27,7 +25,7 @@ const PointTooltip = ({ active, payload, xLabel }) => {
   const g = active && payload?.[0]?.payload;
   if (!g) return null;
   return (
-    <div className="max-w-xs p-3 rounded-lg bg-surface-2 border border-hairline-strong shadow-[0_8px_24px_rgba(0,0,0,0.5)] text-sm">
+    <div className="max-w-xs p-3 rounded-lg bg-surface-2 border border-hairline-strong shadow-[0_8px_24px_var(--shadow-color)] text-sm">
       <p className="font-semibold text-ink tabular-nums">
         {g.count} {plural(g.count, 'job')} · {xLabel.toLowerCase()} {g.score} · {payText(g)}
       </p>
@@ -45,14 +43,14 @@ const PointTooltip = ({ active, payload, xLabel }) => {
 };
 
 // Dot drawn by area; the selected one gets a bright ring. A 2px surface ring keeps overlapping dots apart.
-const Dot = ({ cx, cy, size, payload, selectedKey }) => {
+const Dot = ({ cx, cy, size, payload, selectedKey, colors }) => {
   if (cx == null || cy == null) return null;
   const r = Math.sqrt(Math.max(size, 1) / Math.PI);
   const selected = payload?.key === selectedKey;
   return (
     <g>
-      {selected && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke="#eceff6" strokeWidth={2} />}
-      <circle cx={cx} cy={cy} r={r} fill={DOT} fillOpacity={selected ? 1 : 0.8} stroke={SURFACE} strokeWidth={2} />
+      {selected && <circle cx={cx} cy={cy} r={r + 5} fill="none" stroke={colors.text} strokeWidth={2} />}
+      <circle cx={cx} cy={cy} r={r} fill={colors.info} fillOpacity={selected ? 1 : 0.8} stroke={colors.surface} strokeWidth={2} />
     </g>
   );
 };
@@ -102,6 +100,8 @@ const JobRows = ({ jobs, onOpenJob }) => (
 const PayScoreChart = ({ points, onOpenJob }) => {
   const uid = useId();
   const [xMode, setXMode] = useState('score');
+  const c = useCssVars(CHART_VARS);
+  const AXIS = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 12 }, tickLine: false };
   const [filters, setFilters] = useState({ company: 'all', remote: 'all', status: 'all' });
   const [selectedKey, setSelectedKey] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -142,7 +142,7 @@ const PayScoreChart = ({ points, onOpenJob }) => {
             {X_MODES.map((m) => (
               <label
                 key={m.id}
-                className={`h-11 px-3 flex items-center text-sm cursor-pointer has-focus-visible:ring-2 has-focus-visible:ring-blue-400 ${xMode === m.id ? 'bg-blue-500/15 text-white' : 'bg-surface-2 text-ink-soft hover:text-white'}`}
+                className={`h-11 px-3 flex items-center text-sm cursor-pointer has-focus-visible:ring-2 has-focus-visible:ring-focus ${xMode === m.id ? 'bg-info-soft text-ink' : 'bg-surface-2 text-ink-soft hover:text-ink'}`}
               >
                 <input
                   type="radio" name={`${uid}-x`} value={m.id} checked={xMode === m.id}
@@ -177,7 +177,7 @@ const PayScoreChart = ({ points, onOpenJob }) => {
           </select>
         </div>
         {filtered && (
-          <button type="button" onClick={reset} className={`h-11 px-3 rounded-lg text-sm text-ink-2 hover:text-white ${FOCUS}`}>Clear filters</button>
+          <button type="button" onClick={reset} className={`h-11 px-3 rounded-lg text-sm text-ink-2 hover:text-ink ${FOCUS}`}>Clear filters</button>
         )}
       </div>
 
@@ -193,21 +193,21 @@ const PayScoreChart = ({ points, onOpenJob }) => {
           <ResponsiveContainer width="100%" height={340}>
             {/* The job list below is the keyboard route, so the plot itself is not a focus stop. */}
             <ScatterChart accessibilityLayer={false} margin={{ top: 8, right: 16, bottom: 28, left: 12 }} style={{ outline: 'none' }}>
-              <CartesianGrid stroke={GRID} vertical={false} />
+              <CartesianGrid stroke={c.border} vertical={false} />
               <XAxis
                 type="number" dataKey="score" domain={xDomain} tickCount={(xDomain[1] - xDomain[0]) / 10 + 1} {...AXIS}
-                label={{ value: mode.axis, position: 'insideBottom', offset: -16, fill: INK_2, fontSize: 12 }}
+                label={{ value: mode.axis, position: 'insideBottom', offset: -16, fill: c['text-2'], fontSize: 12 }}
               />
               <YAxis
                 type="number" dataKey="comp" domain={yDomain} ticks={payTicks} tickFormatter={formatPayK} width={64} axisLine={false} {...AXIS}
-                label={{ value: 'Pay (midpoint of range)', angle: -90, position: 'insideLeft', offset: 0, fill: INK_2, fontSize: 12, style: { textAnchor: 'middle' } }}
+                label={{ value: 'Pay (midpoint of range)', angle: -90, position: 'insideLeft', offset: 0, fill: c['text-2'], fontSize: 12, style: { textAnchor: 'middle' } }}
               />
               {/* Dot area grows with the number of jobs it stands for. */}
               <ZAxis type="number" dataKey="count" domain={[1, Math.max(2, biggest)]} range={[70, 520]} />
-              <Tooltip content={<PointTooltip xLabel={mode.label} />} cursor={{ stroke: '#2a3344', strokeDasharray: '3 3' }} />
+              <Tooltip content={<PointTooltip xLabel={mode.label} />} cursor={{ stroke: c['border-strong'], strokeDasharray: '3 3' }} />
               <Scatter
                 data={groups}
-                shape={<Dot selectedKey={selectedKey} />}
+                shape={<Dot selectedKey={selectedKey} colors={c} />}
                 isAnimationActive={false}
                 cursor="pointer"
                 onClick={(pt) => {
@@ -231,14 +231,14 @@ const PayScoreChart = ({ points, onOpenJob }) => {
                 : `Best placed of ${visible.length} ${plural(visible.length, 'job')} in view, by ${mode.label.toLowerCase()}`}
             </h3>
             {selected && (
-              <button type="button" onClick={() => { setSelectedKey(null); setShowAll(false); }} className={`min-h-11 px-3 rounded-lg text-sm text-ink-2 hover:text-white ${FOCUS}`}>
+              <button type="button" onClick={() => { setSelectedKey(null); setShowAll(false); }} className={`min-h-11 px-3 rounded-lg text-sm text-ink-2 hover:text-ink ${FOCUS}`}>
                 Clear selection
               </button>
             )}
           </div>
           <JobRows jobs={shown} onOpenJob={onOpenJob} />
           {listJobs.length > LIST_LIMIT && (
-            <button type="button" onClick={() => setShowAll((v) => !v)} className={`min-h-11 px-3 rounded-lg text-sm text-blue-300 hover:text-white ${FOCUS}`}>
+            <button type="button" onClick={() => setShowAll((v) => !v)} className={`min-h-11 px-3 rounded-lg text-sm text-info hover:text-ink ${FOCUS}`}>
               {showAll ? 'Show fewer' : `Show all ${listJobs.length}`}
             </button>
           )}

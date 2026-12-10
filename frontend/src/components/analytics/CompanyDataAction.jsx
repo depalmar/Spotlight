@@ -87,7 +87,7 @@ const CompanyDataAction = ({ missing = 0, onRefresh }) => {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-amber-200">
+          <p className="text-sm text-warning">
             This needs a web search key. Add a Brave, Tavily or Serper key under Settings, AI &amp; keys, then try again.
           </p>
         )
@@ -98,8 +98,8 @@ const CompanyDataAction = ({ missing = 0, onRefresh }) => {
             : `Get company data for ${count(missing, 'job')}`}
         </Button>
       )}
-      {phase === 'done' && <p role="status" className="text-sm text-emerald-300 tabular-nums">{message}</p>}
-      {phase === 'error' && <p role="alert" className="text-sm text-rose-300">{message}</p>}
+      {phase === 'done' && <p role="status" className="text-sm text-success tabular-nums">{message}</p>}
+      {phase === 'error' && <p role="alert" className="text-sm text-danger">{message}</p>}
     </div>
   );
 };

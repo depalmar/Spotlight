@@ -15,7 +15,7 @@ const STARTER_PROMPTS = [
 ];
 
 const FOCUS_RING =
-  'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
+  'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
 const HISTORY_TURNS = 10; // messages sent to the API as context
 const INPUT_MAX_HEIGHT = 136; // about five lines of text-sm plus padding
@@ -42,7 +42,7 @@ const CopyButton = ({ text }) => {
       type="button"
       onClick={copy}
       aria-label={copied ? 'Copied to clipboard' : 'Copy reply as Markdown'}
-      className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-white hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
+      className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
     >
       {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
@@ -137,7 +137,7 @@ const ChatView = ({ onOpenJob }) => {
     <div className="space-y-6 h-full flex flex-col">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold text-white tracking-tight">Pipeline chat</h1>
+          <h1 className="text-3xl font-semibold text-ink tracking-tight">Pipeline chat</h1>
           <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
         </div>
         <Button variant="secondary" onClick={newChat} disabled={!messages.length && !sending} className="min-h-11 shrink-0">
@@ -166,7 +166,7 @@ const ChatView = ({ onOpenJob }) => {
                         <button
                           type="button"
                           onClick={() => ask(p.text)}
-                          className={`flex-1 min-w-0 min-h-11 text-left px-4 py-2.5 rounded-l-lg text-sm text-ink hover:text-white ${FOCUS_RING}`}
+                          className={`flex-1 min-w-0 min-h-11 text-left px-4 py-2.5 rounded-l-lg text-sm text-ink hover:text-ink ${FOCUS_RING}`}
                         >
                           <span className="line-clamp-2">{p.text}</span>
                         </button>
@@ -174,7 +174,7 @@ const ChatView = ({ onOpenJob }) => {
                           type="button"
                           onClick={() => setSaved((list) => removePrompt(list, p.text))}
                           aria-label={`Remove saved prompt: ${p.text.slice(0, 60)}`}
-                          className={`shrink-0 w-11 flex items-center justify-center rounded-r-lg text-ink-2 hover:text-white ${FOCUS_RING}`}
+                          className={`shrink-0 w-11 flex items-center justify-center rounded-r-lg text-ink-2 hover:text-ink ${FOCUS_RING}`}
                         >
                           <X size={15} aria-hidden="true" />
                         </button>
@@ -190,7 +190,7 @@ const ChatView = ({ onOpenJob }) => {
                     key={q}
                     type="button"
                     onClick={() => ask(q)}
-                    className={`min-h-11 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong hover:text-white transition-colors ${FOCUS_RING}`}
+                    className={`min-h-11 text-left px-4 py-2.5 rounded-lg bg-surface-2 text-sm text-ink border border-hairline hover:border-hairline-strong hover:text-ink transition-colors ${FOCUS_RING}`}
                   >
                     {q}
                   </button>
@@ -202,7 +202,7 @@ const ChatView = ({ onOpenJob }) => {
           {messages.map((m, idx) => (
             <div
               key={idx}
-              className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-blue-500/10 border-blue-500/25 ml-10' : 'bg-surface-2 border-hairline mr-4'}`}
+              className={`p-4 rounded-xl border ${m.role === 'user' ? 'bg-info-soft border-info-line ml-10' : 'bg-surface-2 border-hairline mr-4'}`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : 'Spotlight AI'}</div>
@@ -212,7 +212,7 @@ const ChatView = ({ onOpenJob }) => {
                     type="button"
                     onClick={() => toggleSaved(m.content)}
                     aria-pressed={isSaved(saved, m.content)}
-                    className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-white hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2 -my-1.5 -mr-2 rounded-md text-xs text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors ${FOCUS_RING}`}
                   >
                     {isSaved(saved, m.content)
                       ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved</>
@@ -235,11 +235,11 @@ const ChatView = ({ onOpenJob }) => {
           )}
 
           {unanswered && (
-            <div role="alert" className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 mr-4">
-              <div className="flex items-start gap-2 text-sm text-rose-200">
+            <div role="alert" className="p-4 rounded-xl border border-danger-line bg-danger-soft mr-4">
+              <div className="flex items-start gap-2 text-sm text-danger">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="font-medium text-white">Couldn&apos;t get a reply</div>
+                  <div className="font-medium text-ink">Couldn&apos;t get a reply</div>
                   <p className="mt-1 break-words">{error || 'No reply was received for your last message.'}</p>
                 </div>
               </div>
@@ -261,7 +261,7 @@ const ChatView = ({ onOpenJob }) => {
                   <button
                     type="button"
                     onClick={() => { setInput(p.text); inputRef.current?.focus(); }}
-                    className={`w-full min-h-11 text-left px-3 py-2 rounded-md text-sm text-ink hover:bg-surface-3 hover:text-white transition-colors ${FOCUS_RING}`}
+                    className={`w-full min-h-11 text-left px-3 py-2 rounded-md text-sm text-ink hover:bg-surface-3 hover:text-ink transition-colors ${FOCUS_RING}`}
                   >
                     <span className="line-clamp-2">{p.text}</span>
                   </button>
@@ -286,7 +286,7 @@ const ChatView = ({ onOpenJob }) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input); }
             }}
             placeholder="Ask about your pipeline, strategy, specific companies..."
-            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
+            className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition"
           />
           <Button type="submit" disabled={sending || !input.trim()} loading={sending} className="min-h-11 min-w-20">
             {!sending && 'Send'}
@@ -299,7 +299,7 @@ const ChatView = ({ onOpenJob }) => {
             onClick={() => toggleSaved(input)}
             disabled={!input.trim()}
             aria-pressed={isSaved(saved, input)}
-            className={`inline-flex items-center gap-1.5 min-h-8 px-2 rounded-md text-xs text-ink-2 hover:text-white disabled:opacity-50 disabled:hover:text-ink-2 transition-colors ${FOCUS_RING}`}
+            className={`inline-flex items-center gap-1.5 min-h-8 px-2 rounded-md text-xs text-ink-2 hover:text-ink disabled:opacity-50 disabled:hover:text-ink-2 transition-colors ${FOCUS_RING}`}
           >
             {isSaved(saved, input)
               ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved to your prompts</>

@@ -216,7 +216,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
   }
 
   const loadWarning = (name, what) => failed(name) && (
-    <p role="alert" className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/8 border border-amber-500/20 text-amber-200 text-sm">
+    <p role="alert" className="flex items-start gap-2 p-3 rounded-lg bg-warning-soft border border-warning-line text-warning text-sm">
       <AlertCircle size={16} className="mt-px shrink-0" aria-hidden="true" />
       <span>Could not load {what} from the backend, so this step can&apos;t be saved right now. Check that the backend is running and reload, or skip for now.</span>
     </p>
@@ -226,7 +226,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
     <div className="max-w-3xl animate-in fade-in duration-300">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-3xl font-semibold text-white tracking-tight mb-1">Set up Spotlight</h1>
+          <h1 className="text-3xl font-semibold text-ink tracking-tight mb-1">Set up Spotlight</h1>
           <p className="text-sm text-ink-2">
             Five short steps so jobs are scored against you, not the example profile. <span role="status">{`${doneCount} of ${STEPS.length} done.`}</span>
           </p>
@@ -247,14 +247,14 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
                   onClick={() => goTo(i)}
                   aria-current={active ? 'step' : undefined}
                   aria-label={`Step ${i + 1}: ${s.title} (${done && active ? 'done, current' : state})`}
-                  className={`w-full min-h-14 px-1.5 py-2 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
-                    active ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline bg-surface text-ink-2 hover:text-ink hover:border-hairline-strong'
+                  className={`w-full min-h-14 px-1.5 py-2 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus ${
+                    active ? 'border-info-line bg-info-soft text-ink' : 'border-hairline bg-surface text-ink-2 hover:text-ink hover:border-hairline-strong'
                   }`}
                 >
                   <span
                     aria-hidden="true"
                     className={`flex items-center justify-center w-6 h-6 shrink-0 rounded-full text-xs font-semibold ${
-                      done ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : active ? 'bg-blue-500 text-white' : 'bg-surface-2 text-ink-2 border border-hairline-strong'
+                      done ? 'bg-success-soft text-success border border-success-line' : active ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink-2 border border-hairline-strong'
                     }`}
                   >
                     {done ? <Check size={13} /> : i + 1}
@@ -269,10 +269,10 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
 
       <section aria-labelledby={headingId} className="bg-surface border border-hairline rounded-xl p-4 sm:p-6 space-y-5">
         <div>
-          <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`text-xl font-semibold text-white rounded-sm ${FOCUS_RING}`}>
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`text-xl font-semibold text-ink rounded-sm ${FOCUS_RING}`}>
             <span className="text-ink-2 font-medium">{`Step ${step + 1} of ${STEPS.length}:`}</span> {current.title}
             {isDone(current) && (
-              <span className="ml-2 inline-flex items-center gap-1 align-middle text-xs font-medium text-emerald-300">
+              <span className="ml-2 inline-flex items-center gap-1 align-middle text-xs font-medium text-success">
                 <CheckCircle2 size={14} aria-hidden="true" /> Done
               </span>
             )}
@@ -324,9 +324,9 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
                   return (
                     <label
                       key={p.value}
-                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
+                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${selected ? 'border-info-line bg-info-soft text-ink' : 'border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
                     >
-                      <input type="radio" name={`${headingId}-provider`} value={p.value} checked={selected} onChange={() => chooseProvider(p.value)} className="accent-blue-500" />
+                      <input type="radio" name={`${headingId}-provider`} value={p.value} checked={selected} onChange={() => chooseProvider(p.value)} className="accent-info" />
                       {p.label}
                     </label>
                   );
@@ -371,7 +371,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
               </Button>
             </div>
             <div role="status" className="text-sm">
-              {search.detail && <p className={search.phase === 'done' ? 'text-emerald-300' : 'text-ink'}>{search.detail}</p>}
+              {search.detail && <p className={search.phase === 'done' ? 'text-success' : 'text-ink'}>{search.detail}</p>}
               {search.phase === 'done' && search.total != null && (
                 <p className="text-ink mt-1">You now have {search.total} job{search.total === 1 ? '' : 's'} tracked.</p>
               )}
@@ -379,7 +379,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
             <div className="p-3 rounded-lg bg-surface-2 border border-hairline text-sm text-ink-soft">
               <p className="font-medium text-ink">Load demo jobs instead</p>
               <p className="mt-1">
-                To try the app with sample data, run <code className="font-mono text-xs px-1 bg-black/30 rounded-sm">python seed_demo.py</code> in the Spotlight folder, then refresh. Remove them later with <code className="font-mono text-xs px-1 bg-black/30 rounded-sm">python seed_demo.py --clear</code>.
+                To try the app with sample data, run <code className="font-mono text-xs px-1 bg-surface-3 rounded-sm">python seed_demo.py</code> in the Spotlight folder, then refresh. Remove them later with <code className="font-mono text-xs px-1 bg-surface-3 rounded-sm">python seed_demo.py --clear</code>.
               </p>
             </div>
             {(() => {
@@ -396,11 +396,11 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
         )}
 
         {error && (
-          <p role="alert" className="flex items-start gap-2 p-3 rounded-lg bg-rose-500/8 border border-rose-500/20 text-rose-200 text-sm">
+          <p role="alert" className="flex items-start gap-2 p-3 rounded-lg bg-danger-soft border border-danger-line text-danger text-sm">
             <AlertCircle size={16} className="mt-px shrink-0" aria-hidden="true" /><span className="break-words min-w-0">{error}</span>
           </p>
         )}
-        <p role="status" className={note ? 'text-sm text-emerald-300' : 'sr-only'}>{note}</p>
+        <p role="status" className={note ? 'text-sm text-success' : 'sr-only'}>{note}</p>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-hairline">
           <Button type="button" variant="ghost" className="min-h-11" disabled={step === 0 || busy} onClick={() => goTo(step - 1)}>Back</Button>

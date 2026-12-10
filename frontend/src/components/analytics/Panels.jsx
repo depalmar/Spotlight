@@ -14,7 +14,7 @@ export const EmptyNote = ({ children }) => <p className="text-sm text-ink-muted"
 const NOT_AVAILABLE = 'Not available yet. Update and restart the backend to see this.';
 
 // Horizontal ranked bars. `rows` = [{ label, count, pct }]; the count is always printed.
-export const HBarList = ({ rows, barClass = 'bg-blue-500', unit = 'job', listLabel }) => (
+export const HBarList = ({ rows, barClass = 'bg-info', unit = 'job', listLabel }) => (
   <ul className="space-y-3" aria-label={listLabel}>
     {rows.map((r) => (
       <li key={r.label} className="grid grid-cols-[minmax(0,13rem)_1fr_2.5rem] items-center gap-3">
@@ -56,14 +56,14 @@ export const ConfidencePanel = ({ rows, footer = null }) => (
               aria-label={r.total === 0 ? `${r.label}: no scored jobs yet` : `${r.label}: ${r.real} real and ${r.placeholder} placeholder, ${r.realPct}% real`}
               className="h-2.5 flex gap-0.5 rounded-full overflow-hidden bg-surface-2"
             >
-              {r.real > 0 && <div className="h-full bg-blue-500" style={{ width: `${r.realPct}%` }} />}
-              {r.placeholder > 0 && <div className="h-full bg-slate-600 flex-1" />}
+              {r.real > 0 && <div className="h-full bg-info" style={{ width: `${r.realPct}%` }} />}
+              {r.placeholder > 0 && <div className="h-full bg-hairline-strong flex-1" />}
             </div>
           </li>
         ))}
         <li className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2 pt-1" aria-hidden="true">
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-500" /> Real</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-600" /> Placeholder</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-info" /> Real</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-hairline-strong" /> Placeholder</span>
         </li>
       </ul>
     )}
@@ -103,7 +103,7 @@ export const ScoreBucketsPanel = ({ buckets, title, hint, emptyText, listLabel, 
               style={{ height: `${CHART_HEIGHT}px` }}
             >
               <div
-                className="w-full bg-blue-500 rounded-t-sm"
+                className="w-full bg-info rounded-t-sm"
                 style={{ height: b.count > 0 ? `${Math.max(3, Math.round((b.heightPct / 100) * CHART_HEIGHT))}px` : '0px' }}
               />
             </div>
@@ -163,7 +163,7 @@ export const PipelinePanel = ({ funnel }) => (
                       aria-label={`${s.label}: ${s.count} ${plural(s.count, 'job')} now`}
                       className="h-2.5 bg-surface-2 rounded-full overflow-hidden min-w-16"
                     >
-                      <div className="h-full rounded-full bg-blue-500" style={{ width: `${s.pct}%` }} />
+                      <div className="h-full rounded-full bg-info" style={{ width: `${s.pct}%` }} />
                     </div>
                   </td>
                   <td className="py-2.5 text-right text-ink tabular-nums">{s.count}</td>
@@ -195,7 +195,7 @@ export const CoveragePanel = ({ coverage }) => (
     ) : (
       <div className="space-y-5">
         {coverage.concentration?.warn && (
-          <p className="flex items-start gap-2 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">
+          <p className="flex items-start gap-2 text-sm text-warning bg-warning-soft border border-warning-line rounded-lg px-3 py-2">
             <AlertTriangle size={16} aria-hidden="true" className="shrink-0 mt-0.5" />
             <span>
               {coverage.concentration.names.join(' and ')} make up {coverage.concentration.pct}% of your jobs
@@ -223,7 +223,7 @@ export const CoveragePanel = ({ coverage }) => (
                   <li
                     key={r.key}
                     className={`px-3 py-1.5 rounded-full text-sm border tabular-nums ${
-                      flagged ? 'bg-amber-500/10 border-amber-500/30 text-amber-300 font-medium' : 'bg-surface-2 border-hairline-strong text-ink'
+                      flagged ? 'bg-warning-soft border-warning-line text-warning font-medium' : 'bg-surface-2 border-hairline-strong text-ink'
                     }`}
                   >
                     {r.label}: {r.count}{flagged ? ' (needs checking)' : ''}
@@ -274,7 +274,7 @@ export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
                         type="button"
                         onClick={() => onOpenJob(j.id)}
                         aria-label={`Open ${j.title}${j.company ? ` at ${j.company}` : ''}`}
-                        className="w-full min-h-11 py-1.5 px-2 -mx-2 text-left rounded-lg hover:bg-surface-2 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400"
+                        className="w-full min-h-11 py-1.5 px-2 -mx-2 text-left rounded-lg hover:bg-surface-2 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
                       >
                         {label}
                       </button>
@@ -284,7 +284,7 @@ export const TopMatchesPanel = ({ rows, available, onOpenJob }) => (
                   </th>
                   <td className="py-1 px-3 text-right text-ink font-semibold tabular-nums">{score(j.roleFit)}</td>
                   <td className="py-1 px-3 text-right text-ink-2 tabular-nums">{score(j.total)}</td>
-                  <td className={`py-1 pl-3 ${j.remoteUnknown ? 'text-amber-300 font-medium' : 'text-ink-2'}`}>{j.remote}</td>
+                  <td className={`py-1 pl-3 ${j.remoteUnknown ? 'text-warning font-medium' : 'text-ink-2'}`}>{j.remote}</td>
                 </tr>
               );
             })}

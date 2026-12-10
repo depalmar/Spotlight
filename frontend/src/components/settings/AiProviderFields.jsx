@@ -13,11 +13,11 @@ export function KeyField({ label, envKey, env, setEnv, placeholder, hint, childr
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-1.5">
         <label htmlFor={id} className="text-sm font-medium text-ink-soft">{label}</label>
         <div className="flex items-center gap-3">
-          <span className={`text-xs px-2 py-0.5 rounded-full border ${isSet ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25' : 'bg-surface-3 text-ink-2 border-hairline-strong'}`}>
+          <span className={`text-xs px-2 py-0.5 rounded-full border ${isSet ? 'bg-success-soft text-success border-success-line' : 'bg-surface-3 text-ink-2 border-hairline-strong'}`}>
             {isSet ? 'Set' : 'Not set'}
           </span>
           {KEY_LINKS[envKey] && (
-            <a href={KEY_LINKS[envKey]} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1 text-xs text-blue-300 underline hover:text-blue-200 rounded-sm ${FOCUS_RING}`}>
+            <a href={KEY_LINKS[envKey]} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1 text-xs text-info underline hover:decoration-2 rounded-sm ${FOCUS_RING}`}>
               Get a key <ExternalLink size={11} aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
             </a>
           )}
@@ -44,7 +44,7 @@ export function TestResult({ result }) {
   return (
     <span role="status" className="min-w-0">
       {result && (
-        <span className={`inline-flex items-start gap-1.5 text-sm ${result.status === 'ok' ? 'text-emerald-300' : 'text-rose-300'}`}>
+        <span className={`inline-flex items-start gap-1.5 text-sm ${result.status === 'ok' ? 'text-success' : 'text-danger'}`}>
           {result.status === 'ok'
             ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
             : <XCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
@@ -92,7 +92,7 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
           return (
             <label
               key={value}
-              className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${selected ? 'border-blue-500/50 bg-blue-500/10 text-white' : 'border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
+              className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${selected ? 'border-info-line bg-info-soft text-ink' : 'border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
             >
               <input
                 type="radio"
@@ -100,7 +100,7 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
                 value={value}
                 checked={selected}
                 onChange={() => setEnv({ ...env, ANTHROPIC_AUTH: value })}
-                className="accent-blue-500"
+                className="accent-info"
               />
               {label}
             </label>
@@ -110,7 +110,7 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
       <p className="text-sm text-ink-2">
         Both options are pay-as-you-go Claude API billing. A Claude Pro or Max (claude.ai) subscription can&apos;t be used by third-party apps like Spotlight.
         Max, Ultra and Team plans do include monthly API credits that work here:{' '}
-        <a className="text-blue-400 hover:text-blue-300 underline" href="https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers" target="_blank" rel="noreferrer noopener">how to claim them</a>.
+        <a className="text-info underline hover:decoration-2" href="https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers" target="_blank" rel="noreferrer noopener">how to claim them</a>.
       </p>
 
       {mode === 'console' ? (
@@ -118,12 +118,12 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
           <div className="flex items-center gap-2 text-sm">
             {env.ANTHROPIC_CONSOLE_SIGNED_IN === 'true' ? (
               <>
-                <CheckCircle2 size={16} className="text-emerald-400 shrink-0" aria-hidden="true" />
+                <CheckCircle2 size={16} className="text-success shrink-0" aria-hidden="true" />
                 <span className="text-ink">Sign-in found (profile <code className="font-mono text-xs">{profile}</code>)</span>
               </>
             ) : (
               <>
-                <AlertCircle size={16} className="text-amber-400 shrink-0" aria-hidden="true" />
+                <AlertCircle size={16} className="text-warning shrink-0" aria-hidden="true" />
                 <span className="text-ink">No sign-in found (profile <code className="font-mono text-xs">{profile}</code>)</span>
               </>
             )}
@@ -131,7 +131,7 @@ function AnthropicConnection({ env, setEnv, tests, needsSave }) {
           <ol className="list-decimal ml-5 text-sm text-ink-soft space-y-1">
             <li>
               Install Anthropic&apos;s <code className="font-mono text-xs">ant</code> CLI (Windows: a zip from{' '}
-              <a className={`text-blue-300 hover:text-blue-200 underline rounded-sm ${FOCUS_RING}`} href="https://github.com/anthropics/anthropic-cli/releases" target="_blank" rel="noreferrer">its releases page</a>; macOS: <code className="font-mono text-xs">brew install anthropics/tap/ant</code>).
+              <a className={`text-info underline hover:decoration-2 rounded-sm ${FOCUS_RING}`} href="https://github.com/anthropics/anthropic-cli/releases" target="_blank" rel="noreferrer">its releases page</a>; macOS: <code className="font-mono text-xs">brew install anthropics/tap/ant</code>).
             </li>
             <li>In a terminal, run <code className="font-mono text-xs">ant auth login</code> and sign in with your Claude Console account in the browser.</li>
             <li>Save here, then use <strong>Test sign-in</strong>.</li>

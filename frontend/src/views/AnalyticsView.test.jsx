@@ -75,7 +75,7 @@ describe('AnalyticsView', () => {
     expect(html).toContain('12 real, 3 placeholder (80% real)');
     expect(html).toContain('aria-label="Role fit 60-79: 5 jobs"');
     expect(html).toContain('aria-label="incident response: 9 jobs"');
-    expect(html).toContain('bg-orange-400');
+    expect(html).toContain('bg-warning');
     expect(html).toContain('14 different gap phrases');
 
     expect(html).toContain('2.5 days');
@@ -84,7 +84,7 @@ describe('AnalyticsView', () => {
     expect(html).toContain('Unknown: 7 (needs checking)');
 
     expect(html).toContain('aria-label="Open DFIR Lead at Globex"');
-    expect(html).toMatch(/text-amber-300[^"]*">Unknown</);
+    expect(html).toMatch(/text-warning[^"]*">Unknown</);
     expect(html).not.toContain('This chart appears once');
   });
 

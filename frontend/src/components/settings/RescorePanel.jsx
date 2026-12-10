@@ -119,9 +119,9 @@ export default function RescorePanel({ dirty = false }) {
                   return (
                     <label
                       key={value}
-                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500/70 ${disabled ? 'opacity-60 cursor-not-allowed border-hairline-strong text-ink-2' : checked ? 'cursor-pointer border-blue-500/50 bg-blue-500/10 text-white' : 'cursor-pointer border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
+                      className={`flex items-center gap-2 min-h-11 px-3 rounded-lg border text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${disabled ? 'opacity-60 cursor-not-allowed border-hairline-strong text-ink-2' : checked ? 'cursor-pointer border-info-line bg-info-soft text-ink' : 'cursor-pointer border-hairline-strong text-ink-soft hover:bg-surface-3'}`}
                     >
-                      <input type="radio" name={`${id}-scope`} value={value} checked={checked} disabled={disabled} onChange={() => setScope(value)} className="accent-blue-500" />
+                      <input type="radio" name={`${id}-scope`} value={value} checked={checked} disabled={disabled} onChange={() => setScope(value)} className="accent-info" />
                       {label}{est ? ` (${est.jobs})` : ''}
                     </label>
                   );
@@ -132,7 +132,7 @@ export default function RescorePanel({ dirty = false }) {
             <p className="text-sm text-ink-2">A cost estimate isn&apos;t available from the backend. This will re-score all jobs, one AI call per job.</p>
           )}
           <div role="status"><EstimateLine estimate={selected} /></div>
-          {dirty && <p className="text-sm text-amber-300">You have unsaved changes. Re-scoring uses the saved settings, so save first.</p>}
+          {dirty && <p className="text-sm text-warning">You have unsaved changes. Re-scoring uses the saved settings, so save first.</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" className="min-h-11" disabled={nothingToDo} onClick={start}>Start re-scoring</Button>
             <Button type="button" variant="ghost" className="min-h-11" onClick={() => setPhase('idle')}>Cancel</Button>
@@ -147,13 +147,13 @@ export default function RescorePanel({ dirty = false }) {
             {progress ? `Re-scoring ${progress.rescored} of ${progress.total}…` : 'Starting…'}
           </p>
           {progress && (
-            <progress className="w-full h-2 accent-blue-500" max={progress.total || 1} value={progress.rescored} aria-label="Re-score progress" />
+            <progress className="w-full h-2 accent-info" max={progress.total || 1} value={progress.rescored} aria-label="Re-score progress" />
           )}
         </div>
       )}
 
-      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      <p role="status" className={message ? 'text-sm text-emerald-300' : 'sr-only'}>{message}</p>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <p role="status" className={message ? 'text-sm text-success' : 'sr-only'}>{message}</p>
     </div>
   );
 }
