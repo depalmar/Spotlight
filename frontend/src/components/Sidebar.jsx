@@ -1,20 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Monitor, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronRight, Clock, Monitor, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Logo, LogoLockup } from './Logo';
 import ThemeSwitcher from './ThemeSwitcher';
 import { useTheme } from '../theme';
-import { SIDEBAR_SHORTCUT, nextThemeChoice, themeLabel, useSidebarCollapsed } from '../sidebar';
+import { localISODate } from '../jobFilters';
+import {
+  SIDEBAR_SHORTCUT, nextThemeChoice, sidebarInsight, sidebarStats, themeLabel, useSidebarCollapsed,
+} from '../sidebar';
 
 // Desktop sidebar (md and up). Expanded it is the 240px sidebar with labels,
 // quick stats and the theme switcher; collapsed it is a 69px icon rail
 // (12px gutter + 44px target + 12px gutter + 1px border). Icons sit at the same
-// x in both states, so only the width animates and nothing jumps.
+// x in both states (a 28px icon box 7px inside each row), so only the width
+// animates and nothing jumps.
 const SIDEBAR_ID = 'app-sidebar';
 const MOTION = 'duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
-const ROW = 'w-full flex items-center gap-3 px-3 rounded-lg border text-sm font-medium overflow-hidden whitespace-nowrap focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
+const ROW = 'w-full flex items-center gap-2.5 pl-[7px] pr-3 rounded-lg border text-sm font-medium overflow-hidden whitespace-nowrap focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const QUIET = 'border-transparent text-ink-2 hover:text-ink hover:bg-surface-3 transition-colors';
+const ICON_BOX = 'relative inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-md';
 const KBD = 'inline-flex min-w-5 justify-center px-1.5 rounded-sm border border-hairline-strong bg-surface-3 font-mono text-xs text-ink';
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const THEME_ICONS = { system: Monitor, dark: Moon, light: Sun };
+
+// Each view's icon sits on a chip in its own hue (tokens in index.css): a soft
+// 12% tint normally, the full hue with an on-nav icon for the current page.
+const NAV_HUES = {
+  dashboard: { icon: 'text-nav-dashboard', soft: 'bg-nav-dashboard/12', solid: 'bg-nav-dashboard' },
+  analytics: { icon: 'text-nav-analytics', soft: 'bg-nav-analytics/12', solid: 'bg-nav-analytics' },
+  chat: { icon: 'text-nav-chat', soft: 'bg-nav-chat/12', solid: 'bg-nav-chat' },
+  settings: { icon: 'text-nav-settings', soft: 'bg-nav-settings/12', solid: 'bg-nav-settings' },
+  setup: { icon: 'text-nav-setup', soft: 'bg-nav-setup/12', solid: 'bg-nav-setup' },
+};
+const NO_HUE = { icon: 'text-ink-2', soft: 'bg-surface-3', solid: 'bg-info' };
 
 const focusVisible = (el) => {
   try {
@@ -86,16 +103,83 @@ function ThemeCycleButton() {
         aria-label={`Theme: ${current}. Switch to ${next}`}
         className={`${ROW} h-11 ${QUIET}`}
       >
-        <Icon size={17} aria-hidden="true" />
+        <span className={ICON_BOX}><Icon size={17} aria-hidden="true" /></span>
       </button>
     </RailTip>
   );
 }
 
+// One quick stat row: label, value, and a chevron when it opens a Dashboard
+// view (rows without one are plain text; the chevron slot keeps values aligned).
+function StatRow({ label, value, view, tone, hint, onOpenView }) {
+  const warn = tone === 'warning';
+  const row = `w-full min-w-0 flex items-center gap-2 h-10 px-2.5 text-sm text-left ${warn ? 'bg-warning-soft' : ''}`;
+  const body = (
+    <>
+      {warn && <Clock size={14} aria-hidden="true" className="shrink-0 text-warning" />}
+      <span className={`truncate ${warn ? 'text-warning font-medium' : 'text-ink-soft'}`}>{label}</span>
+      <span className="ml-auto font-semibold text-ink tabular-nums">{value}</span>
+      <span className="w-3 shrink-0" aria-hidden="true">{view && <ChevronRight size={12} className="text-ink-muted" />}</span>
+    </>
+  );
+  if (!view) return <li><div className={row} title={hint}>{body}</div></li>;
+  return (
+    <li>
+      <button
+        type="button"
+        data-stat={view}
+        onClick={() => onOpenView?.(view)}
+        title={hint ? `${hint}. Show them on the Dashboard` : 'Show them on the Dashboard'}
+        className={`${row} transition-colors hover:bg-surface-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus`}
+      >
+        {body}
+      </button>
+    </li>
+  );
+}
+
+// The one computed insight under the stats: the best new (or open) match.
+function InsightTile({ insight, hasJobs, onOpenJob }) {
+  const box = 'w-full min-w-0 flex flex-col gap-1 rounded-lg border border-hairline bg-surface-2 px-2.5 py-2 text-left';
+  if (!insight) {
+    return (
+      <div className={box}>
+        <span className="text-xs font-medium text-ink-2">Best new match</span>
+        <span className="text-sm text-ink-soft truncate">{hasJobs ? 'None at Fit 70+ yet' : 'No jobs tracked yet'}</span>
+      </div>
+    );
+  }
+  const title = insight.job.title || 'Untitled job';
+  return (
+    <button
+      type="button"
+      data-sidebar-insight=""
+      onClick={() => onOpenJob?.(insight.job)}
+      title={`${insight.label}: ${title}${insight.job.company ? ` at ${insight.job.company}` : ''}, Fit ${insight.fit}`}
+      className={`${box} transition-colors hover:border-hairline-strong hover:bg-surface-3 ${FOCUS}`}
+    >
+      <span className="flex items-center gap-1 text-xs font-medium text-ink-2">
+        <span className="truncate">{insight.label}</span>
+        <ChevronRight size={12} aria-hidden="true" className="ml-auto shrink-0 text-ink-muted" />
+      </span>
+      <span className="flex items-baseline gap-2 min-w-0 text-sm">
+        <span className="truncate font-medium text-ink">{title}</span>
+        <span className="ml-auto shrink-0 text-xs font-semibold text-accent-ink tabular-nums">Fit {Math.round(insight.fit)}</span>
+      </span>
+    </button>
+  );
+}
+
 const countText = (n) => (n > 99 ? '99+' : String(n));
 
-export default function Sidebar({ navItems, currentView, onNavigate, navName, stats, jobsCount, connectionDown, version }) {
+export default function Sidebar({
+  navItems, currentView, onNavigate, onOpenView, onOpenJob, navName,
+  stats = {}, jobs = [], followUpsDue = 0, connectionDown, version,
+}) {
   const [collapsed, toggle] = useSidebarCollapsed();
+  const today = localISODate();
+  const tiles = useMemo(() => sidebarStats({ jobs, stats, followUpsDue, today }), [jobs, stats, followUpsDue, today]);
+  const insight = useMemo(() => sidebarInsight(jobs, today), [jobs, today]);
   const toggleName = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const statusText = connectionDown ? 'Offline' : 'Connected';
   const dot = `w-2 h-2 rounded-full ${connectionDown ? 'bg-danger' : 'bg-success'}`;
@@ -107,13 +191,14 @@ export default function Sidebar({ navItems, currentView, onNavigate, navName, st
       data-collapsed={collapsed ? 'true' : 'false'}
       className={`hidden md:flex shrink-0 bg-surface border-r border-hairline flex-col transition-[width] ${MOTION} ${collapsed ? 'w-[69px]' : 'w-60'}`}
     >
-      <div className="px-5 h-16 flex items-center gap-2.5 border-b border-hairline overflow-hidden">
+      <div className="shrink-0 px-5 h-16 flex items-center gap-2.5 border-b border-hairline overflow-hidden">
         {collapsed ? <Logo size={28} title="Spotlight" /> : <LogoLockup size={28} className="shrink-0" />}
       </div>
 
-      <nav aria-label="Main" className="flex-1 px-3 py-4 space-y-1">
+      <nav aria-label="Main" className="shrink-0 px-3 py-4 space-y-1">
         {navItems.map((item) => {
           const Icon = item.icon;
+          const hue = NAV_HUES[item.id] || NO_HUE;
           const isActive = currentView === item.id || (item.id === 'dashboard' && currentView === 'jobDetail');
           const hasBadge = item.badge > 0;
           return (
@@ -127,19 +212,19 @@ export default function Sidebar({ navItems, currentView, onNavigate, navName, st
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={navName(item)}
-                className={`${ROW} ${collapsed ? 'h-11' : 'h-9'} transition-[color,background-color,border-color,height] ${MOTION} ${
+                className={`${ROW} ${collapsed ? 'h-11' : 'h-10'} transition-[color,background-color,border-color,height] ${MOTION} ${
                   isActive
                     ? 'bg-info-soft text-ink border-info-line'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-3 border-transparent'
                 }`}
               >
-                <span className="relative inline-flex shrink-0">
-                  <Icon size={17} aria-hidden="true" className={isActive ? 'text-info' : 'text-ink-2'} />
+                <span data-nav-chip={item.id} className={`${ICON_BOX} ${isActive ? `${hue.solid} text-on-nav` : `${hue.soft} ${hue.icon}`}`}>
+                  <Icon size={16} aria-hidden="true" />
                   {collapsed && hasBadge && (
-                    <span data-rail-badge="" aria-hidden="true" className="absolute -top-2 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-xs leading-4 font-bold text-center tabular-nums">{countText(item.badge)}</span>
+                    <span data-rail-badge="" aria-hidden="true" className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-xs leading-4 font-bold text-center tabular-nums">{countText(item.badge)}</span>
                   )}
                   {collapsed && !hasBadge && item.hint && (
-                    <span data-rail-badge="" aria-hidden="true" className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-info" />
+                    <span data-rail-badge="" aria-hidden="true" className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-info ring-2 ring-surface" />
                   )}
                 </span>
                 <span className={fade}>{item.label}</span>
@@ -154,44 +239,47 @@ export default function Sidebar({ navItems, currentView, onNavigate, navName, st
       </nav>
 
       {collapsed ? (
-        <div className="px-3 py-3 border-t border-hairline space-y-1">
+        <div className="mt-auto px-3 py-3 border-t border-hairline space-y-1">
           <ThemeCycleButton />
           <RailTip label={statusText} detail={`v${version}`}>
-            <div className="flex items-center h-8 px-3 border border-transparent">
-              <span className="w-[17px] flex justify-center">
+            <div className="flex items-center h-8 pl-[7px] border border-transparent">
+              <span className="w-7 flex justify-center">
                 <span className={dot} role="img" aria-label={connectionDown ? 'Backend unreachable' : 'Backend connected'}></span>
               </span>
             </div>
           </RailTip>
         </div>
       ) : (
-        <div className="border-t border-hairline overflow-hidden">
-          {/* Fixed width, so the stats are clipped (not squeezed) while the rail widens. */}
-          <div className="w-[calc(15rem-1px)] px-4 py-5">
-            <h3 className="text-xs font-semibold text-ink-2 mb-3">Quick stats</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-                <div className="text-xs text-ink-2 font-medium mb-1">Tracked</div>
-                <div className="font-display text-xl font-semibold text-ink tabular-nums">{stats.total ?? jobsCount}</div>
-              </div>
-              <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-                <div className="text-xs text-info font-medium mb-1">Active</div>
-                <div className="font-display text-xl font-semibold text-ink tabular-nums">{stats.active ?? 0}</div>
+        <>
+          {/* Stats sit right under the nav and scroll on short windows; the
+              min width keeps them from squeezing while the rail widens. */}
+          <section aria-labelledby="sidebar-stats-title" className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto border-t border-hairline">
+            <div className="min-w-[13.5rem] px-3 pt-4 pb-3">
+              <h3 id="sidebar-stats-title" className="px-1 mb-2.5 text-xs font-semibold text-ink-2">Quick stats</h3>
+              <ul className="rounded-lg border border-hairline bg-surface-2 divide-y divide-hairline overflow-hidden">
+                {tiles.map((t) => <StatRow key={t.id} {...t} onOpenView={onOpenView} />)}
+              </ul>
+              <div className="mt-2">
+                <InsightTile insight={insight} hasJobs={jobs.length > 0} onOpenJob={onOpenJob} />
               </div>
             </div>
-            <ThemeSwitcher compact className="mt-4" />
-            <div className="mt-4 flex items-center justify-between">
-              <div className="text-xs font-medium text-ink-2">v{version}</div>
-              <div className="flex items-center gap-1.5 text-xs text-ink-2">
-                <span className={dot} aria-hidden="true"></span>
-                {statusText}
+          </section>
+          <div className="shrink-0 border-t border-hairline overflow-hidden">
+            <div className="w-[calc(15rem-1px)] px-4 py-3">
+              <ThemeSwitcher compact />
+              <div className="mt-3 flex items-center justify-between">
+                <div className="text-xs font-medium text-ink-2">v{version}</div>
+                <div className="flex items-center gap-1.5 text-xs text-ink-2">
+                  <span className={dot} aria-hidden="true"></span>
+                  {statusText}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </>
       )}
 
-      <div className="px-3 py-2 border-t border-hairline">
+      <div className="shrink-0 px-3 py-2 border-t border-hairline">
         <RailTip label={toggleName} kbd={SIDEBAR_SHORTCUT}>
           <button
             type="button"
@@ -202,9 +290,9 @@ export default function Sidebar({ navItems, currentView, onNavigate, navName, st
             aria-keyshortcuts={SIDEBAR_SHORTCUT}
             className={`${ROW} h-11 ${QUIET}`}
           >
-            {collapsed
-              ? <PanelLeftOpen size={17} aria-hidden="true" className="shrink-0" />
-              : <PanelLeftClose size={17} aria-hidden="true" className="shrink-0" />}
+            <span className={ICON_BOX}>
+              {collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
+            </span>
             <span className={fade}>Collapse sidebar</span>
           </button>
         </RailTip>

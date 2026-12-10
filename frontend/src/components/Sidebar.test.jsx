@@ -6,8 +6,12 @@ import { BarChart3, LayoutDashboard, ListChecks, MessageSquare, Settings } from 
 
 import Sidebar from './Sidebar';
 import App from '../App';
-import { SIDEBAR_KEY, isSidebarShortcut, nextThemeChoice, readSidebarCollapsed } from '../sidebar';
+import {
+  SIDEBAR_KEY, isSidebarShortcut, nextThemeChoice, readSidebarCollapsed, sidebarInsight, sidebarStats,
+} from '../sidebar';
+import { addDays, localISODate } from '../jobFilters';
 import { THEME_KEY } from '../theme';
+import { BASE_ROUTES, flush, mockFetch } from '../views/testUtils';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,9 +23,24 @@ const NAV = [
   { id: 'setup', label: 'Setup', icon: ListChecks, hint: '4/5', hintLabel: '4 of 5 steps done' },
 ];
 const navName = (item) => [item.label, item.badge > 0 ? item.badgeLabel : '', item.hintLabel].filter(Boolean).join(', ');
+
+// Jobs dated relative to today, as the sidebar counts against the real date.
+const TODAY = localISODate();
+const daysAgo = (n) => `${addDays(TODAY, -n)}T09:00:00`;
+const scored = (fit) => ({ score_total: fit, score_role_fit: fit, score_breakdown: { role_fit: { ai_scored: true } } });
+const JOBS = [
+  { id: 1, title: 'Old Strong Match', company: 'Acme', status: 'saved', created_at: daysAgo(20), ...scored(92) },
+  { id: 2, title: 'New Strong Match', company: 'Globex', status: 'saved', created_at: daysAgo(2), ...scored(81) },
+  { id: 3, title: 'New Weak Match', company: 'Initech', status: 'saved', created_at: daysAgo(1), ...scored(55) },
+  { id: 4, title: 'Applied Role', company: 'Acme', status: 'applied', created_at: daysAgo(10), ...scored(75) },
+  { id: 5, title: 'Interviewing Role', company: 'Acme', status: 'interview', created_at: daysAgo(30), ...scored(70) },
+  { id: 6, title: 'Offer Role', company: 'Acme', status: 'offer', created_at: daysAgo(40), ...scored(68) },
+  { id: 7, title: 'Rejected Role', company: 'Acme', status: 'rejected', created_at: daysAgo(7), ...scored(90) },
+];
+
 const props = (over = {}) => ({
-  navItems: NAV, currentView: 'dashboard', onNavigate: vi.fn(), navName,
-  stats: { total: 12, active: 5 }, jobsCount: 12, connectionDown: false, version: '1.0.0', ...over,
+  navItems: NAV, currentView: 'dashboard', onNavigate: vi.fn(), onOpenView: vi.fn(), onOpenJob: vi.fn(), navName,
+  stats: { total: 12, active: 5 }, jobs: JOBS, followUpsDue: 2, connectionDown: false, version: '1.0.0', ...over,
 });
 
 // In-memory storage: Node's own localStorage global shadows jsdom's (see SettingsView.test.jsx).
@@ -290,5 +309,124 @@ describe('expanded sidebar', () => {
     // The toggle documents its shortcut in its tooltip in both states.
     await hover(toggleBtn());
     expect(tooltip().textContent).toBe('Collapse sidebar[');
+  });
+
+  it('puts each nav icon on a chip in its own hue, filled for the current page', async () => {
+    await mount(<Sidebar {...props({ currentView: 'analytics' })} />);
+    const chip = (id) => host.querySelector(`[data-nav-chip="${id}"]`).className;
+    expect(chip('analytics')).toMatch(/\bbg-nav-analytics\b/);
+    expect(chip('analytics')).toMatch(/\btext-on-nav\b/);
+    for (const id of ['dashboard', 'chat', 'settings', 'setup']) {
+      expect(chip(id)).toContain(`bg-nav-${id}/12`);
+      expect(chip(id)).toContain(`text-nav-${id}`);
+    }
+    // Labels stay in text tokens, not the hue.
+    expect(navBtn('Chat').querySelector('span:not([data-nav-chip])').className).not.toMatch(/nav-/);
+  });
+
+  it('collapsed, the chips are the icons', async () => {
+    window.localStorage.setItem(SIDEBAR_KEY, 'collapsed');
+    await mount(<Sidebar {...props()} />);
+    expect(host.querySelectorAll('[data-nav-chip]')).toHaveLength(5);
+    expect(host.querySelector('[data-nav-chip="dashboard"]').className).toMatch(/\bbg-nav-dashboard\b/);
+  });
+});
+
+describe('quick stats', () => {
+  it('counts tracked, active, top matches, follow-ups, this week and interviews', () => {
+    const tiles = sidebarStats({ jobs: JOBS, stats: { total: 12 }, followUpsDue: 2, today: TODAY });
+    const byId = Object.fromEntries(tiles.map((t) => [t.id, t]));
+    expect(tiles.map((t) => t.label)).toEqual(['Tracked', 'Active', 'Top matches', 'Follow-ups due', 'Added this week', 'Interviews']);
+    expect(byId.tracked).toMatchObject({ value: 12, view: 'all' });
+    expect(byId.active).toMatchObject({ value: 3 }); // applied, interview, offer
+    expect(byId.active.view).toBeUndefined();
+    expect(byId.top).toMatchObject({ value: 2, view: 'top-matches' }); // saved and Fit 70+
+    expect(byId.due).toMatchObject({ value: 2, view: 'due', tone: 'warning' });
+    expect(byId.week).toMatchObject({ value: 2 }); // 1 and 2 days ago; 7 days ago is out
+    expect(byId.interviews).toMatchObject({ value: 1 });
+    expect(sidebarStats({ jobs: [], stats: {}, followUpsDue: 0, today: TODAY }).find((t) => t.id === 'due').tone).toBeUndefined();
+    // Without the job list, Tracked and Active fall back to /api/stats.
+    const fallback = sidebarStats({ jobs: [], stats: { total: 9, in_progress: 4 }, today: TODAY });
+    expect(fallback.slice(0, 2).map((t) => t.value)).toEqual([9, 4]);
+  });
+
+  it('picks the best new match, else the best open match, else none', () => {
+    expect(sidebarInsight(JOBS, TODAY)).toMatchObject({ label: 'Best new match', fit: 81, job: { id: 2 } });
+    const older = JOBS.filter((j) => j.id !== 2);
+    expect(sidebarInsight(older, TODAY)).toMatchObject({ label: 'Best open match', fit: 92, job: { id: 1 } });
+    expect(sidebarInsight(JOBS.filter((j) => j.id >= 3), TODAY)).toBeNull();
+    expect(sidebarInsight([], TODAY)).toBeNull();
+  });
+
+  it('opens the matching Dashboard view; stats without one are plain text', async () => {
+    const p = props();
+    await mount(<Sidebar {...p} />);
+    const statButtons = [...host.querySelectorAll('[data-stat]')];
+    expect(statButtons.map((b) => b.dataset.stat)).toEqual(['all', 'top-matches', 'due']);
+    await click(host.querySelector('[data-stat="top-matches"]'));
+    expect(p.onOpenView).toHaveBeenLastCalledWith('top-matches');
+    await click(host.querySelector('[data-stat="due"]'));
+    expect(p.onOpenView).toHaveBeenLastCalledWith('due');
+    const rows = [...host.querySelectorAll('section li')];
+    expect(rows).toHaveLength(6);
+    for (const label of ['Active', 'Added this week', 'Interviews']) {
+      const li = rows.find((r) => r.textContent.startsWith(label));
+      expect(li.querySelector('button')).toBeNull();
+    }
+    expect(host.querySelector('[data-stat="top-matches"]').textContent).toBe('Top matches2');
+  });
+
+  it('shows follow-ups due in the warning style only when some are due', async () => {
+    await mount(<Sidebar {...props({ followUpsDue: 2 })} />);
+    expect(host.querySelector('[data-stat="due"]').className).toContain('bg-warning-soft');
+    await act(async () => { root.render(<Sidebar {...props({ followUpsDue: 0 })} />); });
+    expect(host.querySelector('[data-stat="due"]').className).not.toContain('bg-warning-soft');
+  });
+
+  it('links the insight to the job, and says so when there is none', async () => {
+    const p = props();
+    await mount(<Sidebar {...p} />);
+    const insight = host.querySelector('[data-sidebar-insight]');
+    expect(insight.textContent).toBe('Best new matchNew Strong MatchFit 81');
+    await click(insight);
+    expect(p.onOpenJob).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+    await act(async () => { root.render(<Sidebar {...props({ jobs: [] })} />); });
+    expect(host.querySelector('[data-sidebar-insight]')).toBeNull();
+    expect(host.querySelector('section').textContent).toContain('No jobs tracked yet');
+  });
+
+  it('is not shown on the collapsed rail', async () => {
+    window.localStorage.setItem(SIDEBAR_KEY, 'collapsed');
+    await mount(<Sidebar {...props()} />);
+    expect(host.querySelector('[data-stat]')).toBeNull();
+    expect(host.querySelector('[data-sidebar-insight]')).toBeNull();
+  });
+});
+
+describe('App: sidebar stats open Dashboard views', () => {
+  it('opens Top matches, and opens it again after the user switched views', async () => {
+    mockFetch({
+      ...BASE_ROUTES,
+      '/api/jobs': JOBS,
+      '/api/stats': { total: JOBS.length, active: 2, follow_ups_due: 0 },
+      '/api/activity?limit=20': [],
+      '/api/analytics': { status_counts: {}, score_buckets: {}, total: JOBS.length },
+      '/api/onboarding/status': { complete: true, dismissed: true, finished: true },
+    });
+    await mount(<App />);
+    await act(async () => { await flush(); });
+    const pressed = () => [...host.querySelectorAll('main button[aria-pressed="true"]')].map((b) => b.textContent.replace(/\d+$/, '').trim());
+    expect(pressed()).toContain('All');
+
+    await click(host.querySelector('aside [data-stat="top-matches"]'));
+    await act(async () => { await flush(); });
+    expect(pressed()).toContain('Top matches');
+
+    const allChip = [...host.querySelectorAll('main button[aria-pressed]')].find((b) => b.textContent.startsWith('All'));
+    await click(allChip);
+    expect(pressed()).toContain('All');
+    await click(host.querySelector('aside [data-stat="top-matches"]'));
+    await act(async () => { await flush(); });
+    expect(pressed()).toContain('Top matches');
   });
 });

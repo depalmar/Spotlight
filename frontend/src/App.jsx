@@ -162,6 +162,20 @@ export default function App() {
     goTo(view);
   });
 
+  // Sidebar stats open a Dashboard saved view. The Dashboard follows changes
+  // of initialView, so asking again for the view it was last sent (the user
+  // may have switched views since) clears it first and re-sends it.
+  const openDashboardView = (view) => {
+    if (currentView === 'dashboard' && dashboardInitialView === view) {
+      guarded(() => {
+        setDashboardInitialView(undefined);
+        setTimeout(() => setDashboardInitialView(view), 0);
+      });
+    } else {
+      navigateFromView('dashboard', { view });
+    }
+  };
+
   const setupDone = onboardingDoneCount(onboarding);
   // Finish on the last step ends setup even when a step still uses example data.
   const setupIncomplete = !!onboarding && !onboarding.complete && !onboarding.finished;
@@ -243,9 +257,12 @@ export default function App() {
         navItems={navItems}
         currentView={currentView}
         onNavigate={handleNavigate}
+        onOpenView={openDashboardView}
+        onOpenJob={(job) => guarded(() => handleViewJob(job))}
         navName={navName}
         stats={stats}
-        jobsCount={jobs.length}
+        jobs={jobs}
+        followUpsDue={followUpsDue}
         connectionDown={connectionDown}
         version={pkg.version}
       />

@@ -4,6 +4,7 @@
 // first frame React paints: no flash of the wide sidebar.
 import { useCallback, useEffect, useState } from 'react';
 import { THEME_CHOICES } from './theme';
+import { TOP_MATCH_ROLE_FIT, addDays, dateOnly, matchesView, roleFitOf, statusOf } from './jobFilters';
 
 export const SIDEBAR_KEY = 'spotlight.sidebar.v1';
 export const SIDEBAR_SHORTCUT = '[';
@@ -79,4 +80,45 @@ export function useSidebarCollapsed() {
   }, [toggle]);
 
   return [collapsed, toggle];
+}
+
+// --- Quick stats (expanded sidebar) --------------------------------------
+// Counted from the same job list the Dashboard filters, so a stat and the
+// Dashboard view it opens agree. `view` is the Dashboard saved view a stat
+// opens; stats with no matching view have none and are not clickable.
+const ACTIVE_STAGES = ['applied', 'screen', 'interview', 'offer'];
+
+const addedSince = (job, since) => {
+  const d = dateOnly(job?.created_at);
+  return Boolean(d) && d > since;
+};
+
+export function sidebarStats({ jobs = [], stats = {}, followUpsDue = 0, today }) {
+  const list = Array.isArray(jobs) ? jobs : [];
+  const count = (fn) => list.filter(fn).length;
+  const weekAgo = addDays(today, -7);
+  const active = list.length ? count((j) => ACTIVE_STAGES.includes(statusOf(j))) : Number(stats.in_progress ?? stats.active) || 0;
+  return [
+    { id: 'tracked', label: 'Tracked', value: stats.total ?? list.length, view: 'all' },
+    { id: 'active', label: 'Active', value: active, hint: 'Applied, screen, interview or offer' },
+    { id: 'top', label: 'Top matches', value: count((j) => matchesView(j, 'top-matches', today)), view: 'top-matches', hint: `Saved, Fit ${TOP_MATCH_ROLE_FIT}+` },
+    { id: 'due', label: 'Follow-ups due', value: followUpsDue, view: 'due', tone: followUpsDue > 0 ? 'warning' : undefined },
+    { id: 'week', label: 'Added this week', value: count((j) => addedSince(j, weekAgo)), hint: 'Added in the last 7 days' },
+    { id: 'interviews', label: 'Interviews', value: count((j) => statusOf(j) === 'interview') },
+  ];
+}
+
+// One insight line, computed (no AI): the best saved match added this week,
+// else the best saved match overall (Fit 70+). Null when there is none.
+export function sidebarInsight(jobs = [], today) {
+  const weekAgo = addDays(today, -7);
+  const open = (Array.isArray(jobs) ? jobs : [])
+    .filter((j) => statusOf(j) === 'saved')
+    .map((job) => ({ job, fit: roleFitOf(job) }))
+    .filter((m) => m.fit != null && m.fit >= TOP_MATCH_ROLE_FIT);
+  const best = (list) => list.reduce((a, b) => (b.fit > a.fit ? b : a));
+  const recent = open.filter((m) => addedSince(m.job, weekAgo));
+  if (recent.length) return { label: 'Best new match', ...best(recent) };
+  if (open.length) return { label: 'Best open match', ...best(open) };
+  return null;
 }

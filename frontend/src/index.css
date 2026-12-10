@@ -92,6 +92,14 @@
   --color-meter-strong: var(--meter-strong);
   /* Soft amber wash behind a strong-fit (70+) row or card. */
   --color-lit: var(--lit);
+
+  /* Sidebar nav hues: one per main view (icon chips). */
+  --color-nav-dashboard: var(--nav-dashboard);
+  --color-nav-analytics: var(--nav-analytics);
+  --color-nav-chat: var(--nav-chat);
+  --color-nav-settings: var(--nav-settings);
+  --color-nav-setup: var(--nav-setup);
+  --color-on-nav: var(--on-nav);
 }
 
 /*
@@ -161,6 +169,17 @@
   --meter-strong: #ffc65e;
   --lit: color-mix(in srgb, var(--accent) 9%, transparent);
   --lit-soft: color-mix(in srgb, var(--accent) 5%, transparent);
+
+  /* Sidebar nav hues, in nav order (Dashboard, Analytics, Chat, Settings,
+     Setup). Checked with the dataviz validate_palette.js as a categorical set
+     against --surface (adjacent pairs: CVD and normal-vision separation, band,
+     chroma, 3:1 contrast); the icon keeps >= 3:1 on its own tinted chip. */
+  --nav-dashboard: #4a90f0;
+  --nav-analytics: #2fae4a;
+  --nav-chat: #9887ef;
+  --nav-settings: #14a88e;
+  --nav-setup: #e76624;
+  --on-nav: #0e1526; /* icon on the active (filled) chip: 5.5:1 or more on every hue */
 }
 
 :root[data-theme='light'] {
@@ -223,6 +242,14 @@
   --meter-strong: #e39a00;
   --lit: color-mix(in srgb, var(--accent) 10%, transparent);
   --lit-soft: color-mix(in srgb, var(--accent) 7%, transparent);
+
+  /* Sidebar nav hues on white (same check as the dark set). */
+  --nav-dashboard: #2563c9;
+  --nav-analytics: #1d7f33;
+  --nav-chat: #6a4ce2;
+  --nav-settings: #00897b;
+  --nav-setup: #c2510f;
+  --on-nav: #ffffff; /* 4.3:1 or more on every hue */
 }
 
 /* Tinted panel backgrounds and borders, derived from each semantic colour. */
