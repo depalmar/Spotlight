@@ -4,12 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Theme before first paint (see src/theme.js): spotlight.theme.v1 = system|dark|light.
+      (function () {
+        var c = 'system', d = document.documentElement;
+        try { c = localStorage.getItem('spotlight.theme.v1') || c; } catch (e) {}
+        var t = c === 'light' || c === 'dark' ? c : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        d.dataset.theme = t; d.style.colorScheme = t;
+      })();
+    </script>
     <title>Spotlight</title>
   </head>
   <body>

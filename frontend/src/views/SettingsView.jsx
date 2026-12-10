@@ -9,6 +9,7 @@ import RescorePanel from '../components/settings/RescorePanel';
 import ResumeEditor, { ResumeSummary, ResumeUpload } from '../components/ResumeForm';
 import ResumeAtsCard from '../components/resume/ResumeAtsCard';
 import { Group, TextField } from '../components/settings/Fields';
+import ThemeSwitcher from '../components/ThemeSwitcher';
 import useKeyTests from '../components/settings/useKeyTests';
 import {
   AI_PROVIDERS, cleanCriteria, criteriaFromApi, DEFAULT_ENV, EMPTY_PROFILE, envFromApi, FOCUS_RING, friendlyErr,
@@ -212,20 +213,24 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
     <div className={`max-w-4xl animate-in fade-in duration-300 ${!loaded ? 'opacity-60' : ''}`} aria-busy={!loaded}>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-3xl font-semibold text-white tracking-tight mb-1">Settings</h1>
+          <h1 className="text-3xl font-semibold text-ink tracking-tight mb-1">Settings</h1>
           <p className="text-sm text-ink-2" role="status">
             {loaded ? 'Your profile, résumé, scoring, search and AI connections.' : 'Loading settings…'}
           </p>
         </div>
-        {onRunSetup && (
-          <button type="button" onClick={onRunSetup} className={`min-h-11 px-2 text-sm text-blue-300 underline hover:text-blue-200 rounded-lg ${FOCUS_RING}`}>
-            Run setup again
-          </button>
-        )}
+        <div className="flex flex-wrap items-end gap-4">
+          {/* Applies immediately and is stored in this browser (not part of Save). */}
+          <ThemeSwitcher />
+          {onRunSetup && (
+            <button type="button" onClick={onRunSetup} className={`min-h-11 px-2 text-sm text-info underline hover:decoration-2 rounded-lg ${FOCUS_RING}`}>
+              Run setup again
+            </button>
+          )}
+        </div>
       </div>
 
       {loadFailed.length > 0 && (
-        <div role="alert" className="mb-4 flex items-start gap-2.5 p-3 rounded-lg bg-amber-500/8 border border-amber-500/20 text-amber-200 text-sm">
+        <div role="alert" className="mb-4 flex items-start gap-2.5 p-3 rounded-lg bg-warning-soft border border-warning-line text-warning text-sm">
           <AlertCircle size={16} className="mt-px shrink-0" aria-hidden="true" />
           <span>Could not load your {loadFailed.map((n) => failedNames[n]).join(', ')}. Those sections show defaults and will not be saved, so nothing gets overwritten. Check that the backend is running and reload.</span>
         </div>
@@ -245,12 +250,12 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
               aria-controls={`settings-panel-${t.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(t.id)}
-              className={`relative shrink-0 min-h-11 px-2 sm:px-4 text-sm font-medium whitespace-nowrap rounded-t-lg border-b-2 -mb-px transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/70 ${selected ? 'border-blue-500 text-white' : 'border-transparent text-ink-2 hover:text-ink'}`}
+              className={`relative shrink-0 min-h-11 px-2 sm:px-4 text-sm font-medium whitespace-nowrap rounded-t-lg border-b-2 -mb-px transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${selected ? 'border-info text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}
             >
               {t.label}
               {tabDirty[t.id] && (
                 <>
-                  <span aria-hidden="true" className="inline-block w-1.5 h-1.5 ml-1.5 rounded-full bg-amber-400 align-middle" />
+                  <span aria-hidden="true" className="inline-block w-1.5 h-1.5 ml-1.5 rounded-full bg-warning align-middle" />
                   <span className="sr-only"> (unsaved changes)</span>
                 </>
               )}
@@ -351,7 +356,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
                 type="checkbox"
                 checked={env.POLLING_ENABLED === 'true'}
                 onChange={(e) => setEnv({ ...env, POLLING_ENABLED: e.target.checked ? 'true' : 'false' })}
-                className={`mt-0.5 w-5 h-5 rounded-sm accent-blue-500 ${FOCUS_RING}`}
+                className={`mt-0.5 w-5 h-5 rounded-sm accent-info ${FOCUS_RING}`}
               />
               <span>
                 <span className="block text-sm font-medium text-ink-soft">Enable automated polling</span>
@@ -439,11 +444,11 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
       <div
         role="region"
         aria-label="Save settings"
-        className="sticky -bottom-4 sm:-bottom-8 z-10 mt-8 -mb-4 sm:-mb-8 px-4 py-3 bg-surface border border-b-0 border-hairline rounded-t-xl shadow-[0_-8px_24px_rgba(0,0,0,0.45)] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+        className="sticky -bottom-4 sm:-bottom-8 z-10 mt-8 -mb-4 sm:-mb-8 px-4 py-3 bg-surface border border-b-0 border-hairline rounded-t-xl shadow-[0_-8px_24px_var(--shadow-color)] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
       >
         <div className="min-w-0 text-sm">
           {error && (
-            <p role="alert" className="flex items-start gap-2 text-rose-300">
+            <p role="alert" className="flex items-start gap-2 text-danger">
               <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="break-words min-w-0">{error}</span>
             </p>
           )}
@@ -452,14 +457,14 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
               <span className="text-ink-2">Saving…</span>
             ) : dirty ? (
               <>
-                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                <span className="text-amber-200 font-medium">Unsaved changes</span>
+                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-warning shrink-0" />
+                <span className="text-warning font-medium">Unsaved changes</span>
                 {invalidReason && !error && <span className="text-ink-2">· {invalidReason}</span>}
               </>
             ) : success ? (
               <>
-                <CheckCircle2 size={16} className="text-emerald-400 shrink-0" aria-hidden="true" />
-                <span className="text-emerald-200">{success}</span>
+                <CheckCircle2 size={16} className="text-success shrink-0" aria-hidden="true" />
+                <span className="text-success">{success}</span>
               </>
             ) : (
               <span className="text-ink-2">No unsaved changes</span>

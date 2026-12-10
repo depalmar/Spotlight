@@ -4,6 +4,9 @@ import { ErrorBoundary, Button } from './components/ui';
 import { API_BASE, api, toast } from './lib';
 import { onboardingDoneCount, ONBOARDING_FLAGS } from './resumeForm';
 import Toaster from './components/Toaster';
+import { Logo, LogoLockup } from './components/Logo';
+import ThemeSwitcher from './components/ThemeSwitcher';
+import { useTheme } from './theme';
 import pkg from '../package.json';
 import DashboardView from './views/DashboardView';
 import JobDetailView from './views/JobDetailView';
@@ -15,6 +18,7 @@ import OnboardingView from './views/OnboardingView';
 const SETUP_STEPS = ONBOARDING_FLAGS.length;
 
 export default function App() {
+  useTheme(); // keeps data-theme in sync with the OS while the choice is System
   const [currentView, setCurrentView] = useState('dashboard');
   const [selectedJob, setSelectedJob] = useState(null);
   const [jobs, setJobs] = useState([]);
@@ -185,12 +189,10 @@ export default function App() {
   const navName = (item) => [item.label, item.badge > 0 ? item.badgeLabel : '', item.hintLabel].filter(Boolean).join(', ');
 
   return (
-    <div className="flex flex-col md:flex-row h-screen bg-canvas font-sans overflow-hidden selection:bg-blue-500/30">
+    <div className="flex flex-col md:flex-row h-screen bg-canvas font-sans overflow-hidden">
       {/* Mobile top bar (below md the sidebar is hidden) */}
       <header className="md:hidden flex items-center gap-3 px-3 h-14 bg-surface border-b border-hairline shrink-0">
-        <div className="w-7 h-7 rounded-lg bg-blue-500 flex items-center justify-center shrink-0" aria-hidden="true">
-          <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
-        </div>
+        <Logo size={28} />
         <nav aria-label="Main" className="flex-1 flex gap-1 overflow-x-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -201,31 +203,25 @@ export default function App() {
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={navName(item)}
-                className={`relative h-11 min-w-11 px-3 flex items-center justify-center gap-2 rounded-lg text-sm font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/70 ${isActive ? 'bg-blue-500/10 text-white' : 'text-ink-2'}`}
+                className={`relative h-11 min-w-11 px-3 flex items-center justify-center gap-2 rounded-lg text-sm font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${isActive ? 'bg-info-soft text-ink' : 'text-ink-2'}`}
               >
-                <Icon size={18} aria-hidden="true" className={isActive ? 'text-blue-400' : ''} />
+                <Icon size={18} aria-hidden="true" className={isActive ? 'text-info' : ''} />
                 <span className="hidden sm:inline">{item.label}</span>
                 {item.badge > 0 && (
-                  <span aria-hidden="true" className="absolute top-1 right-0.5 sm:static min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-xs leading-4 font-bold text-center tabular-nums">{item.badge}</span>
+                  <span aria-hidden="true" className="absolute top-1 right-0.5 sm:static min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-xs leading-4 font-bold text-center tabular-nums">{item.badge}</span>
                 )}
                 {item.hint && <span aria-hidden="true" className="text-xs tabular-nums">{item.hint}</span>}
               </button>
             );
           })}
         </nav>
-        <span className={`w-2 h-2 rounded-full shrink-0 ${connectionDown ? 'bg-rose-500' : 'bg-emerald-500'}`} role="img" aria-label={connectionDown ? 'Backend unreachable' : 'Backend connected'}></span>
+        <span className={`w-2 h-2 rounded-full shrink-0 ${connectionDown ? 'bg-danger' : 'bg-success'}`} role="img" aria-label={connectionDown ? 'Backend unreachable' : 'Backend connected'}></span>
       </header>
 
       {/* Sidebar */}
       <aside className="hidden md:flex w-60 shrink-0 bg-surface border-r border-hairline flex-col">
         <div className="px-5 h-16 flex items-center gap-2.5 border-b border-hairline">
-          <div className="w-7 h-7 rounded-lg bg-blue-500 flex items-center justify-center">
-            <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-[15px] font-semibold tracking-tight text-white">Spotlight</span>
-            <span className="text-xs text-ink-2 font-semibold">Intel</span>
-          </div>
+          <LogoLockup size={28} />
         </div>
 
         <nav aria-label="Main" className="flex-1 px-3 py-4 space-y-1">
@@ -238,16 +234,16 @@ export default function App() {
                 onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={navName(item)}
-                className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+                className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus ${
                   isActive
-                    ? 'bg-blue-500/10 text-white border border-blue-500/20'
+                    ? 'bg-info-soft text-ink border border-info-line'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-3 border border-transparent'
                 }`}
               >
-                <Icon size={17} aria-hidden="true" className={isActive ? 'text-blue-400' : 'text-ink-2'} />
+                <Icon size={17} aria-hidden="true" className={isActive ? 'text-info' : 'text-ink-2'} />
                 <span>{item.label}</span>
                 {item.badge > 0 && (
-                  <span aria-hidden="true" title={item.badgeLabel} className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 text-xs leading-5 font-bold text-center tabular-nums">{item.badge}</span>
+                  <span aria-hidden="true" title={item.badgeLabel} className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-accent text-on-accent text-xs leading-5 font-bold text-center tabular-nums">{item.badge}</span>
                 )}
                 {item.hint && <span aria-hidden="true" className="ml-auto text-xs tabular-nums">{item.hint}</span>}
               </button>
@@ -261,17 +257,18 @@ export default function App() {
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
               <div className="text-xs text-ink-2 font-medium mb-1">Tracked</div>
-              <div className="text-xl font-semibold text-ink tabular-nums">{stats.total ?? jobs.length}</div>
+              <div className="font-display text-xl font-semibold text-ink tabular-nums">{stats.total ?? jobs.length}</div>
             </div>
             <div className="bg-surface-2 p-3 rounded-lg border border-hairline">
-              <div className="text-xs text-blue-400 font-medium mb-1">Active</div>
-              <div className="text-xl font-semibold text-white tabular-nums">{stats.active ?? 0}</div>
+              <div className="text-xs text-info font-medium mb-1">Active</div>
+              <div className="font-display text-xl font-semibold text-ink tabular-nums">{stats.active ?? 0}</div>
             </div>
           </div>
+          <ThemeSwitcher compact className="mt-4" />
           <div className="mt-4 flex items-center justify-between">
             <div className="text-xs font-medium text-ink-2">v{pkg.version}</div>
             <div className="flex items-center gap-1.5 text-xs text-ink-2">
-              <span className={`w-2 h-2 rounded-full ${connectionDown ? 'bg-rose-500' : 'bg-emerald-500'}`} aria-hidden="true"></span>
+              <span className={`w-2 h-2 rounded-full ${connectionDown ? 'bg-danger' : 'bg-success'}`} aria-hidden="true"></span>
               {connectionDown ? 'Offline' : 'Connected'}
             </div>
           </div>
@@ -283,13 +280,13 @@ export default function App() {
         <ErrorBoundary>
         <div className="max-w-6xl mx-auto">
           {connectionDown && (
-            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/8 text-amber-200 text-sm">
+            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-warning-line bg-warning-soft text-warning text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
-              <span>Can&apos;t reach the Spotlight backend at {API_BASE}. Start it with <code className="px-1 bg-black/30 rounded-sm">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
+              <span>Can&apos;t reach the Spotlight backend at {API_BASE}. Start it with <code className="px-1 bg-surface-3 rounded-sm">python run.py</code>, then <button onClick={fetchDashboardData} className="underline font-medium">retry</button>.</span>
             </div>
           )}
           {pendingNav && (
-            <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/8 text-amber-100 text-sm">
+            <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-warning-line bg-warning-soft text-warning text-sm">
               <span className="flex items-start gap-2.5 min-w-0">
                 <AlertTriangle size={16} className="mt-px shrink-0" aria-hidden="true" />
                 <span>You have unsaved changes in Settings. Leaving now discards them.</span>
@@ -299,7 +296,7 @@ export default function App() {
                 <Button
                   type="button"
                   variant="danger"
-                  className="min-h-11 text-rose-300!"
+                  className="min-h-11 text-danger!"
                   onClick={() => { const go = pendingNav; setPendingNav(null); setSettingsDirty(false); go(); }}
                 >
                   Leave without saving
@@ -308,7 +305,7 @@ export default function App() {
             </div>
           )}
           {setupIncomplete && !inSetup && !connectionDown && (
-            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-blue-500/25 bg-blue-500/8 text-blue-100 text-sm">
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg border border-info-line bg-info-soft text-info text-sm">
               <span className="flex items-start gap-2.5 min-w-0">
                 <ListChecks size={16} className="mt-px shrink-0" aria-hidden="true" />
                 <span>Finish setting up ({setupDone} of {SETUP_STEPS} done). Until then, jobs may be scored against the example profile.</span>
@@ -317,13 +314,13 @@ export default function App() {
             </div>
           )}
           {noKey && !connectionDown && !inSetup && (
-            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/20 bg-amber-500/8 text-amber-200 text-sm">
+            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-warning-line bg-warning-soft text-warning text-sm">
               <AlertTriangle size={16} className="mt-px shrink-0" />
               <span>No AI provider configured — add a key or Claude Console sign-in in <button onClick={() => handleNavigate('settings')} className="underline font-medium">Settings</button> to extract and score jobs.</span>
             </div>
           )}
           {error && !connectionDown && (
-            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-rose-500/20 bg-rose-500/8 text-rose-200 text-sm">
+            <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg border border-danger-line bg-danger-soft text-danger text-sm">
               <AlertCircle size={16} className="mt-px shrink-0" />
               <span>API error: {error}</span>
             </div>

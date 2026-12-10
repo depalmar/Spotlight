@@ -54,7 +54,7 @@ export function ResumeUpload({ onParsed }) {
         {!busy && <Upload size={15} aria-hidden="true" />}
         {busy ? 'Reading your résumé…' : 'Choose .docx file'}
       </Button>
-      {error && <p role="alert" className="mt-2 text-sm text-rose-300">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       <span role="status" className="sr-only">{busy ? 'Reading your résumé' : ''}</span>
     </div>
   );
@@ -65,12 +65,12 @@ export function ResumeSummary({ resume }) {
   const s = summarizeResume(resume);
   const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
   return (
-    <div role="status" className="p-3 rounded-lg border border-emerald-500/25 bg-emerald-500/8 text-sm text-emerald-100">
+    <div role="status" className="p-3 rounded-lg border border-success-line bg-success-soft text-sm text-success">
       <p className="font-medium">Read from your file{s.name ? `: ${s.name}` : ''}</p>
       <p className="mt-0.5">
         {plural(s.roles, 'role')} with {plural(s.bullets, 'bullet')} · {plural(s.skills, 'skill')} · {plural(s.education, 'education entry', 'education entries')} · {plural(s.certifications, 'certification')}
       </p>
-      <p className="mt-0.5 text-emerald-200">Check the details below and fix anything that was misread.</p>
+      <p className="mt-0.5 text-success">Check the details below and fix anything that was misread.</p>
     </div>
   );
 }
@@ -294,13 +294,13 @@ export default function ResumeEditor({ state, onChange, onValidityChange }) {
             spellCheck={false}
             aria-invalid={jsonError ? true : undefined}
             aria-describedby={`${id}-json-msg`}
-            className={`${INPUT_CLS} font-mono text-xs min-h-[320px] resize-y ${jsonError ? '!border-rose-500/70' : ''}`}
+            className={`${INPUT_CLS} font-mono text-xs min-h-[320px] resize-y ${jsonError ? '!border-danger' : ''}`}
             value={jsonText}
             onChange={(e) => onJsonChange(e.target.value)}
           />
           <div id={`${id}-json-msg`}>
             {jsonError ? (
-              <p role="alert" className="text-sm text-rose-300 mt-1.5">{jsonError} Fix it to save or to go back to the form.</p>
+              <p role="alert" className="text-sm text-danger mt-1.5">{jsonError} Fix it to save or to go back to the form.</p>
             ) : (
               <p className="text-xs text-ink-2 mt-1.5">Valid JSON. Keys the form does not show are kept as they are.</p>
             )}

@@ -2,11 +2,11 @@ import { useId } from 'react';
 import { Loader2, Zap } from 'lucide-react';
 import { isScored } from '../../lib';
 
-const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const ACTION =
-  `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg text-xs font-medium bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/25 transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`;
+  `inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-lg text-xs font-medium bg-info-soft hover:bg-info/20 text-info border border-info-line transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${FOCUS}`;
 
-const barColor = (s) => (s >= 60 ? 'bg-emerald-400' : s >= 40 ? 'bg-amber-400' : 'bg-rose-400');
+const barColor = (s) => (s >= 60 ? 'bg-success' : s >= 40 ? 'bg-warning' : 'bg-danger');
 
 const ActionButton = ({ busy, busyLabel, children, onClick }) => (
   <button type="button" disabled={busy} onClick={onClick} className={ACTION}>
@@ -78,7 +78,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
         return (
           <div key={f.key} className="flex flex-col group bg-surface-2 p-4 rounded-xl border border-hairline hover:border-hairline-strong transition-colors">
             <span className="text-xs mb-2 flex items-center justify-between gap-2">
-              <span className="font-medium text-ink-soft group-hover:text-white transition-colors">{f.label} <span className="text-ink-muted font-normal">({f.weight})</span></span>
+              <span className="font-medium text-ink-soft group-hover:text-ink transition-colors">{f.label} <span className="text-ink-muted font-normal">({f.weight})</span></span>
               <span title={f.tip} aria-label={`About the ${f.label} score: ${f.tip}`} role="img" className="w-4 h-4 shrink-0 rounded-full bg-surface-3 border border-hairline-strong flex items-center justify-center text-xs text-ink-2 cursor-help">?</span>
             </span>
             {f.missing ? (
@@ -89,7 +89,7 @@ const ScoreBreakdown = ({ job, onEnrich, enriching, onSetRemote, savingRemote, o
               </>
             ) : (
               <>
-                <span className="text-3xl font-semibold text-white mb-3 tabular-nums">{score}<span className="text-sm text-ink-muted font-medium ml-1">/100</span></span>
+                <span className="font-display text-3xl font-semibold text-ink mb-3 tabular-nums">{score}<span className="text-sm text-ink-muted font-medium ml-1">/100</span></span>
                 <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden mt-auto" aria-hidden="true">
                   <div className={`h-full ${barColor(score)} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
                 </div>

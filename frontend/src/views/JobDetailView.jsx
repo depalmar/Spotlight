@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, TrendingDown, FileText, Loader2, MessagesSquare } from 'lucide-react';
-import { Markdown, Button } from '../components/ui';
+import { Markdown, Button, StatusChip } from '../components/ui';
 import { API_BASE, api, cleanHtml, toast, isScored, formatRelative, formatLocal, openExternal, isHttpUrl } from '../lib';
 import { ALL_STAGES, STAGE_LABELS, localISODate, statusOf } from '../jobFilters';
 import { changeStatus, errorMessage, followUpInDays, patchJob, rescoreJob } from '../jobActions';
@@ -193,7 +193,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
       <div>
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-ink-2 hover:text-white transition-colors mb-6 group w-fit"
+          className="flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink transition-colors mb-6 group w-fit"
         >
           <div className="p-1 rounded-sm bg-surface-3 group-hover:bg-hairline-strong transition-colors border border-hairline-strong">
             <ChevronLeft size={16} className="group-hover:-translate-x-0.5 transition-transform" />
@@ -203,15 +203,16 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
 
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
           <div>
-            <div className="text-xs text-blue-400/80 font-medium mb-3 flex items-center gap-2">
+            <div className="text-xs text-info font-medium mb-3 flex items-center gap-2">
               <span className="text-ink-muted">Dashboard</span>
               <span className="text-ink-muted">/</span>
               <span>{job.company}</span>
             </div>
-            <h1 className="text-3xl font-semibold text-white tracking-tight mb-4 leading-tight">{job.title}</h1>
+            <h1 className="text-3xl font-semibold text-ink tracking-tight mb-4 leading-tight">{job.title}</h1>
 
             <div className="flex flex-wrap items-center gap-3 text-sm text-ink-2">
-              <span className="font-semibold text-white bg-surface-3 px-3 py-1 rounded-md border border-hairline-strong flex items-center gap-2">
+              <StatusChip status={status} className="text-[13px] py-1">{STAGE_LABELS[status] || status}</StatusChip>
+              <span className="font-semibold text-ink bg-surface-3 px-3 py-1 rounded-md border border-hairline-strong flex items-center gap-2">
                 <Briefcase size={14} className="text-ink-2" /> {job.company}
               </span>
               <span className="flex items-center gap-2 px-3 py-1 rounded-md bg-surface-2 border border-hairline">
@@ -224,9 +225,9 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
             <div className="text-center px-4">
               {isScored(job) ? (() => {
                 const total = Math.round(job.score_total || job.score || 0);
-                const tone = total >= 75 ? 'text-emerald-400' : total >= 60 ? 'text-amber-400' : 'text-rose-400';
+                const tone = total >= 85 ? 'text-accent-ink' : total >= 70 ? 'text-ink' : 'text-ink-2';
                 return (
-                  <div className={`text-5xl font-semibold tabular-nums tracking-tight ${tone}`}>
+                  <div className={`font-display text-5xl font-semibold tabular-nums ${tone}`}>
                     {total}<span className="text-lg text-ink-muted font-normal">/100</span>
                   </div>
                 );
@@ -244,7 +245,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
             <div>
               <label htmlFor="job-status" className="block text-xs font-medium text-ink-2 mb-1.5">Status</label>
               <div className="relative">
-                <select id="job-status" value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-11 sm:h-9 px-3 pr-9 bg-surface-3 hover:bg-surface-3 text-ink rounded-lg text-sm font-medium transition-colors border border-hairline-strong focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 w-full sm:w-auto">
+                <select id="job-status" value={status} onChange={(e) => handleStatusChange(e.target.value)} className="appearance-none h-11 sm:h-9 px-3 pr-9 bg-surface-3 hover:bg-hairline text-ink rounded-lg text-sm font-medium transition-colors border border-hairline-strong focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus w-full sm:w-auto">
                   {ALL_STAGES.map(s => <option key={s} value={s}>{s === 'interview' ? 'Interviewing' : STAGE_LABELS[s]}</option>)}
                   {!ALL_STAGES.includes(status) && <option value={status}>{status}</option>}
                 </select>
@@ -320,8 +321,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
         {job.score_breakdown?.role_fit?.rationale && (
         <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-ink-soft leading-relaxed">
           <div className="flex items-center gap-2 mb-2.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
-            <span className="font-semibold text-blue-300 text-xs">AI role fit analysis</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-info"></span>
+            <span className="font-semibold text-info text-xs">AI role fit analysis</span>
           </div>
           {job.score_breakdown.role_fit.rationale}
         </div>
@@ -331,8 +332,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
           {job.score_breakdown?.role_fit?.matching_skills?.length > 0 && (
           <div className="p-6 bg-surface border border-hairline rounded-xl text-sm leading-relaxed">
             <div className="flex items-center gap-2 mb-2.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              <span className="font-semibold text-emerald-300 text-xs">Matching strengths</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-success"></span>
+              <span className="font-semibold text-success text-xs">Matching strengths</span>
             </div>
             <p className="text-ink-soft">{job.score_breakdown.role_fit.matching_skills.join(', ')}</p>
           </div>
@@ -340,8 +341,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
           {job.score_breakdown?.role_fit?.missing_skills?.length > 0 && (
           <div className="p-6 bg-surface border border-hairline rounded-xl text-sm leading-relaxed">
             <div className="flex items-center gap-2 mb-2.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-              <span className="font-semibold text-amber-300 text-xs">Identified gaps</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-warning"></span>
+              <span className="font-semibold text-warning text-xs">Identified gaps</span>
             </div>
             <p className="text-ink-soft">{job.score_breakdown.role_fit.missing_skills.join(', ')}</p>
           </div>
@@ -361,12 +362,12 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
               onClick={() => setActiveTab(tab)}
               className={`relative pb-3 text-sm font-medium whitespace-nowrap transition-colors ${
                 activeTab === tab
-                  ? 'text-white'
+                  ? 'text-ink'
                   : 'text-ink-muted hover:text-ink-2'
               }`}
             >
               {{ 'ATS Check': 'ATS check', 'Company Intel': 'Company intel', 'Interview Prep': 'Interview prep' }[tab] || tab}
-              {activeTab === tab && <span className="absolute left-0 -bottom-px h-0.5 w-full bg-blue-500 rounded-full"></span>}
+              {activeTab === tab && <span className="absolute left-0 -bottom-px h-0.5 w-full bg-info rounded-full"></span>}
             </button>
           ))}
         </div>
@@ -416,9 +417,9 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                     <button 
                       disabled={enriching}
                       onClick={handleEnrich}
-                      className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/20 text-sm font-medium transition-colors shrink-0 group disabled:opacity-50"
+                      className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-info-soft hover:bg-info/20 text-info border border-info-line text-sm font-medium transition-colors shrink-0 group disabled:opacity-50"
                     >
-                      {enriching ? <Loader2 size={16} className="animate-spin text-blue-400" /> : <Zap size={16} className="fill-blue-400 text-blue-400 group-hover:scale-110 transition-transform" />} {enriching ? "Enriching..." : "Enrich Now"}
+                      {enriching ? <Loader2 size={16} className="animate-spin text-info" /> : <Zap size={16} className="fill-info text-info group-hover:scale-110 transition-transform" />} {enriching ? "Enriching..." : "Enrich Now"}
                     </button>
                   </div>
 
@@ -427,15 +428,15 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         {[
                           { label: 'Glassdoor', value: glassdoor_rating ? `${glassdoor_rating}/5` : '—' },
-                          { label: 'Headcount', value: headcount_trend && headcount_trend !== 'unknown' ? headcount_trend : '—', icon: headcount_trend === 'shrinking' ? TrendingDown : null, iconColor: 'text-rose-400', bg: 'bg-rose-500/10' },
+                          { label: 'Headcount', value: headcount_trend && headcount_trend !== 'unknown' ? headcount_trend : '—', icon: headcount_trend === 'shrinking' ? TrendingDown : null, iconColor: 'text-danger', bg: 'bg-danger-soft' },
                           { label: 'Layoffs', value: recent_layoffs === true ? 'Yes' : recent_layoffs === false ? 'No' : '—' },
                           { label: 'Employees', value: employee_count || '—' }
                         ].map((metric, i) => (
                           <div key={i} className="bg-surface-2 p-5 rounded-xl border border-hairline">
                             <div className="text-xs font-semibold text-ink-muted mb-2">{metric.label}</div>
-                            <div className="text-2xl sm:text-3xl font-semibold text-white tracking-tight flex items-center gap-3">
+                            <div className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight flex items-center gap-3">
                               {metric.icon && (
-                                <div className={`p-1.5 rounded-lg border border-white/5 ${metric.bg}`}>
+                                <div className={`p-1.5 rounded-lg border border-hairline ${metric.bg}`}>
                                   <metric.icon className={metric.iconColor} size={20} />
                                 </div>
                               )}
@@ -468,8 +469,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                           <div className="space-y-3">
                             {recent_news.map((news, i) => (
                               <div key={i} className="flex gap-4 p-5 bg-surface-2 border border-hairline rounded-xl text-ink-soft text-sm items-start">
-                                <div className="bg-blue-500/10 p-1.5 rounded-lg border border-blue-500/20 shrink-0 mt-0.5">
-                                   <Zap size={16} className="text-blue-400" />
+                                <div className="bg-info-soft p-1.5 rounded-lg border border-info-line shrink-0 mt-0.5">
+                                   <Zap size={16} className="text-info" />
                                 </div>
                                 <span className="leading-relaxed font-medium">{news}</span>
                               </div>
@@ -483,9 +484,9 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                           <h3 className="text-xs font-semibold text-ink-muted ml-1">Risk flags</h3>
                           <div className="space-y-3">
                             {risk_flags.map((risk, i) => (
-                              <div key={i} className="flex gap-4 p-5 bg-amber-500/6 border border-amber-500/20 rounded-xl text-amber-200/90 text-sm items-start">
-                                <div className="bg-amber-500/20 p-1.5 rounded-lg border border-amber-500/30 shrink-0 mt-0.5">
-                                   <AlertTriangle size={16} className="text-amber-400" />
+                              <div key={i} className="flex gap-4 p-5 bg-warning-soft border border-warning-line rounded-xl text-warning text-sm items-start">
+                                <div className="bg-warning-soft p-1.5 rounded-lg border border-warning-line shrink-0 mt-0.5">
+                                   <AlertTriangle size={16} className="text-warning" />
                                 </div>
                                 <span className="leading-relaxed font-medium">{risk}</span>
                               </div>
@@ -507,7 +508,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
             <div className="space-y-8 relative before:absolute before:inset-y-0 before:left-[5px] before:w-[2px] before:bg-surface-3">
               {jobActivity.map((activity, i) => (
                 <div key={i} className="flex gap-5 relative">
-                  <div className="w-3 h-3 rounded-full bg-slate-400 mt-1.5 shrink-0 z-10 ring-4 ring-[#0B0F19]"></div>
+                  <div className="w-3 h-3 rounded-full bg-ink-muted mt-1.5 shrink-0 z-10 ring-4 ring-canvas"></div>
                   <div>
                     <p className="font-semibold text-ink mb-1 text-base">
                       {activity.action} <span className="text-ink-2 font-normal text-sm ml-1">— {activity.details}</span>
@@ -538,14 +539,14 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                       setGeneratingPrep(false);
                     }
                   }}
-                  className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/20 text-xs font-medium transition-colors disabled:opacity-50">
+                  className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-info-soft hover:bg-info/20 text-info border border-info-line text-xs font-medium transition-colors disabled:opacity-50">
                    {generatingPrep ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} 
                    {generatingPrep ? 'Analyzing...' : 'Format & Analyze'}
                 </button>
               </div>
               {(() => {
                 if (job.description_formatted) {
-                  return <div className="prose prose-invert max-w-none text-ink-soft prose-headings:text-white prose-a:text-blue-400 prose-strong:text-white prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4 prose-h3:text-lg prose-h3:text-indigo-400 prose-h3:mt-8 prose-h3:mb-4" dangerouslySetInnerHTML={cleanHtml(job.description_formatted)} />;
+                  return <div className="prose prose-invert max-w-none text-ink-soft prose-headings:text-ink prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4 prose-h3:text-lg prose-h3:text-info prose-h3:mt-8 prose-h3:mb-4" dangerouslySetInnerHTML={cleanHtml(job.description_formatted)} />;
                 }
                 let text = job.description_raw || job.description || 'No description provided.';
                 let decoded = text;
@@ -556,7 +557,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                 }
                 
                 if (/<[a-z][\s\S]*>/i.test(decoded)) {
-                  return <div className="prose prose-invert max-w-none text-ink-soft prose-headings:text-white prose-a:text-blue-400 prose-strong:text-white prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4" dangerouslySetInnerHTML={cleanHtml(decoded)} />;
+                  return <div className="prose prose-invert max-w-none text-ink-soft prose-headings:text-ink prose-a:text-info prose-strong:text-ink prose-ul:list-disc prose-ul:ml-4 prose-ol:list-decimal prose-ol:ml-4" dangerouslySetInnerHTML={cleanHtml(decoded)} />;
                 }
                 
                 return <div className="whitespace-pre-wrap font-sans text-ink-soft">{text}</div>;
@@ -570,21 +571,21 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
             <div className="bg-surface-2 p-6 rounded-xl border border-hairline mb-6">
               <h3 className="text-xs font-semibold text-ink-muted mb-4">Add contact</h3>
               <div className="grid gap-3 md:grid-cols-2 mb-4">
-                <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="LinkedIn URL" value={newContact.linkedin} onChange={e => setNewContact({...newContact, linkedin: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
-                <input type="text" placeholder="Notes (optional)" value={newContact.notes} onChange={e => setNewContact({...newContact, notes: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition" />
+                <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-info focus:ring-1 focus:ring-focus transition" />
+                <input type="text" placeholder="Title/Role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-info focus:ring-1 focus:ring-focus transition" />
+                <input type="text" placeholder="LinkedIn URL" value={newContact.linkedin} onChange={e => setNewContact({...newContact, linkedin: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-info focus:ring-1 focus:ring-focus transition" />
+                <input type="text" placeholder="Notes (optional)" value={newContact.notes} onChange={e => setNewContact({...newContact, notes: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-info focus:ring-1 focus:ring-focus transition" />
               </div>
-              <button onClick={handleAddContact} disabled={!newContact.name} className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors">Add contact</button>
+              <button onClick={handleAddContact} disabled={!newContact.name} className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent rounded-lg text-xs font-medium transition-colors">Add contact</button>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               {(job.contacts || []).map((c, i) => (
                 <div key={i} className="bg-surface-2 p-5 rounded-xl border border-hairline relative group">
-                  <button type="button" aria-label={`Remove contact ${c.name || ''}`} onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 p-1 rounded-sm text-ink-muted hover:text-rose-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 transition-all"><Trash2 size={14} aria-hidden="true" /></button>
-                  <div className="font-semibold text-white">{c.name}</div>
+                  <button type="button" aria-label={`Remove contact ${c.name || ''}`} onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 p-1 rounded-sm text-ink-muted hover:text-danger opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus transition-all"><Trash2 size={14} aria-hidden="true" /></button>
+                  <div className="font-semibold text-ink">{c.name}</div>
                   <div className="text-ink-2 text-xs mb-2">{c.title}</div>
-                  {isHttpUrl(c.linkedin) && <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline text-xs block mb-2">LinkedIn Profile</a>}
+                  {isHttpUrl(c.linkedin) && <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-info hover:underline text-xs block mb-2">LinkedIn Profile</a>}
                   {c.notes && <p className="text-ink-soft text-sm mt-2 pt-2 border-t border-hairline">{c.notes}</p>}
                 </div>
               ))}
@@ -597,7 +598,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
           <div className="text-ink-soft text-sm space-y-6 animate-in fade-in duration-300">
             {job.tailoring_notes && (
               <div className="bg-surface p-6 rounded-xl border border-hairline">
-                <h3 className="text-xs font-semibold text-blue-300 mb-4 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-info mb-4 flex items-center gap-2">
                   <FileText size={14} /> Tailored Resume Strategy
                 </h3>
                 <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline">{notesToMarkdown(job.tailoring_notes)}</Markdown>
@@ -622,7 +623,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                   <textarea
                     id="interview-notes"
                     key={job.interview_notes}
-                    className="w-full h-80 bg-surface-2 border border-hairline-strong rounded-xl p-4 text-ink font-mono text-sm focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70"
+                    className="w-full h-80 bg-surface-2 border border-hairline-strong rounded-xl p-4 text-ink font-mono text-sm focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus"
                     defaultValue={notesToMarkdown(job.interview_notes)}
                     onBlur={(e) => api(`/api/jobs/${job.id}`, { method: 'PATCH', body: JSON.stringify({ interview_notes: e.target.value }) }).then(() => refreshJob())}
                     placeholder="Type your notes here. Markdown works: ## heading, - bullet, **bold**."
@@ -646,7 +647,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh }) => {
                  <button 
                    disabled={generatingPrep}
                    onClick={handleGeneratePrep}
-                   className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/20 text-xs font-medium transition-colors disabled:opacity-50">
+                   className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-info-soft hover:bg-info/20 text-info border border-info-line text-xs font-medium transition-colors disabled:opacity-50">
                     {generatingPrep ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} 
                     {generatingPrep ? 'Generating...' : 'Generate questions'}
                  </button>

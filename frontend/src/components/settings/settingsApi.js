@@ -2,14 +2,14 @@
 import { api, API_BASE, DEFAULT_MODELS, resolveModel } from '../../lib';
 
 export const INPUT_CLS =
-  'w-full min-h-10 bg-slate-900/60 border border-slate-700/60 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
-export const LABEL_CLS = 'block text-sm font-medium text-slate-300 mb-1.5';
+  'w-full min-h-10 bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition';
+export const LABEL_CLS = 'block text-sm font-medium text-ink-soft mb-1.5';
 export const HINT_CLS = 'text-xs text-ink-2 mt-1.5';
-export const FOCUS_RING = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70';
+export const FOCUS_RING = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 export const SMALL_BTN_CLS =
-  `inline-flex items-center justify-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-medium border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${FOCUS_RING}`;
+  `inline-flex items-center justify-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-medium border border-info-line bg-info-soft hover:bg-info/20 text-info disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${FOCUS_RING}`;
 export const ICON_BTN_CLS =
-  `inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg text-ink-2 hover:text-white hover:bg-slate-800/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${FOCUS_RING}`;
+  `inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${FOCUS_RING}`;
 
 export const friendlyErr = (e) => {
   const m = (e && e.message) || String(e);

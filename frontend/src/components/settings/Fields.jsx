@@ -21,7 +21,7 @@ export function TextField({ label, hint, error, as = 'input', className = '', co
         {children}
       </Control>
       {hint && <p id={`${id}-hint`} className={HINT_CLS}>{hint}</p>}
-      {error && <p id={`${id}-err`} role="alert" className="text-xs text-rose-300 mt-1.5">{error}</p>}
+      {error && <p id={`${id}-err`} role="alert" className="text-xs text-danger mt-1.5">{error}</p>}
     </div>
   );
 }

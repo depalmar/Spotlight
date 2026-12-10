@@ -4,7 +4,7 @@ import { api, toast } from '../../lib';
 import { errorMessage } from '../../jobActions';
 import { Button } from '../ui';
 
-const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
+const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 
 const DuplicatesDialog = ({ groups, total, removing, onRemove, onClose }) => {
   const dialogRef = useRef(null);
@@ -35,7 +35,7 @@ const DuplicatesDialog = ({ groups, total, removing, onRemove, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
@@ -43,15 +43,15 @@ const DuplicatesDialog = ({ groups, total, removing, onRemove, onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="dupes-title"
-        className="w-full max-w-lg max-h-[85vh] flex flex-col bg-surface-2 border border-hairline-strong rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+        className="w-full max-w-lg max-h-[85vh] flex flex-col bg-surface-2 border border-hairline-strong rounded-xl shadow-[0_8px_24px_var(--shadow-color)]"
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-hairline">
-          <h2 id="dupes-title" className="text-base font-semibold text-white">Duplicate listings</h2>
+          <h2 id="dupes-title" className="text-base font-semibold text-ink">Duplicate listings</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close duplicates dialog"
-            className={`w-11 h-11 -mr-2 inline-flex items-center justify-center rounded-lg text-ink-2 hover:text-white hover:bg-surface-3 ${FOCUS}`}
+            className={`w-11 h-11 -mr-2 inline-flex items-center justify-center rounded-lg text-ink-2 hover:text-ink hover:bg-surface-3 ${FOCUS}`}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -76,7 +76,7 @@ const DuplicatesDialog = ({ groups, total, removing, onRemove, onClose }) => {
             type="button"
             onClick={onRemove}
             disabled={removing}
-            className={`inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${FOCUS}`}
+            className={`inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-danger hover:bg-danger/85 text-on-danger disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${FOCUS}`}
           >
             {removing && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
             Remove duplicates
@@ -130,9 +130,9 @@ const DuplicatesBanner = ({ onRefresh }) => {
 
   return (
     <>
-      <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg bg-amber-500/8 border border-amber-500/25 text-sm text-amber-100">
+      <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg bg-warning-soft border border-warning-line text-sm text-warning">
         <span className="flex items-center gap-2 flex-1 basis-48 min-w-0">
-          <Copy size={16} aria-hidden="true" className="shrink-0 text-amber-300" />
+          <Copy size={16} aria-hidden="true" className="shrink-0 text-warning" />
           {total} duplicate listing{total === 1 ? '' : 's'} found
         </span>
         <span className="flex items-center gap-1">
@@ -141,7 +141,7 @@ const DuplicatesBanner = ({ onRefresh }) => {
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Dismiss duplicates notice"
-            className={`w-11 h-11 inline-flex items-center justify-center rounded-lg text-amber-100 hover:text-white hover:bg-surface-3 ${FOCUS}`}
+            className={`w-11 h-11 inline-flex items-center justify-center rounded-lg text-warning hover:text-ink hover:bg-surface-3 ${FOCUS}`}
           >
             <X size={16} aria-hidden="true" />
           </button>

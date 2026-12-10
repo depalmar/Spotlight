@@ -45,7 +45,7 @@ export function CompaniesField({ companies, onChange }) {
         </button>
         <span className="ml-2 text-xs text-ink-2">Uses your saved profile and an AI call.</span>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-rose-300">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       <div role="status">
         {suggestions && suggestions.length === 0 && (
           <p className="mt-2 text-sm text-ink-2">No new suggestions. Everything recommended is already in your list.</p>
@@ -56,7 +56,7 @@ export function CompaniesField({ companies, onChange }) {
               <span className="text-sm font-medium text-ink">{suggestions.length} suggested</span>
               <div className="flex gap-2">
                 <button type="button" className={SMALL_BTN_CLS} onClick={() => { add(suggestions.map((s) => s.name)); setSuggestions(null); }}>Add all</button>
-                <button type="button" className={`${SMALL_BTN_CLS} !border-transparent !bg-transparent !text-ink-2 hover:!text-white`} onClick={() => setSuggestions(null)}>Dismiss</button>
+                <button type="button" className={`${SMALL_BTN_CLS} !border-transparent !bg-transparent !text-ink-2 hover:!text-ink`} onClick={() => setSuggestions(null)}>Dismiss</button>
               </div>
             </div>
             <ul className="space-y-1.5">
@@ -128,8 +128,8 @@ export function QueriesField({ queries, onChange }) {
           {busy ? 'Generating…' : 'Suggest queries'}
         </button>
       </ListEditor>
-      {error && <p role="alert" className="mt-2 text-sm text-rose-300">{error}</p>}
-      <p role="status" className={note ? 'mt-2 text-sm text-emerald-300' : 'sr-only'}>{note}</p>
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      <p role="status" className={note ? 'mt-2 text-sm text-success' : 'sr-only'}>{note}</p>
     </div>
   );
 }

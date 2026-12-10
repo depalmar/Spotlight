@@ -14,11 +14,11 @@ const ActionCard = ({ count, label, doneText, primary = false, children }) => {
   return (
     <li
       className={`p-5 rounded-xl border flex flex-col gap-3 ${
-        active && primary ? 'bg-blue-500/10 border-blue-500/30' : 'bg-surface border-hairline'
+        active && primary ? 'bg-accent-soft border-accent-line' : 'bg-surface border-hairline'
       }`}
     >
       <div className="flex items-baseline gap-3">
-        <span className={`text-3xl font-semibold tabular-nums tracking-tight ${active ? (primary ? 'text-blue-200' : 'text-ink') : 'text-ink-2'}`}>
+        <span className={`font-display text-3xl font-semibold tabular-nums ${active ? (primary ? 'text-accent-ink' : 'text-ink') : 'text-ink-2'}`}>
           {count}
         </span>
         <span className="text-sm text-ink leading-snug">{label}</span>
@@ -76,7 +76,7 @@ const ScoreAction = ({ count, onRefresh }) => {
     }
   };
 
-  if (phase === 'done') return <p role="status" className="text-sm text-emerald-300">{message}</p>;
+  if (phase === 'done') return <p role="status" className="text-sm text-success">{message}</p>;
 
   if (phase === 'confirm' || phase === 'running') {
     return (
@@ -95,7 +95,7 @@ const ScoreAction = ({ count, onRefresh }) => {
       <Button variant="secondary" className="min-h-11 w-full sm:w-auto" loading={phase === 'estimating'} onClick={askEstimate}>
         Score {count === 1 ? 'this 1' : `these ${count}`}
       </Button>
-      {phase === 'error' && <p role="alert" className="text-sm text-rose-300">{message}</p>}
+      {phase === 'error' && <p role="alert" className="text-sm text-danger">{message}</p>}
     </>
   );
 };
@@ -123,8 +123,8 @@ const DetectRemoteAction = ({ onRefresh }) => {
       <Button variant="secondary" className="min-h-11 w-full sm:w-auto" loading={phase === 'running'} onClick={run}>
         Detect from descriptions
       </Button>
-      {phase === 'done' && <p role="status" className="text-sm text-emerald-300 tabular-nums">{message}</p>}
-      {phase === 'error' && <p role="alert" className="text-sm text-rose-300">{message}</p>}
+      {phase === 'done' && <p role="status" className="text-sm text-success tabular-nums">{message}</p>}
+      {phase === 'error' && <p role="alert" className="text-sm text-danger">{message}</p>}
     </>
   );
 };

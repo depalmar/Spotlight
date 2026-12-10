@@ -7,12 +7,12 @@ const FollowUpPrompt = ({ job, busy = false, onSet, onDismiss }) => {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg bg-blue-500/8 border border-blue-500/25 text-sm text-blue-100"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 rounded-lg bg-info-soft border border-info-line text-sm text-info"
     >
       <span className="flex items-center gap-2 min-w-0 flex-1 basis-56">
-        <CalendarClock size={16} aria-hidden="true" className="shrink-0 text-blue-300" />
+        <CalendarClock size={16} aria-hidden="true" className="shrink-0 text-info" />
         <span className="min-w-0">
-          Marked <strong className="font-semibold text-white">{job.title || 'this job'}</strong> as applied. Follow up in 7 days?
+          Marked <strong className="font-semibold text-ink">{job.title || 'this job'}</strong> as applied. Follow up in 7 days?
         </span>
       </span>
       <span className="flex items-center gap-2">

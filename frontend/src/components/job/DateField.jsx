@@ -28,7 +28,7 @@ const DateField = ({ id, label, value, max, onCommit, className = '' }) => {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') commit(); }}
-        className="w-full sm:w-auto h-11 sm:h-9 px-3 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition"
+        className="w-full sm:w-auto h-11 sm:h-9 px-3 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition"
       />
     </div>
   );

@@ -11,10 +11,10 @@ import { API_BASE } from '../lib';
 
 const BTN_SIZES = { md: 'h-9 text-sm', sm: 'h-8 text-xs' };
 const BTN_VARIANTS = {
-  primary: 'px-4 bg-blue-500 hover:bg-blue-600 text-white',
-  secondary: 'px-4 bg-surface-3 hover:bg-surface-3 text-ink border border-hairline-strong',
-  ghost: 'px-3 text-ink-2 hover:text-white hover:bg-surface-3',
-  danger: 'px-4 text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30',
+  primary: 'px-4 bg-accent hover:bg-accent-hover text-on-accent',
+  secondary: 'px-4 bg-surface-3 hover:bg-hairline text-ink border border-hairline-strong',
+  ghost: 'px-3 text-ink-2 hover:text-ink hover:bg-surface-3',
+  danger: 'px-4 text-danger hover:bg-danger-soft border border-transparent hover:border-danger-line',
 };
 
 export const Button = ({
@@ -28,7 +28,7 @@ export const Button = ({
 }) => (
   <button
     disabled={disabled || loading}
-    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed ${BTN_SIZES[size] || BTN_SIZES.md} ${BTN_VARIANTS[variant] || BTN_VARIANTS.primary} ${className}`}
+    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed ${BTN_SIZES[size] || BTN_SIZES.md} ${BTN_VARIANTS[variant] || BTN_VARIANTS.primary} ${className}`}
     {...props}
   >
     {loading && <Loader2 size={15} className="animate-spin" />}
@@ -37,7 +37,7 @@ export const Button = ({
 );
 
 const FIELD_CONTROL =
-  'w-full h-9 px-3 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/70 transition';
+  'w-full h-9 px-3 rounded-lg bg-surface-2 border border-hairline-strong text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus transition';
 
 // Labelled control: input (default), textarea, or native select with custom chevron.
 export const Field = ({
@@ -83,7 +83,7 @@ export const Field = ({
       {label && <label className="block text-sm font-medium text-ink-soft mb-1.5">{label}</label>}
       {control}
       {error ? (
-        <p className="text-xs text-rose-400 mt-1.5">{error}</p>
+        <p className="text-xs text-danger mt-1.5">{error}</p>
       ) : hint ? (
         <p className="text-xs text-ink-2 mt-1.5">{hint}</p>
       ) : null}
@@ -186,10 +186,10 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={ariaLabel ? `${ariaLabel}: ${label}` : undefined}
-        className={`flex items-center gap-2 h-9 px-3 text-sm rounded-lg transition-colors cursor-pointer min-w-[130px] justify-between border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/70 ${
+        className={`flex items-center gap-2 h-9 px-3 text-sm rounded-lg transition-colors cursor-pointer min-w-[130px] justify-between border focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus ${
           open || (multiple && selected.length > 0)
-            ? 'text-blue-300 border-blue-500/30 bg-blue-500/10'
-            : 'text-ink-soft hover:text-white border-transparent hover:bg-surface-3'
+            ? 'text-info border-info-line bg-info-soft'
+            : 'text-ink-soft hover:text-ink border-transparent hover:bg-surface-3'
         }`}
       >
         <span className="truncate">{label}</span>
@@ -203,7 +203,7 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
           aria-multiselectable={multiple || undefined}
           aria-label={ariaLabel || placeholder}
           onKeyDown={onMenuKey}
-          className="fixed w-60 max-h-80 overflow-y-auto bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.5)] py-1.5"
+          className="fixed w-60 max-h-80 overflow-y-auto bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)] py-1.5"
           style={{ top: pos.top, left: pos.left, zIndex: 9999 }}
         >
           {options.map((opt, i) => {
@@ -220,12 +220,12 @@ export const Dropdown = ({ value, options, onChange, placeholder = 'Select...', 
                 onClick={() => choose(val)}
                 onFocus={() => setActive(i)}
                 className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors focus:outline-hidden focus-visible:bg-hairline-strong ${
-                  isSelected ? 'text-blue-300 bg-blue-500/10' : 'text-ink-soft hover:bg-hairline-strong hover:text-white'
+                  isSelected ? 'text-info bg-info-soft' : 'text-ink-soft hover:bg-hairline-strong hover:text-ink'
                 }`}
               >
                 {multiple && (
-                  <span aria-hidden="true" className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-500 border-blue-500' : 'border-hairline-strong'}`}>
-                    {isSelected && <Check size={10} className="text-white" />}
+                  <span aria-hidden="true" className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 ${isSelected ? 'bg-info border-info' : 'border-hairline-strong'}`}>
+                    {isSelected && <Check size={10} className="text-on-info" />}
                   </span>
                 )}
                 <span className="truncate">{lblOf(opt)}</span>
@@ -259,12 +259,12 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-8 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-200">
+        <div className="p-8 bg-danger-soft border border-danger-line rounded-xl text-danger">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><AlertCircle size={24} /> Something went wrong</h2>
           <pre className="text-sm bg-canvas p-4 rounded-xl overflow-auto border border-hairline">
             {this.state.error?.toString()}
           </pre>
-          <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-rose-500 text-white rounded-lg text-sm font-medium hover:bg-rose-600 transition-colors">
+          <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-danger text-on-danger rounded-lg text-sm font-medium hover:bg-danger/85 transition-colors">
             Reload Page
           </button>
         </div>
@@ -278,19 +278,32 @@ export class ErrorBoundary extends React.Component {
 
 // --- HELPER COMPONENTS ---
 
+// Job status chips ("filled pill"): solid fill, dark ink, the label is always shown.
+const STATUS_CHIP = {
+  saved: 'bg-status-saved text-status-saved-ink',
+  applied: 'bg-status-applied text-status-applied-ink',
+  screen: 'bg-status-screen text-status-screen-ink',
+  interview: 'bg-status-interview text-status-interview-ink',
+  offer: 'bg-status-offer text-status-offer-ink',
+  rejected: 'bg-status-rejected text-status-rejected-ink',
+  withdrawn: 'bg-status-withdrawn text-status-withdrawn-ink',
+};
+
+const CHIP = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap';
+
+export const StatusChip = ({ status, children, className = '' }) => (
+  <span className={`${CHIP} capitalize ${STATUS_CHIP[status] || STATUS_CHIP.saved} ${className}`}>
+    {children ?? status}
+  </span>
+);
+
 export const Badge = ({ children, variant = 'default' }) => {
+  if (STATUS_CHIP[variant]) return <StatusChip status={variant}>{children}</StatusChip>;
   const variants = {
     default: 'bg-surface-3 text-ink-soft border-hairline-strong',
-    success: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
-    warning: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
-    primary: 'bg-blue-500/10 text-blue-300 border-blue-500/25',
-    // pipeline status — soft fill, semantic colour
-    applied: 'bg-blue-500/10 text-blue-300 border-blue-500/25',
-    screen: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/25',
-    interview: 'bg-violet-500/10 text-violet-300 border-violet-500/25',
-    offer: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
-    rejected: 'bg-rose-500/10 text-rose-300 border-rose-500/25',
-    withdrawn: 'bg-surface-3 text-ink-soft border-hairline-strong',
+    success: 'bg-success-soft text-success border-success-line',
+    warning: 'bg-warning-soft text-warning border-warning-line',
+    primary: 'bg-info-soft text-info border-info-line',
   };
   return (
     <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${variants[variant] || variants.default}`}>
@@ -299,30 +312,27 @@ export const Badge = ({ children, variant = 'default' }) => {
   );
 };
 
-export const ScoreBar = ({ score, scored = true }) => {
+// Score chip: >= 85 is a top match (filled amber), 70-84 raised, below 70 quiet.
+const scoreChipClass = (score) =>
+  score >= 85 ? 'bg-accent text-on-accent' : score >= 70 ? 'bg-surface-3 text-ink' : 'bg-surface-2 text-ink-2 ring-1 ring-inset ring-hairline-strong';
+
+export const ScoreChip = ({ score, scored = true, className = '', ...props }) => {
   if (!scored) {
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border border-hairline-strong bg-surface-3 text-ink-soft">
+      <span className={`${CHIP} border border-hairline-strong bg-surface-3 text-ink-soft ${className}`} {...props}>
         Not scored
       </span>
     );
   }
-  // Flat fill; the bands differ in lightness as well as hue (low is darker),
-  // and the number always carries the meaning.
-  const fill = score >= 75 ? 'bg-emerald-400' : score >= 60 ? 'bg-amber-400' : 'bg-rose-600';
-  const text = score >= 75 ? 'text-emerald-400' : score >= 60 ? 'text-amber-400' : 'text-rose-400';
-
   return (
-    <div className="flex items-center gap-3">
-      <span className={`font-semibold tabular-nums text-sm ${text}`}>
-        {score}
-      </span>
-      <div className="w-24 h-1.5 bg-surface-2 rounded-full overflow-hidden" aria-hidden="true">
-        <div className={`h-full rounded-full ${fill}`} style={{ width: `${score}%` }} />
-      </div>
-    </div>
+    <span className={`${CHIP} min-w-10 justify-center tabular-nums ${scoreChipClass(score)} ${className}`} {...props}>
+      {score}
+    </span>
   );
 };
+
+// Kept for existing imports: the dashboard score cell is now a score chip.
+export const ScoreBar = ScoreChip;
 
 // --- MAIN VIEWS ---
 

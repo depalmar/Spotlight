@@ -9,7 +9,7 @@ export const SAFE_HREF = /^(https?:\/\/|mailto:)/i;
 const LANGUAGE_CLASS = /^language-[\w+-]+$/;
 
 export const JOB_LINK_CLASS =
-  'inline text-left font-medium text-blue-400 underline underline-offset-2 hover:text-blue-300 rounded-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400';
+  'inline text-left font-medium text-info underline underline-offset-2 hover:text-info rounded-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 // Links that leave the app look different from in-app job buttons and name
 // their destination, so a model-written link cannot pass for a job button.
 export const EXTERNAL_LINK_CLASS = 'external-link';

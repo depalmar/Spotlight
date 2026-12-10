@@ -14,12 +14,12 @@ import {
 } from './atsHelpers';
 
 const TEXTAREA =
-  'w-full min-h-24 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400';
+  'w-full min-h-24 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus';
 
 const Chip = ({ children, tone }) => (
   <li
     className={`rounded-md border px-2 py-1 text-xs font-medium break-words ${
-      tone === 'matched' ? 'border-emerald-500/40 text-emerald-200' : 'border-amber-500/50 text-amber-200'
+      tone === 'matched' ? 'border-success-line text-success' : 'border-warning-line text-warning'
     }`}
   >
     {children}
@@ -107,7 +107,7 @@ export const SuggestionCard = ({ suggestion, onAccept, onDismiss, busy = false }
           aria-describedby={hintId}
           aria-invalid={marks.length > 0}
         />
-        <p id={hintId} className={`mt-1 text-xs ${problem ? 'text-amber-200' : 'text-ink-2'}`}>
+        <p id={hintId} className={`mt-1 text-xs ${problem ? 'text-warning' : 'text-ink-2'}`}>
           {marks.length > 0 && <span className="font-semibold">Number required. </span>}
           {problem || 'Only accept wording that is true for you. It applies to this job only.'}
         </p>
@@ -143,12 +143,12 @@ export const AcceptedList = ({ overrides, onUndo, busyKey = '' }) => {
               <p className="mt-1 text-sm leading-relaxed text-ink break-words">{o.text}</p>
               {o.original && <p className="mt-1 text-xs leading-relaxed text-ink-2 break-words">Replaces: {o.original}</p>}
               {o.stale && (
-                <p className="mt-1 text-xs font-medium text-amber-200">
+                <p className="mt-1 text-xs font-medium text-warning">
                   Not applied: your master résumé changed after you accepted this. Undo it and ask for new suggestions.
                 </p>
               )}
               {!o.stale && findPlaceholders(o.text).length > 0 && (
-                <p className="mt-1 text-xs font-medium text-amber-200">
+                <p className="mt-1 text-xs font-medium text-warning">
                   Number required: replace {findPlaceholders(o.text).join(', ')} before you can export.
                 </p>
               )}
@@ -314,7 +314,7 @@ const AtsPanel = ({ jobId, onChanged, initialReport = null, initialOverrides = n
       <section aria-labelledby="ats-export" className="space-y-2">
         <SectionHeading id="ats-export">Export</SectionHeading>
         {blocking.length > 0 ? (
-          <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+          <div role="alert" className="rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning">
             <p className="font-medium">Export is blocked until these bullets have a real number:</p>
             <ul className="mt-1 list-disc pl-5">
               {blocking.map((o) => (
@@ -326,7 +326,7 @@ const AtsPanel = ({ jobId, onChanged, initialReport = null, initialOverrides = n
           <a
             href={`${API_BASE}/api/jobs/${jobId}/ats-resume.docx`}
             download
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline-strong bg-surface-2 px-4 text-sm font-medium text-ink transition-colors hover:border-blue-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline-strong bg-surface-2 px-4 text-sm font-medium text-ink transition-colors hover:border-info focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
             Download résumé (.docx)
           </a>

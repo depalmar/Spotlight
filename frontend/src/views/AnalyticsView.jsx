@@ -17,6 +17,7 @@ import {
   TopMatchesPanel,
 } from '../components/analytics/Panels';
 import { API_BASE, authHeaders } from '../lib';
+import { useCssVars } from '../theme';
 import {
   plural,
   shapeBuckets,
@@ -33,13 +34,18 @@ import {
 } from '../analyticsData';
 
 const MIN_CHART_POINTS = 3;
-const AXIS = { stroke: '#2a3344', tick: { fill: '#9aa5b8', fontSize: 11 }, tickLine: false, axisLine: false };
-const TOOLTIP_STYLE = { backgroundColor: '#131927', borderColor: '#2a3344', color: '#eceff6' };
+// Chart colours come from the theme tokens (re-read when the theme changes).
+const CHART_VARS = ['text-2', 'border-strong', 'info'];
+const TOOLTIP_STYLE = { backgroundColor: 'var(--surface-2)', borderColor: 'var(--border-strong)', color: 'var(--text)', borderRadius: 8 };
+const TOOLTIP_ITEM = { color: 'var(--text)' };
+const TOOLTIP_LABEL = { color: 'var(--text-2)' };
 
 // `activity` is still passed by App but is no longer shown on this screen.
 const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefresh }) => {
   const [insights, setInsights] = useState(null);
   const [loadingInsights, setLoadingInsights] = useState(false);
+  const c = useCssVars(CHART_VARS);
+  const axis = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 12 }, tickLine: false, axisLine: false };
 
   const jobList = useMemo(() => (Array.isArray(jobs) ? jobs : []), [jobs]);
   const data = analytics && typeof analytics === 'object' ? analytics : null;
@@ -69,7 +75,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-12">
       <div>
-        <h1 className="text-3xl font-semibold text-white tracking-tight">Analytics</h1>
+        <h1 className="text-3xl font-semibold text-ink tracking-tight">Analytics</h1>
         <p className="text-sm text-ink-2 mt-1 tabular-nums">
           {header.total} {plural(header.total, 'job')} tracked{header.scored !== null ? ` · ${header.scored} scored` : ''}
         </p>
@@ -106,7 +112,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
           rows={skills?.matched || []}
           available={Boolean(skills)}
           emptyText="No matched skills yet. Score some jobs to see them."
-          barClass="bg-blue-500"
+          barClass="bg-info"
           listLabel="Matched skills by number of jobs"
         />
         <SkillsPanel
@@ -115,7 +121,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
           rows={skills?.gaps || []}
           available={Boolean(skills)}
           emptyText="No repeated gaps found."
-          barClass="bg-orange-400"
+          barClass="bg-warning"
           listLabel="Skill gaps by number of jobs"
         />
         <PipelinePanel funnel={shapeFunnel(data)} />
@@ -124,8 +130,8 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
 
       {/* AI Insights Widget */}
       <div className="p-6 bg-surface border border-hairline rounded-xl">
-        <h2 className="text-sm font-semibold text-blue-300 mb-4 flex items-center gap-2">
-          <Zap size={16} className="text-blue-400" aria-hidden="true" /> AI Pipeline Analysis
+        <h2 className="text-sm font-semibold text-info mb-4 flex items-center gap-2">
+          <Zap size={16} className="text-info" aria-hidden="true" /> AI Pipeline Analysis
         </h2>
         {loadingInsights ? (
           <div role="status" className="flex items-center gap-3 text-ink-2 text-sm">
@@ -157,13 +163,13 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
                 <AreaChart data={timelineData}>
                   <defs>
                     <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                      <stop offset="5%" stopColor={c.info} stopOpacity={0.3} />
+                      <stop offset="95%" stopColor={c.info} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <XAxis dataKey="date" {...AXIS} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  <Area type="monotone" dataKey="count" name="Jobs added" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorCount)" />
+                  <XAxis dataKey="date" {...axis} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={TOOLTIP_ITEM} labelStyle={TOOLTIP_LABEL} cursor={{ stroke: c['border-strong'] }} />
+                  <Area type="monotone" dataKey="count" name="Jobs added" stroke={c.info} strokeWidth={2} fillOpacity={1} fill="url(#colorCount)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
