@@ -2,6 +2,7 @@
 // or malformed field (older backend) and returns null / [] so the panel can
 // render a quiet empty state instead of crashing.
 import { FUNNEL_STAGES, isScored } from './lib';
+import { ARRANGEMENTS, arrangementKey } from './policyHues';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -348,7 +349,7 @@ const scoreOrNull = (v) => {
   return n === null ? null : Math.round(n);
 };
 
-// -> [{ id, title, company, roleFit|null, total|null, remote, remoteUnknown, status }]
+// -> [{ id, title, company, roleFit|null, total|null, remote, remoteUnknown, policy, status }]
 export function shapeTopMatches(analytics) {
   const list = analytics?.top_matches;
   if (!Array.isArray(list)) return [];
@@ -362,6 +363,7 @@ export function shapeTopMatches(analytics) {
       total: scoreOrNull(j.score_total),
       remote: remoteLabel(j.remote_policy),
       remoteUnknown: isUnknownRemote(j.remote_policy),
+      policy: arrangementKey(j.remote_policy),
       status: String(j.status || ''),
     }));
 }
@@ -569,10 +571,11 @@ function splitCategories(split, jobs) {
     if (covered < jobs.length) cats.push({ key: '__other', label: 'Other', color: OTHER_SERIES, phrase: 'at other companies' });
     return cats;
   }
-  return REMOTE_KEYS.map((key, i) => ({
+  // The same hues mark a job's work arrangement everywhere (policyHues.js).
+  return REMOTE_KEYS.map((key) => ({
     key,
     label: REMOTE_LABELS[key],
-    color: key === 'unknown' ? OTHER_SERIES : SERIES[i],
+    color: ARRANGEMENTS[key].hue,
     phrase: SPLIT_PHRASE.remote[key],
   }));
 }

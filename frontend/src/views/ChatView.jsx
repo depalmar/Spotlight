@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AlertCircle, Bookmark, BookmarkCheck, Check, CircleStop, Copy, History, Loader2, Plus, RotateCcw, UserRoundSearch, X } from 'lucide-react';
+import { AlertCircle, Bookmark, BookmarkCheck, CalendarCheck, Check, CircleStop, Copy, History, Loader2, Plus, RotateCcw, UserRoundSearch, X } from 'lucide-react';
 import { Markdown, Button } from '../components/ui';
 import { api, toast } from '../lib';
 import {
@@ -10,6 +10,7 @@ import ConversationList from '../components/chat/ConversationList';
 import JobPicker from '../components/chat/JobPicker';
 import PracticeExport from '../components/chat/PracticeExport';
 import { addPrompt, isSaved, loadPrompts, removePrompt } from '../promptLibrary';
+import { CHATS_SAVED, checkInPayload, goalSummary, weekLabel } from '../goals';
 
 const STARTER_PROMPTS = [
   'Which 5 jobs should I apply to first?',
@@ -25,6 +26,8 @@ const FOCUS_RING =
 
 const HISTORY_TURNS = 10; // messages sent to the API as context
 const ANSWER_MAX_LENGTH = 6000; // the interview endpoint's per-message cap
+const CHECKIN_MAX_LENGTH = 4000; // the check-in endpoint's per-message cap
+const CHECKIN_HISTORY = 20; // messages sent with each check-in turn (the endpoint's limit)
 const INPUT_MAX_HEIGHT = 136; // about five lines of text-sm plus padding
 const NO_MESSAGES = [];
 const CHATS_CHANGED = 'spotlight-chats-changed';
@@ -59,7 +62,9 @@ const CopyButton = ({ text }) => {
   );
 };
 
-const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHandled }) => {
+const ChatView = ({
+  onOpenJob, jobs = [], practiceRequest = null, onPracticeHandled, weekly = null, checkInRequest = null, onCheckInHandled,
+}) => {
   // { activeId, conversations }. activeId null = a new chat that is saved on its first message.
   const [store, setStore] = useState(() => loadConversations());
   const [input, setInput] = useState('');
@@ -79,6 +84,7 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
   const seq = useRef(0);
   const warnedFull = useRef(false);
   const handledPractice = useRef(null);
+  const handledCheckIn = useRef(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -102,6 +108,8 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
     const base = mounted.current ? storeRef.current : loadConversations();
     const { state, persisted } = saveConversations(update(base));
     storeRef.current = state;
+    // The weekly goals count practice interviews from the saved chats.
+    window.dispatchEvent(new Event(CHATS_SAVED));
     if (!mounted.current) {
       window.dispatchEvent(new Event(CHATS_CHANGED));
       return state;
@@ -119,6 +127,9 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
   const messages = active?.messages ?? NO_MESSAGES;
   const interview = active?.type === 'interview' ? active : null;
   const progress = interview ? interviewProgress(interview) : null;
+  const checkIn = active?.type === 'check-in' ? active : null;
+  // A check-in is about one week; an older one can be read but not continued.
+  const staleCheckIn = !!checkIn && (!weekly || checkIn.week !== weekly.week.start);
   const sending = !!(activeId && pending[activeId]);
   const error = activeId ? errors[activeId] : null;
 
@@ -142,8 +153,9 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
   }, [input]);
 
   // Ask for the next reply in a conversation. A pipeline chat must end with the
-  // user message to answer; an interview may be empty (start) or ending (`end`).
-  const requestReply = useCallback(async (conv, { end = false } = {}) => {
+  // user message to answer; an interview may be empty (start) or ending (`end`);
+  // a check-in may be empty (the coach opens) and sends this week's numbers.
+  const requestReply = useCallback(async (conv, { end = false, week = null } = {}) => {
     const id = conv.id;
     const token = ++seq.current;
     tokens.current[id] = token;
@@ -157,6 +169,11 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
         ? await api(`/api/jobs/${encodeURIComponent(conv.job.id)}/interview-practice`, {
           method: 'POST',
           body: JSON.stringify({ history, end }),
+        })
+        : conv.type === 'check-in'
+        ? await api('/api/chat/check-in', {
+          method: 'POST',
+          body: JSON.stringify({ progress: checkInPayload(week), history: history.slice(-CHECKIN_HISTORY) }),
         })
         : await api('/api/chat', {
           method: 'POST',
@@ -184,14 +201,14 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
 
   const ask = (text) => {
     const prompt = (text || '').trim();
-    if (!prompt || sending || progress?.ended) return;
+    if (!prompt || sending || progress?.ended || staleCheckIn) return;
     const message = { role: 'user', content: prompt };
     let next;
     if (active) next = commit((s) => appendMessage(s, active.id, message));
     else next = commit((s) => addConversation(s, createConversation({ messages: [message] })));
     setInput('');
     const conv = next.conversations.find((c) => c.id === next.activeId);
-    if (conv) requestReply(conv);
+    if (conv) requestReply(conv, { week: weekly?.progress });
   };
 
   // "New chat" keeps the current conversation in History and opens an empty one.
@@ -214,6 +231,27 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
     requestReply(conv);
     setTimeout(() => inputRef.current?.focus(), 0);
   }, [commit, requestReply]);
+
+  // Weekly check-in: the coach opens with this week's progress.
+  const startCheckIn = useCallback(() => {
+    if (!weekly) return;
+    const conv = createConversation({ type: 'check-in', week: weekly.week.start });
+    if (!conv) return;
+    setPicking(false);
+    setShowHistory(false);
+    setInput('');
+    commit((s) => addConversation(s, conv));
+    requestReply(conv, { week: weekly.progress });
+    setTimeout(() => inputRef.current?.focus(), 0);
+  }, [commit, requestReply, weekly]);
+
+  // "Weekly check-in" on the Dashboard lands here.
+  useEffect(() => {
+    if (!checkInRequest || !weekly || handledCheckIn.current === checkInRequest.key) return;
+    handledCheckIn.current = checkInRequest.key;
+    startCheckIn();
+    onCheckInHandled?.();
+  }, [checkInRequest, weekly, startCheckIn, onCheckInHandled]);
 
   // "Practise interview" on a job page lands here with the job to use.
   useEffect(() => {
@@ -252,11 +290,15 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
   // reloaded mid-request): offer a retry instead of a dead end.
   const unanswered = !sending && !!active && (interview
     ? !progress.ended && (messages.length === 0 || last?.role === 'user' || !!error)
+    : checkIn
+    ? !staleCheckIn && (messages.length === 0 || last?.role === 'user')
     : last?.role === 'user');
   const retryEnd = !!error?.end || (interview && progress.answered >= progress.total);
   const showStarters = !active && !sending;
-  const inputDisabled = !!progress?.ended;
-  const speaker = interview ? 'Interviewer' : 'Spotlight AI';
+  const inputDisabled = !!progress?.ended || staleCheckIn;
+  const speaker = interview ? 'Interviewer' : checkIn ? 'Coach' : 'Spotlight AI';
+  const plainChat = !interview && !checkIn;
+  const weekGoals = weekly ? weekly.progress.goals.filter((g) => g.active) : [];
 
   return (
     // Fills the window below the app's top bar (phones) and page padding, so the
@@ -278,6 +320,13 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
             <History size={15} aria-hidden="true" /> History
             {store.conversations.length > 0 && <span className="text-ink-2 tabular-nums">{store.conversations.length}</span>}
           </Button>
+          {weekly && (
+            <Button variant="secondary" onClick={startCheckIn} aria-label="Weekly check-in" className="min-h-11">
+              <CalendarCheck size={15} aria-hidden="true" />
+              <span className="sm:hidden">Check-in</span>
+              <span className="hidden sm:inline">Weekly check-in</span>
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => { setShowHistory(false); setPicking(true); }} aria-label="Practise interview" className="min-h-11">
             <UserRoundSearch size={15} aria-hidden="true" />
             <span className="sm:hidden">Practise</span>
@@ -347,6 +396,29 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
                   </Button>
                 )}
               </div>
+            </div>
+          )}
+
+          {checkIn && (
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-b border-hairline">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                  <CalendarCheck size={15} aria-hidden="true" className="text-info shrink-0" />
+                  <span className="truncate">Weekly check-in</span>
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-2">
+                  {staleCheckIn || !weekly
+                    ? 'From an earlier week. Start a new one for this week.'
+                    : weekGoals.length
+                      ? `${weekLabel(weekly.week)}: ${weekGoals.map(goalSummary).join(' · ')}`
+                      : `${weekLabel(weekly.week)}: no weekly goals set`}
+                </p>
+              </div>
+              {staleCheckIn && weekly && (
+                <Button variant="secondary" onClick={startCheckIn} className="min-h-11 whitespace-nowrap">
+                  <CalendarCheck size={15} aria-hidden="true" /> New check-in
+                </Button>
+              )}
             </div>
           )}
 
@@ -421,7 +493,7 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="text-xs text-ink-2 font-semibold">{m.role === 'user' ? 'You' : speaker}</div>
                 {m.role === 'assistant' && <CopyButton text={m.content} />}
-                {m.role === 'user' && !interview && (
+                {m.role === 'user' && plainChat && (
                   <button
                     type="button"
                     onClick={() => toggleSaved(m.content)}
@@ -445,7 +517,9 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
           {sending && (
             <div role="status" className="flex items-center gap-2 text-ink-2 text-sm p-3">
               <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-              {interview ? (messages.length ? 'The interviewer is replying…' : 'Preparing your first question…') : 'Thinking…'}
+              {interview
+                ? (messages.length ? 'The interviewer is replying…' : 'Preparing your first question…')
+                : checkIn ? 'Looking at your week…' : 'Thinking…'}
             </div>
           )}
 
@@ -455,17 +529,17 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
                 <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="font-medium text-ink">Couldn&apos;t get a reply</div>
-                  <p className="mt-1 break-words">{error?.text || (interview ? 'The interviewer did not reply.' : 'No reply was received for your last message.')}</p>
+                  <p className="mt-1 break-words">{error?.text || (interview ? 'The interviewer did not reply.' : checkIn && messages.length === 0 ? 'The coach did not reply.' : 'No reply was received for your last message.')}</p>
                 </div>
               </div>
-              <Button variant="secondary" onClick={() => requestReply(active, { end: retryEnd })} className="mt-3 min-h-11">
+              <Button variant="secondary" onClick={() => requestReply(active, { end: retryEnd, week: weekly?.progress })} className="mt-3 min-h-11">
                 <RotateCcw size={15} aria-hidden="true" /> Retry
               </Button>
             </div>
           )}
         </div>
 
-        {saved.length > 0 && messages.length > 0 && !interview && (
+        {saved.length > 0 && messages.length > 0 && plainChat && (
           <details className="mt-3 rounded-lg border border-hairline bg-surface-2">
             <summary className={`min-h-11 px-3 flex items-center gap-2 text-sm text-ink-soft cursor-pointer rounded-lg ${FOCUS_RING}`}>
               <Bookmark size={14} aria-hidden="true" /> Saved prompts ({saved.length})
@@ -490,7 +564,7 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
           className="mt-3 flex items-end gap-2"
           onSubmit={(e) => { e.preventDefault(); ask(input); }}
         >
-          <label htmlFor="chat-input" className="sr-only">{interview ? 'Your answer' : 'Message Spotlight AI'}</label>
+          <label htmlFor="chat-input" className="sr-only">{interview ? 'Your answer' : checkIn ? 'Reply to your coach' : 'Message Spotlight AI'}</label>
           <textarea
             id="chat-input"
             ref={inputRef}
@@ -501,10 +575,12 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input); }
             }}
             disabled={inputDisabled}
-            maxLength={interview ? ANSWER_MAX_LENGTH : undefined}
+            maxLength={interview ? ANSWER_MAX_LENGTH : checkIn ? CHECKIN_MAX_LENGTH : undefined}
             placeholder={interview
               ? (progress.ended ? 'This interview has finished.' : 'Type your answer…')
-              : 'Ask about your pipeline, strategy, specific companies...'}
+              : checkIn
+                ? (staleCheckIn ? 'This check-in is from an earlier week.' : 'Reply to your coach, or ask what to do next…')
+                : 'Ask about your pipeline, strategy, specific companies...'}
             className="flex-1 min-h-11 resize-none bg-surface-2 border border-hairline-strong rounded-lg px-3 py-2.5 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-info focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 disabled:cursor-not-allowed transition"
           />
           <Button type="submit" disabled={sending || inputDisabled || !input.trim()} loading={sending} className="min-h-11 min-w-20">
@@ -512,8 +588,8 @@ const ChatView = ({ onOpenJob, jobs = [], practiceRequest = null, onPracticeHand
           </Button>
         </form>
         <div className="mt-1.5 px-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <p className="text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.{interview ? ' Practice stays in this browser.' : ''}</p>
-          {!interview && (
+          <p className="text-xs text-ink-muted">Enter to send, Shift+Enter for a new line.{interview ? ' Practice stays in this browser.' : checkIn ? ' Check-ins stay in this browser.' : ''}</p>
+          {plainChat && (
           <button
             type="button"
             onClick={() => toggleSaved(input)}

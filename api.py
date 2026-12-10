@@ -20,13 +20,13 @@ from dotenv import set_key
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 import db
 from api_ranking import router as ranking_router
 from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
-from modules import ai_client, interview_practice, ranking, request_guard
+from modules import ai_client, checkin, interview_practice, ranking, request_guard
 from modules.ai_client import call_ai, call_ai_json
 from modules.dedupe import find_duplicate_groups
 from modules.extractor import extract_job, extract_job_from_html
@@ -1699,6 +1699,89 @@ def api_chat(payload: ChatRequest) -> dict[str, str]:
         return {"reply": reply}
     except Exception as e:
         raise _server_error(e, status_code=502, public="The chat provider is currently unavailable.") from e
+
+
+class CheckInGoal(BaseModel):
+    """One weekly goal as the browser counted it. target 0 = the goal is off."""
+
+    model_config = ConfigDict(extra="forbid")
+    done: StrictInt = Field(ge=0, le=500)
+    target: StrictInt = Field(ge=0, le=100)
+
+
+class CheckInFollowUps(CheckInGoal):
+    due_now: StrictInt = Field(default=0, ge=0, le=500)
+
+
+class CheckInProgress(BaseModel):
+    """This week's progress, computed in the browser from the user's own data."""
+
+    model_config = ConfigDict(extra="forbid")
+    week_start: date
+    day_of_week: StrictInt = Field(ge=1, le=7)
+    applications: CheckInGoal
+    follow_ups: CheckInFollowUps
+    practice: CheckInGoal
+
+    @field_validator("week_start")
+    @classmethod
+    def _monday(cls, value: date) -> date:
+        if value.weekday() != 0:
+            raise ValueError("must be the Monday that starts the week")
+        return value
+
+
+class CheckInMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=checkin.MAX_MESSAGE_CHARS)
+
+
+class CheckInRequest(BaseModel):
+    """Progress numbers plus the check-in so far (empty to start)."""
+
+    model_config = ConfigDict(extra="forbid")
+    progress: CheckInProgress
+    history: list[CheckInMessage] = Field(default_factory=list, max_length=checkin.MAX_HISTORY_MESSAGES)
+
+    @field_validator("history")
+    @classmethod
+    def _total_size(cls, value: list[CheckInMessage]) -> list[CheckInMessage]:
+        if sum(len(m.content) for m in value) > checkin.MAX_TRANSCRIPT_CHARS:
+            raise ValueError("The check-in is too long")
+        return value
+
+
+@app.post("/api/chat/check-in")
+def api_chat_check_in(payload: CheckInRequest) -> dict[str, str]:
+    """One turn of the weekly check-in with the coach (chat provider).
+
+    The browser sends the week's goal progress and the check-in so far; nothing
+    is stored here. The reply keeps only links to known jobs ([title](job:ID)).
+    """
+    history = [{"role": m.role, "content": m.content} for m in payload.history if m.content.strip()]
+    if history and history[-1]["role"] != "user":
+        raise HTTPException(status_code=400, detail="Write a reply first, or start a new check-in.")
+
+    system = checkin.build_system_prompt(
+        payload.progress.model_dump(), _build_pipeline_context(), _PIPELINE_DATA_RULE,
+    )
+    try:
+        import config
+        reply = call_ai(
+            checkin.build_turn_prompt(history), system=system, max_tokens=700,
+            provider_name=config.CHAT_AI_PROVIDER,
+        )
+    except Exception as e:
+        raise _server_error(e, status_code=502, public="The chat provider is currently unavailable.") from e
+    try:
+        known_ids = {int(j["id"]) for j in db.get_all_jobs() if j.get("id") is not None}
+    except Exception:
+        known_ids = set()
+    reply = checkin.clean_reply(reply, known_ids)
+    if not reply:
+        raise HTTPException(status_code=502, detail="The chat provider returned an empty reply. Try again.")
+    return {"reply": reply}
 
 
 @app.get("/api/analytics")

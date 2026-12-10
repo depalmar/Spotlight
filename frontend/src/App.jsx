@@ -9,6 +9,7 @@ import Toaster from './components/Toaster';
 import { Logo } from './components/Logo';
 import Sidebar from './components/Sidebar';
 import { useTheme } from './theme';
+import useWeeklyGoals from './useWeeklyGoals';
 import pkg from '../package.json';
 import DashboardView from './views/DashboardView';
 import JobDetailView from './views/JobDetailView';
@@ -43,6 +44,11 @@ export default function App() {
   const [pendingNav, setPendingNav] = useState(null);
   // A job page asked for interview practice: Chat starts it when it opens.
   const [practiceRequest, setPracticeRequest] = useState(null);
+  // The "This week" card asked for a weekly check-in: Chat starts it when it opens.
+  const [checkInRequest, setCheckInRequest] = useState(null);
+  // Weekly goals wait for the first job list, so an empty first render is not tracked.
+  const [jobsReady, setJobsReady] = useState(false);
+  const weekly = useWeeklyGoals({ jobs, ready: jobsReady });
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -60,6 +66,7 @@ export default function App() {
         results.map(r => (r.status === 'fulfilled' ? r.value : null));
       const jobsList = Array.isArray(jobsRes) ? jobsRes : [];
       setJobs(jobsList);
+      if (Array.isArray(jobsRes)) setJobsReady(true);
       if (statsRes) setStats(statsRes);
       setActivity(Array.isArray(activityRes) ? activityRes : []);
       setAnalytics(analyticsRes || { status_counts: {}, score_buckets: {}, total: 0 });
@@ -154,6 +161,12 @@ export default function App() {
     goTo('chat');
   };
   const clearPracticeRequest = useCallback(() => setPracticeRequest(null), []);
+
+  const startCheckIn = () => guarded(() => {
+    setCheckInRequest({ key: Date.now() });
+    goTo('chat');
+  });
+  const clearCheckInRequest = useCallback(() => setCheckInRequest(null), []);
 
   // onNavigate('dashboard', { view }) from Analytics: switch view and tell the
   // dashboard which of its views to start on.
@@ -263,6 +276,7 @@ export default function App() {
         stats={stats}
         jobs={jobs}
         followUpsDue={followUpsDue}
+        weekly={weekly}
         connectionDown={connectionDown}
         version={pkg.version}
       />
@@ -326,11 +340,11 @@ export default function App() {
               onRefresh={fetchDashboardData}
             />
           )}
-          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} />}
+          {currentView === 'dashboard' && <DashboardView onViewJob={handleViewJob} jobs={jobs} loading={loading} onRefresh={fetchDashboardData} initialView={dashboardInitialView} ranking={ranking || undefined} provisional={provisional} weekly={weekly} onCheckIn={startCheckIn} />}
           {currentView === 'jobDetail' && selectedJob && <JobDetailView job={selectedJob} onBack={() => setCurrentView('dashboard')} onRefresh={fetchDashboardData} ranking={ranking || undefined} provisional={provisional} onPractise={practiseInterview} onOpenJob={openJobById} />}
           {currentView === 'analytics' && <AnalyticsView stats={stats} activity={activity} analytics={analytics} jobs={jobs} onOpenJob={openJobById} onNavigate={navigateFromView} onRefresh={fetchDashboardData} />}
           {currentView === 'settings' && <SettingsView onDirtyChange={setSettingsDirty} onRunSetup={runSetupAgain} jobs={jobs} onRankingChanged={fetchDashboardData} />}
-          {currentView === 'chat' && <ChatView onOpenJob={openJobById} jobs={jobs} practiceRequest={practiceRequest} onPracticeHandled={clearPracticeRequest} />}
+          {currentView === 'chat' && <ChatView onOpenJob={openJobById} jobs={jobs} practiceRequest={practiceRequest} onPracticeHandled={clearPracticeRequest} weekly={weekly} checkInRequest={checkInRequest} onCheckInHandled={clearCheckInRequest} />}
         </div>
         </ErrorBoundary>
       </main>

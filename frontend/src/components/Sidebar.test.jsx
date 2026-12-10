@@ -395,6 +395,45 @@ describe('quick stats', () => {
     expect(host.querySelector('section').textContent).toContain('No jobs tracked yet');
   });
 
+  it('lets a long title wrap to two lines, keeps Fit at the top right and the full title in the name', async () => {
+    const long = 'Staff+ Software Engineer, Distributed Systems and Developer Platform Reliability';
+    const jobs = [{ id: 9, title: long, company: 'Globex', status: 'saved', created_at: daysAgo(1), ...scored(78) }];
+    await mount(<Sidebar {...props({ jobs })} />);
+    const insight = host.querySelector('[data-sidebar-insight]');
+    const title = insight.querySelector('[data-insight-title]');
+    expect(title.textContent).toBe(long); // never cut in the DOM; the clamp is visual
+    expect(title.className).toContain('line-clamp-2');
+    expect(title.className).not.toContain('truncate');
+    expect(title.className).toContain('min-w-0');
+    const row = title.parentElement;
+    expect(row.className).toContain('items-start'); // Fit aligns with the first line
+    const fit = row.lastElementChild;
+    expect(fit.textContent).toBe('Fit 78');
+    expect(fit.className).toMatch(/\bml-auto\b/);
+    expect(fit.className).toMatch(/\bshrink-0\b/);
+    expect(fit.className).toMatch(/\bwhitespace-nowrap\b/);
+    const name = `Best new match: ${long} at Globex, Fit 78`;
+    expect(insight.getAttribute('aria-label')).toBe(name);
+    expect(insight.getAttribute('title')).toBe(name);
+  });
+
+  it('shows this week\'s goal progress and opens the Dashboard', async () => {
+    const setCollapsed = vi.fn();
+    const goal = { id: 'applications', label: 'Applications', done: 2, target: 3, active: true, met: false, vacuous: false };
+    const weekly = { ready: true, setCollapsed, progress: { allMet: false, goals: [goal] } };
+    const p = props({ weekly });
+    await mount(<Sidebar {...p} />);
+    const tile = host.querySelector('[data-sidebar-week]');
+    expect(tile.textContent).toContain('This week');
+    expect(tile.textContent).toContain('2 of 3 applications');
+    expect(tile.getAttribute('aria-label')).toBe('This week: 2 of 3 applications. Show your weekly goals on the Dashboard');
+    await click(tile);
+    expect(setCollapsed).toHaveBeenCalledWith(false);
+    expect(p.onNavigate).toHaveBeenCalledWith('dashboard');
+    await act(async () => { root.render(<Sidebar {...props({ weekly: { ...weekly, progress: { allMet: false, goals: [] } } })} />); });
+    expect(host.querySelector('[data-sidebar-week]')).toBeNull(); // every goal off
+  });
+
   it('is not shown on the collapsed rail', async () => {
     window.localStorage.setItem(SIDEBAR_KEY, 'collapsed');
     await mount(<Sidebar {...props()} />);

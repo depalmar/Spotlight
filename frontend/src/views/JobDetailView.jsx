@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, Briefcase, MapPin, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch } from 'lucide-react';
+import { ChevronLeft, Briefcase, ExternalLink, Download, ChevronDown, Trash2, Zap, AlertTriangle, FileText, Loader2, MessagesSquare, EyeOff, UserRoundSearch } from 'lucide-react';
 import { Markdown, Button, StatusText, PROVISIONAL_NOTE } from '../components/ui';
+import WorkArrangement from '../components/WorkArrangement';
 import { meterFillClass, meterStep, meterWidthPct } from '../meter';
 import { API_BASE, api, cleanHtml, demoteHeadings, toast, isScored, formatRelative, formatLocal, openExternal, isHttpUrl } from '../lib';
 import { ALL_STAGES, STAGE_LABELS, localISODate, remoteOverstated, roleFitOf, statusOf, totalOf } from '../jobFilters';
@@ -298,9 +299,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
               <span className="font-semibold text-ink bg-surface-3 px-3 py-1 rounded-md border border-hairline-strong flex items-center gap-2">
                 <Briefcase size={14} className="text-ink-2" /> {job.company}
               </span>
-              <span className="flex items-center gap-2 px-3 py-1 rounded-md bg-surface-2 border border-hairline">
-                <MapPin size={14} className="text-ink-muted"/> {(job.remote_policy || 'unknown')} • {(job.location || 'N/A')}
-              </span>
+              <WorkArrangement policy={job.remote_policy} variant="tag" className="text-ink-soft" />
+              {job.location && <span className="text-ink-2">{job.location}</span>}
             </div>
           </div>
 

@@ -5,6 +5,7 @@
 // v1 (`spotlight.chat.v1`) held one conversation as a bare message array.
 // v2 (`spotlight.chats.v2`) holds many: { version, activeId, conversations }.
 // The v1 chat is migrated into the first conversation on the first load.
+import { formatDay } from './jobFilters';
 
 export const CHAT_STORAGE_KEY = 'spotlight.chat.v1';
 export const MAX_CHAT_MESSAGES = 50;
@@ -63,7 +64,11 @@ export const MAX_CONVERSATIONS = 50;
 export const MAX_TITLE_LENGTH = 80;
 export const INTERVIEW_QUESTIONS = 6;
 
-const TYPES = new Set(['chat', 'interview']);
+// chat: pipeline chat; interview: mock interview for one job (has `job`);
+// check-in: the weekly check-in with the coach (has `week`, its Monday).
+export const CONVERSATION_TYPES = ['chat', 'interview', 'check-in'];
+const TYPES = new Set(CONVERSATION_TYPES);
+const isIsoDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const isoOr = (value, fallback) => {
   const t = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -102,6 +107,7 @@ export const normalizeConversation = (value, now = new Date().toISOString()) => 
     conv.job = job;
     conv.ended = value.ended === true;
   }
+  if (type === 'check-in' && isIsoDay(value.week)) conv.week = value.week;
   return conv;
 };
 
@@ -129,14 +135,15 @@ export const conversationTitle = (conv) => {
     const { title, company } = conv.job || {};
     return `Interview: ${[title || 'Untitled role', company].filter(Boolean).join(' at ')}`;
   }
+  if (conv?.type === 'check-in') return conv.week ? `Weekly check-in, week of ${formatDay(conv.week)}` : 'Weekly check-in';
   const first = conv?.messages?.find((m) => m.role === 'user');
   const text = oneLine(first?.content, 200);
   if (!text) return 'New chat';
   return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
 };
 
-export const createConversation = ({ type = 'chat', job = null, messages = [], now = new Date().toISOString() } = {}) =>
-  normalizeConversation({ id: newId(), type, job, messages, createdAt: now, updatedAt: now }, now);
+export const createConversation = ({ type = 'chat', job = null, week = null, messages = [], now = new Date().toISOString() } = {}) =>
+  normalizeConversation({ id: newId(), type, job, week, messages, createdAt: now, updatedAt: now }, now);
 
 /** Progress of an interview conversation, from its transcript. */
 export const interviewProgress = (conv) => {

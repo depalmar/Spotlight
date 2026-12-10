@@ -7,6 +7,7 @@ import {
   boardColumns, formatDay, isFollowUpDue, roleFitOf, statusOf, totalOf,
 } from '../../jobFilters';
 import { MatchMeter, StatusText } from '../ui';
+import WorkArrangement from '../WorkArrangement';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 
@@ -48,9 +49,13 @@ const BoardCard = ({ job, busy, provisional, onViewJob, onMove, onDragStart, onD
           }))}
         />
       </div>
-      <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
-        <Briefcase size={12} aria-hidden="true" className="shrink-0" />
-        <span className="truncate">{job.company || 'Unknown company'}</span>
+      <div className="text-xs text-ink-2 space-y-1 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Briefcase size={12} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">{job.company || 'Unknown company'}</span>
+        </div>
+        {/* Own line, so a narrow card never cuts the company name short. */}
+        <WorkArrangement policy={job.remote_policy} hideUnknown />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {(status === 'rejected' || status === 'withdrawn') && <StatusText status={status} className="text-xs">{STAGE_LABELS[status]}</StatusText>}

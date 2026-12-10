@@ -212,30 +212,38 @@
   --band-strong: var(--meter-strong);
 }
 
+/*
+  Light theme: soft, not paper-white. A grey-blue canvas with off-white
+  surfaces stepped darker for nesting and hover (canvas #e9edf2 < surface
+  #f7f8fa; surface-2 and surface-3 sit between). Every text token keeps
+  4.5:1 on all four surfaces, on the amber row wash and on the 12% tinted
+  panels over the surface AND over the canvas (banners sit on the canvas);
+  marks (focus ring, status dots, nav icons, chart series) keep 3:1.
+*/
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: #f6f7fa;
-  --surface: #ffffff;
-  --surface-2: #f0f2f7;
-  --surface-3: #e6eaf2;
-  --border: #dce1ea;
-  --border-strong: #c3cad8;
+  --bg: #e9edf2;
+  --surface: #f7f8fa;
+  --surface-2: #eff2f6;
+  --surface-3: #e4e9f0;
+  --border: #d5dbe4;
+  --border-strong: #bcc4d1;
   --text: #141b2d;
   --text-soft: #2e3850;
-  --text-2: #4f5a73;
-  --text-muted: #5a6580; /* 4.83:1 on surface-3 */
+  --text-2: #4a556e;
+  --text-muted: #525d77; /* 5.39:1 on surface-3, 4.71:1 on the info tint over the canvas */
 
   --accent: #f2b544;
   --accent-hover: #e0a22e;
   --on-accent: #1a1300;
-  --accent-text: #845600; /* amber text on white, 6.34:1 */
+  --accent-text: #845600; /* 5.20:1 on surface-3 */
 
   --info: #1a56c2;
   --on-info: #ffffff;
   --success: #1a6e33;
   --on-success: #ffffff;
-  --warning: #a8430a; /* 6.05:1 white, 5.02:1 surface-3, 5.05:1 on its 12% tint */
+  --warning: #9b3e07; /* 5.58:1 surface-3, 4.85:1 on its 12% tint over the canvas */
   --danger: #b3263e;
   --on-danger: #ffffff;
 
@@ -257,7 +265,8 @@
   --status-withdrawn: #e6eaf2;
   --status-withdrawn-ink: #4f5a73;
 
-  /* Mid-tone dots so the stages are told apart on white (the chip inks are near-black). */
+  /* Mid-tone dots so the stages are told apart on the light surfaces (the chip
+     inks are near-black); each >= 3:1 on surface, surface-2 and the row wash. */
   --status-applied-dot: #2f6fe0;
   --status-screen-dot: #0e9aa0;
   --status-interview-dot: #7a5af5;
@@ -265,15 +274,18 @@
   --status-rejected-dot: #d0394f;
   --status-withdrawn-dot: #6b7591;
 
-  /* On white the strong end is the deepest, most saturated amber. */
-  --meter-track: #e6eaf2;
-  --meter-weak: #ecd08a;
-  --meter-good: #edb23f;
-  --meter-strong: #e39a00;
+  /* In light mode the strong end is the deepest amber. One ordinal ramp
+     (validate_palette.js --ordinal on the track and on surface): weak clears
+     2:1 on the track, good and strong clear 3:1; the number beside the bar
+     always carries the value. */
+  --meter-track: #e2e7ee;
+  --meter-weak: #d29627;
+  --meter-good: #b37700;
+  --meter-strong: #956500;
   --lit: color-mix(in srgb, var(--accent) 10%, transparent);
   --lit-soft: color-mix(in srgb, var(--accent) 7%, transparent);
 
-  /* Sidebar nav hues on white (same check as the dark set). */
+  /* Sidebar nav hues (same check as the dark set); each icon >= 3:1 on its 12% chip. */
   --nav-dashboard: #2563c9;
   --nav-analytics: #1d7f33;
   --nav-chat: #6a4ce2;
@@ -281,20 +293,21 @@
   --nav-setup: #c2510f;
   --on-nav: #ffffff; /* 4.3:1 or more on every hue */
 
-  /* Chart series on white. Fit, aqua and magenta sit under 3:1, so every chart
-     that uses them also has a table view and hover/focus readouts. */
-  --series-fit: #e39a00;
+  /* Chart series on --surface (#f7f8fa): every slot >= 3:1 there and on
+     surface-2 (validate_palette.js, light mode, all checks pass). series-1..3
+     and series-other also mark work arrangement (remote, hybrid, on-site,
+     unknown) wherever a job shows it, so a hue means one policy everywhere. */
+  --series-fit: #b37700;
   --series-1: #257de0;
-  --series-2: #00b894;
+  --series-2: #009a7c;
   --series-3: #6a4ce2;
-  --series-4: #ee7fac;
+  --series-4: #d9548f;
   --series-5: #008a17;
-  --series-other: #b8bec9;
-  /* The light meter steps are too close for chart marks (weak is 1.5:1 on
-     white), so the fit-band ramp is a deeper amber: one hue, >= 0.06 apart. */
-  --band-weak: #eba941;
-  --band-good: #d59525;
-  --band-strong: #c08000;
+  --series-other: #838b9a; /* 3.23:1 */
+  /* The fit-band ramp is the meter ramp, as in dark mode. */
+  --band-weak: var(--meter-weak);
+  --band-good: var(--meter-good);
+  --band-strong: var(--meter-strong);
 }
 
 /* Tinted panel backgrounds and borders, derived from each semantic colour. */
@@ -419,4 +432,18 @@ html {
    layered over the card's own surface. */
 .card-lit {
   background-image: linear-gradient(var(--lit-soft), var(--lit-soft));
+}
+
+/* A weekly goal completed while the "This week" card is on screen: one small
+   check pop. Used as motion-safe:animate-[goal-met_...], so never with
+   reduced motion. */
+@keyframes goal-met {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-15deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

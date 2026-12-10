@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Clock, Monitor, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Check, ChevronRight, Clock, Monitor, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Logo, LogoLockup } from './Logo';
 import ThemeSwitcher from './ThemeSwitcher';
 import { useTheme } from '../theme';
 import { localISODate } from '../jobFilters';
+import { sidebarGoalLine } from '../goals';
 import {
   SIDEBAR_SHORTCUT, nextThemeChoice, sidebarInsight, sidebarStats, themeLabel, useSidebarCollapsed,
 } from '../sidebar';
@@ -150,21 +151,55 @@ function InsightTile({ insight, hasJobs, onOpenJob }) {
     );
   }
   const title = insight.job.title || 'Untitled job';
+  const fit = Math.round(insight.fit);
+  // The full title is in the accessible name and the tooltip; on screen it
+  // wraps to two lines, with Fit held at the top right of the first.
+  const name = `${insight.label}: ${title}${insight.job.company ? ` at ${insight.job.company}` : ''}, Fit ${fit}`;
   return (
     <button
       type="button"
       data-sidebar-insight=""
       onClick={() => onOpenJob?.(insight.job)}
-      title={`${insight.label}: ${title}${insight.job.company ? ` at ${insight.job.company}` : ''}, Fit ${insight.fit}`}
+      aria-label={name}
+      title={name}
       className={`${box} transition-colors hover:border-hairline-strong hover:bg-surface-3 ${FOCUS}`}
     >
       <span className="flex items-center gap-1 text-xs font-medium text-ink-2">
         <span className="truncate">{insight.label}</span>
         <ChevronRight size={12} aria-hidden="true" className="ml-auto shrink-0 text-ink-muted" />
       </span>
-      <span className="flex items-baseline gap-2 min-w-0 text-sm">
-        <span className="truncate font-medium text-ink">{title}</span>
-        <span className="ml-auto shrink-0 text-xs font-semibold text-accent-ink tabular-nums">Fit {Math.round(insight.fit)}</span>
+      <span className="flex items-start gap-2 min-w-0 text-sm">
+        <span data-insight-title="" className="min-w-0 line-clamp-2 break-words font-medium leading-5 text-ink">{title}</span>
+        <span className="ml-auto shrink-0 text-xs leading-5 font-semibold text-accent-ink tabular-nums whitespace-nowrap">Fit {fit}</span>
+      </span>
+    </button>
+  );
+}
+
+// Weekly goals in one line ("This week: 2 of 3 applications"); opens the
+// Dashboard, where the "This week" card has the rest.
+function WeekTile({ weekly, onOpen }) {
+  const line = sidebarGoalLine(weekly?.progress);
+  if (!line) return null;
+  const pct = line.goal.target > 0 ? Math.min(100, Math.round((line.goal.done / line.goal.target) * 100)) : 0;
+  return (
+    <button
+      type="button"
+      data-sidebar-week=""
+      onClick={onOpen}
+      aria-label={`This week: ${line.text}${line.met ? ', goals met' : ''}. Show your weekly goals on the Dashboard`}
+      className={`w-full min-w-0 flex flex-col gap-1.5 rounded-lg border border-hairline bg-surface-2 px-2.5 py-2 text-left transition-colors hover:border-hairline-strong hover:bg-surface-3 ${FOCUS}`}
+    >
+      <span className="flex items-center gap-1 text-xs font-medium text-ink-2">
+        <span className="truncate">This week</span>
+        <ChevronRight size={12} aria-hidden="true" className="ml-auto shrink-0 text-ink-muted" />
+      </span>
+      <span className="flex items-center gap-1.5 min-w-0 text-sm text-ink">
+        {line.met && <Check size={14} strokeWidth={2.75} aria-hidden="true" className="shrink-0 text-success" />}
+        <span className="truncate">{line.text}</span>
+      </span>
+      <span aria-hidden="true" className="h-1 rounded-full bg-hairline overflow-hidden">
+        <span className={`block h-full rounded-full ${line.goal.met ? 'bg-success' : 'bg-info'}`} style={{ width: `${pct}%` }} />
       </span>
     </button>
   );
@@ -174,7 +209,7 @@ const countText = (n) => (n > 99 ? '99+' : String(n));
 
 export default function Sidebar({
   navItems, currentView, onNavigate, onOpenView, onOpenJob, navName,
-  stats = {}, jobs = [], followUpsDue = 0, connectionDown, version,
+  stats = {}, jobs = [], followUpsDue = 0, connectionDown, version, weekly = null,
 }) {
   const [collapsed, toggle] = useSidebarCollapsed();
   const today = localISODate();
@@ -259,6 +294,11 @@ export default function Sidebar({
               <ul className="rounded-lg border border-hairline bg-surface-2 divide-y divide-hairline overflow-hidden">
                 {tiles.map((t) => <StatRow key={t.id} {...t} onOpenView={onOpenView} />)}
               </ul>
+              {weekly?.ready && (
+                <div className="mt-2">
+                  <WeekTile weekly={weekly} onOpen={() => { weekly.setCollapsed(false); onNavigate('dashboard'); }} />
+                </div>
+              )}
               <div className="mt-2">
                 <InsightTile insight={insight} hasJobs={jobs.length > 0} onOpenJob={onOpenJob} />
               </div>
