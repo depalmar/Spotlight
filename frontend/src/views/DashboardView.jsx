@@ -480,10 +480,11 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           key={id}
           type="button"
           aria-pressed={layout === id}
+          title={label}
           onClick={() => chooseLayout(id)}
-          className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-ink' : 'text-ink-2 hover:text-ink'}`}
+          className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-2.5 sm:px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-ink' : 'text-ink-2 hover:text-ink'}`}
         >
-          <Icon size={14} aria-hidden="true" /> {label}
+          <Icon size={14} aria-hidden="true" /> <span className="max-sm:sr-only">{label}</span>
         </button>
         );
       })}
@@ -573,13 +574,13 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     )}
 
     {/* Toolbar: Search · Filters · Sort. Always shown from md up; below md a disclosure. */}
-    <div className="md:hidden flex items-center justify-between gap-3">
+    <div className="md:hidden flex flex-wrap items-center justify-between gap-2">
       <button
         type="button"
         aria-expanded={filtersOpen}
         aria-controls="dashboard-filters"
         onClick={() => setFiltersOpen(o => !o)}
-        className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${activeFilterCount > 0 ? 'text-info border-info-line bg-info-soft' : 'text-ink border-hairline-strong bg-surface hover:bg-surface-3'}`}
+        className={`inline-flex items-center gap-2 min-h-11 px-3 sm:px-4 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${activeFilterCount > 0 ? 'text-info border-info-line bg-info-soft' : 'text-ink border-hairline-strong bg-surface hover:bg-surface-3'}`}
       >
         <Filter size={15} aria-hidden="true" />
         Filters
@@ -743,7 +744,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
               {selectMode && <span className="mt-0.5">{selectBox(job, selected)}</span>}
               <div className="flex-1 min-w-0 space-y-1.5">
                 {titleButton(job, lit, 'block w-full line-clamp-2')}
-                <div className="text-xs text-ink-2 flex items-center gap-x-3 min-w-0">
+                <div className="text-xs text-ink-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
                   <span className="truncate">{job.company}</span>
                   <WorkArrangement policy={job.remote_policy} hideUnknown />
                   <AiExposureNote job={job} />
