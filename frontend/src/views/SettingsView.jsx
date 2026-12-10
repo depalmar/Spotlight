@@ -210,7 +210,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab }) => {
   const failedNames = { profile: 'profile', search: 'search queries', resume: 'résumé', env: 'scoring, polling and AI settings' };
 
   return (
-    <div className={`max-w-4xl animate-in fade-in duration-300 ${!loaded ? 'opacity-60' : ''}`} aria-busy={!loaded}>
+    <div className={`animate-in fade-in duration-300 [&_p]:max-w-[75ch] ${!loaded ? 'opacity-60' : ''}`} aria-busy={!loaded}>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
           <h1 className="text-3xl font-semibold text-ink tracking-tight mb-1">Settings</h1>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Loader2, X } from 'lucide-react';
 import { api, toast } from '../../lib';
-import { errorMessage } from '../../jobActions';
+import { toastError } from '../../errors';
 import { Button } from '../ui';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
@@ -122,7 +122,7 @@ const DuplicatesBanner = ({ onRefresh }) => {
       setGroups([]);
       await onRefresh?.();
     } catch (e) {
-      toast('Could not remove duplicates: ' + errorMessage(e));
+      toastError('Could not remove the duplicates', e);
     } finally {
       setRemoving(false);
     }

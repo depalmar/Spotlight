@@ -189,7 +189,7 @@ The extension's ID is always `pkikdlcabkanbbnobifogdhongbkmggg` (fixed by the `k
 | **API is up** | Visit **http://localhost:8001/health** → `{"status":"ok"}` |
 | **What it's doing** | Watch the **backend terminal** (`run.py`) — it logs extraction, scoring, and polling activity |
 | **Recent actions** | The dashboard's **Activity** feed (jobs added, status changes) |
-| **Polling progress** | After clicking **Poll Now**, the button polls real status and reports new/duplicate counts (no more guessing) |
+| **Search progress** | After clicking **Find new jobs**, the dashboard follows the real search status and reports new and duplicate counts |
 | **Your data** | SQLite DB at **`data/spotlight.db`**; generated resumes/cover letters in **`output/`**. Both are gitignored. |
 
 If a job you saved never appears, check the backend terminal — extraction failures are logged there (and surfaced in the UI) instead of being silently swallowed.
@@ -222,7 +222,7 @@ Spotlight scores every job **0–100**. The default weighting (in `.env` as `SCO
 
 > **Just exploring?** Run `python seed_demo.py` to populate the dashboard with a few sample jobs (and `python seed_demo.py --clear` to remove them).
 
-1. **Capture** — save jobs as you browse with the Chrome extension, or paste a URL via **Add Job by URL** in the dashboard. (Optional: enable polling to auto-discover roles from `search_config.json`.)
+1. **Capture** — save jobs as you browse with the Chrome extension, or paste a URL via **Add job** in the dashboard. (Optional: enable polling to auto-discover roles from `search_config.json`.)
 2. **Review** — sort/filter by score; open a job and click **Format & Analyze** to get a clean, structured description.
 3. **Tailor** — generate a **tailored resume** and **cover letter** (saved as `.docx` in `output/`), reordered to match the role.
 4. **Track** — move each job through the pipeline (**Saved → Applied → Screen → Interview**), set **follow-up dates**, and keep interview notes.

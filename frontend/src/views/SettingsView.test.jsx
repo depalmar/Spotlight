@@ -151,7 +151,7 @@ describe('SettingsView (mounted)', () => {
 
     const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
     await act(async () => { setValue.call(area, '{ broken'); area.dispatchEvent(new Event('input', { bubbles: true })); await flush(); });
-    expect(host.querySelector('#settings-panel-resume [role="alert"]').textContent).toContain('Not valid JSON');
+    expect(host.querySelector('#settings-panel-resume [id$="-json-msg"] [role="alert"]').textContent).toContain('Not valid JSON');
     expect(button('Back to form').disabled).toBe(true);
   });
 

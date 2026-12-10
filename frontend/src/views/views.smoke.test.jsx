@@ -87,7 +87,7 @@ describe('DashboardView smoke', () => {
     window.localStorage.setItem('spotlight.dashboard.layout', 'board');
     const html = renderToString(<DashboardView onViewJob={noop} jobs={NEW_JOBS} onRefresh={noop} />);
     expect(html).toContain('aria-label="Job board"');
-    expect(html).toContain('Move to…');
+    expect(html).toContain('to another stage');
     expect(html).not.toContain('<table');
   });
 });

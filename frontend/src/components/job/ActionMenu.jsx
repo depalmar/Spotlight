@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Loader2 } from 'lucide-react';
 
 const ITEM =
@@ -7,20 +8,47 @@ const ITEM =
 // "More" menu of secondary actions. Items: { key, label, icon, onSelect } or
 // { key, label, icon, href, download } for links; `destructive` styles it red,
 // `separated` draws a divider above. Arrow keys move, Escape closes.
-const ActionMenu = ({ label = 'More', items = [] }) => {
+// Row menus pass `triggerContent` / `triggerLabel` / `triggerClassName` for an
+// icon button, and `portal` so the menu escapes a clipping table or card.
+const TRIGGER_CLS = 'inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-surface-3 hover:bg-hairline text-ink border border-hairline-strong transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
+const MENU_W = 224;
+
+const ActionMenu = ({ label = 'More', items = [], triggerContent, triggerLabel, triggerClassName, portal = false }) => {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
   const menuId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     menuRef.current?.querySelector('[role="menuitem"]:not([disabled])')?.focus();
-    const onDown = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const onDown = (e) => {
+      if (wrapRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const dismiss = () => setOpen(false);
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
+    if (portal) { window.addEventListener('resize', dismiss); window.addEventListener('scroll', dismiss, true); }
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', dismiss, true);
+    };
+  }, [open, portal]);
+
+  const toggle = () => {
+    if (!open && portal && btnRef.current) {
+      const r = btnRef.current.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const vw = window.innerWidth || 1024;
+      const left = Math.max(8, Math.min(r.right - MENU_W, vw - MENU_W - 8));
+      // Open upwards when the button sits in the lower part of the window.
+      setPos(r.bottom > vh * 0.6 ? { bottom: vh - r.top + 4, left } : { top: r.bottom + 4, left });
+    }
+    setOpen((v) => !v);
+  };
 
   const close = (refocus = true) => {
     setOpen(false);
@@ -40,30 +68,38 @@ const ActionMenu = ({ label = 'More', items = [] }) => {
 
   const visible = items.filter(Boolean);
   if (visible.length === 0) return null;
+  const wrap = (node) => (portal ? createPortal(node, document.body) : node);
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative" onClick={(e) => { if (portal) e.stopPropagation(); }}>
       <button
         ref={btnRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((v) => !v)}
-        onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}
-        className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium bg-surface-3 hover:bg-hairline text-ink border border-hairline-strong transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+        aria-label={triggerLabel}
+        onClick={toggle}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); toggle(); } }}
+        className={triggerClassName || TRIGGER_CLS}
       >
-        {label}
-        <ChevronDown size={14} aria-hidden="true" className={`text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`} />
+        {triggerContent ?? (
+          <>
+            {label}
+            <ChevronDown size={14} aria-hidden="true" className={`text-ink-2 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </>
+        )}
       </button>
-      {open && (
+      {open && wrap(
         <div
           ref={menuRef}
           id={menuId}
           role="menu"
-          aria-label={`${label} actions`}
+          aria-label={triggerLabel || `${label} actions`}
           onKeyDown={onMenuKey}
-          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 z-40 w-56 max-w-[calc(100vw-2rem)] py-1.5 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)]"
+          onClick={(e) => e.stopPropagation()}
+          style={portal && pos ? { position: 'fixed', zIndex: 9999, ...pos } : undefined}
+          className={`${portal ? '' : 'absolute left-0 sm:left-auto sm:right-0 top-full mt-1 z-40'} w-56 max-w-[calc(100vw-2rem)] py-1.5 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)] text-left`}
         >
           {visible.map((item) => {
             const Icon = item.busy ? Loader2 : item.icon;

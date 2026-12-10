@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Briefcase, CalendarClock, ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import { Briefcase, CalendarClock, ChevronDown, ChevronRight, Loader2, MoreHorizontal } from 'lucide-react';
+import ActionMenu from '../job/ActionMenu';
 import { FUNNEL_STAGES } from '../../lib';
 import {
   ALL_STAGES, BOARD_SAVED_LIMIT, STAGE_LABELS, TOP_MATCH_ROLE_FIT,
@@ -9,7 +10,7 @@ import { MatchMeter, StatusText } from '../ui';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 
-const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => {
+const BoardCard = ({ job, busy, provisional, onViewJob, onMove, onDragStart, onDragEnd }) => {
   const status = statusOf(job);
   const rf = roleFitOf(job);
   const total = totalOf(job);
@@ -25,16 +26,28 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         onDragStart(job.id);
       }}
       onDragEnd={onDragEnd}
-      className={`rounded-lg border border-hairline bg-surface-2 p-3 space-y-2 cursor-grab active:cursor-grabbing ${lit ? 'card-lit' : ''} ${busy ? 'opacity-60' : ''}`}
+      className={`group rounded-lg border border-hairline bg-surface-2 p-3 space-y-2 cursor-grab active:cursor-grabbing ${lit ? 'card-lit' : ''} ${busy ? 'opacity-60' : ''}`}
     >
-      <button
-        type="button"
-        onClick={() => onViewJob?.(job)}
-        className={`block w-full text-left text-sm text-ink hover:text-info rounded-sm break-words ${lit ? 'font-semibold' : 'font-medium'} ${FOCUS}`}
-      >
-        {job.title || 'Untitled job'}
-        {lit && <span className="sr-only"> (Top match)</span>}
-      </button>
+      <div className="flex items-start gap-1">
+        <button
+          type="button"
+          onClick={() => onViewJob?.(job)}
+          className={`flex-1 min-w-0 text-left text-sm text-ink hover:text-info rounded-sm break-words ${lit ? 'font-semibold' : 'font-medium'} ${FOCUS}`}
+        >
+          {job.title || 'Untitled job'}
+          {lit && <span className="sr-only"> (Top match)</span>}
+        </button>
+        {/* Moving by keyboard or touch: a small menu instead of a select on every card. */}
+        <ActionMenu
+          portal
+          triggerLabel={`Move ${job.title || 'job'} to another stage`}
+          triggerContent={busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <MoreHorizontal size={16} aria-hidden="true" />}
+          triggerClassName={`-mt-1 -mr-1.5 shrink-0 inline-flex items-center justify-center w-11 h-11 sm:w-7 sm:h-7 rounded-md text-ink-2 hover:text-ink hover:bg-hairline-strong transition-colors ${FOCUS}`}
+          items={ALL_STAGES.filter((s) => s !== status).map((s) => ({
+            key: s, label: `Move to ${STAGE_LABELS[s]}`, disabled: busy, onSelect: () => onMove(job, s),
+          }))}
+        />
+      </div>
       <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
         <Briefcase size={12} aria-hidden="true" className="shrink-0" />
         <span className="truncate">{job.company || 'Unknown company'}</span>
@@ -44,12 +57,12 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
         {total == null ? (
           <span className="text-ink-2">Not scored</span>
         ) : (
-          <span className="inline-flex items-center gap-3">
+          <>
             {rf != null
-              ? <MatchMeter score={rf} size="sm" showLabel />
+              ? <MatchMeter score={rf} size="sm" showLabel provisional={provisional} />
               : <span className="text-ink-2">Fit <span aria-label="not scored">—</span></span>}
-            <span className="text-ink-2 tabular-nums">Overall {Math.round(total)}</span>
-          </span>
+            <span className="text-ink-2 tabular-nums whitespace-nowrap">Overall {Math.round(total)}</span>
+          </>
         )}
         {followUp && (
           <span className={`inline-flex items-center gap-1 ${due ? 'text-warning' : 'text-ink-2'}`}>
@@ -57,28 +70,17 @@ const BoardCard = ({ job, busy, onViewJob, onMove, onDragStart, onDragEnd }) => 
             {due ? 'Follow-up due' : 'Follow up'} {followUp}
           </span>
         )}
-        {busy && <Loader2 size={12} className="animate-spin text-ink-2" aria-label="Saving" />}
+        {busy && <span className="sr-only">Saving</span>}
       </div>
-      <select
-        value=""
-        disabled={busy}
-        aria-label={`Move ${job.title || 'job'} to another stage`}
-        onChange={(e) => { if (e.target.value) onMove(job, e.target.value); }}
-        className={`w-full h-11 sm:h-8 px-2 rounded-md bg-surface-2 border border-hairline-strong text-xs text-ink disabled:opacity-50 ${FOCUS}`}
-      >
-        <option value="">Move to…</option>
-        {ALL_STAGES.filter((s) => s !== status).map((s) => (
-          <option key={s} value={s}>{STAGE_LABELS[s]}</option>
-        ))}
-      </select>
     </li>
   );
 };
 
 // Kanban board: drag a card onto a column to change its status, or use the
-// "Move to…" select on each card (keyboard / touch alternative).
-const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
-  const columns = useMemo(() => boardColumns(jobs), [jobs]);
+// card's menu (keyboard / touch alternative). Cards follow
+// the dashboard's Sort (Fit by default).
+const BoardView = ({ jobs = [], movingIds, onMove, onViewJob, sortBy, sortSalary = false, provisional = false }) => {
+  const columns = useMemo(() => boardColumns(jobs, { sortBy, sortSalary }), [jobs, sortBy, sortSalary]);
   const [dragId, setDragId] = useState(null);
   const [overCol, setOverCol] = useState(null);
   const [showAllSaved, setShowAllSaved] = useState(false);
@@ -94,11 +96,11 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
     if (job && statusOf(job) !== stage) onMove(job, stage);
   };
 
-  const cardProps = { onViewJob, onMove, onDragStart: setDragId, onDragEnd: () => { setDragId(null); setOverCol(null); } };
+  const cardProps = { provisional, onViewJob, onMove, onDragStart: setDragId, onDragEnd: () => { setDragId(null); setOverCol(null); } };
 
   return (
     <div className={`overflow-x-auto pb-3 rounded-xl ${FOCUS}`} role="region" aria-label="Job board" tabIndex={0}>
-      <div className="flex items-start gap-3 min-w-max">
+      <div className="grid grid-cols-[repeat(5,minmax(184px,1fr))_auto] items-start gap-3 min-w-max lg:min-w-0">
         {FUNNEL_STAGES.map((stage) => {
           const all = columns[stage] || [];
           const limited = stage === 'saved' && !showAllSaved && all.length > BOARD_SAVED_LIMIT;
@@ -111,7 +113,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
               onDragOver={(e) => { if (dragId != null) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overCol !== stage) setOverCol(stage); } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverCol((c) => (c === stage ? null : c)); }}
               onDrop={dropOn(stage)}
-              className={`w-64 shrink-0 rounded-xl border bg-surface p-2 transition-colors ${overCol === stage ? 'border-info-line bg-info-soft' : 'border-hairline'}`}
+              className={`min-w-0 rounded-xl border bg-surface p-2 transition-colors ${overCol === stage ? 'border-info-line bg-info-soft' : 'border-hairline'}`}
             >
               <h2 id={headingId} className="flex items-center justify-between px-2 py-2 text-xs font-semibold text-ink-2 font-sans tracking-normal">
                 <StatusText status={stage} className="!text-ink font-semibold">{STAGE_LABELS[stage]}</StatusText>
@@ -130,7 +132,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
                   onClick={() => setShowAllSaved((v) => !v)}
                   className={`mt-2 w-full min-h-11 px-3 rounded-lg text-xs font-medium text-ink bg-surface-3 hover:bg-hairline border border-hairline-strong ${FOCUS}`}
                 >
-                  {showAllSaved ? `Show top ${BOARD_SAVED_LIMIT}` : `Show all ${all.length}`}
+                  {showAllSaved ? `Show first ${BOARD_SAVED_LIMIT}` : `Show all ${all.length}`}
                 </button>
               )}
             </section>
@@ -139,7 +141,7 @@ const BoardView = ({ jobs = [], movingIds, onMove, onViewJob }) => {
 
         <section
           aria-label="Closed"
-          className={`${closedOpen ? 'w-64' : 'w-36'} shrink-0 rounded-xl border border-hairline bg-surface p-2`}
+          className={`${closedOpen ? 'w-56' : 'w-28'} shrink-0 rounded-xl border border-hairline bg-surface p-2`}
         >
           <button
             type="button"

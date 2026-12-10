@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_WEIGHTS, parseWeights, remoteOverstated,
   BOARD_SAVED_LIMIT, addDays, boardColumns, companyOptions, dateOnly, filterJobs,
   isFollowUpDue, isLowData, localISODate, matchesView, needsData, placeholderFactors,
   roleFitOf, sortJobs, statusOf, statusPatch, viewCounts, DEFAULT_SORT, SORT_OPTIONS,
@@ -184,5 +185,44 @@ describe('statusPatch', () => {
   });
   it('sends only the status for other stages', () => {
     expect(statusPatch({}, 'interview', TODAY)).toEqual({ status: 'interview' });
+  });
+});
+
+describe('board order follows the Sort control (F9)', () => {
+  const mk = (id, fit, total, created) => ({
+    id, title: `J${id}`, status: 'saved', score_total: total, score_role_fit: fit, created_at: created,
+    score_breakdown: { role_fit: { ai_scored: true } },
+  });
+  const jobs = [mk(1, 90, 60, '2026-12-01'), mk(2, 60, 95, '2026-12-03'), mk(3, 75, 80, '2026-12-02')];
+  it('defaults to Fit', () => {
+    expect(boardColumns(jobs).saved.map((j) => j.id)).toEqual([1, 3, 2]);
+  });
+  it('uses Overall or Newest when chosen', () => {
+    expect(boardColumns(jobs, { sortBy: 'Overall' }).saved.map((j) => j.id)).toEqual([2, 3, 1]);
+    expect(boardColumns(jobs, { sortBy: 'Date' }).saved.map((j) => j.id)).toEqual([2, 3, 1]);
+  });
+});
+
+describe('remoteOverstated (F12)', () => {
+  const base = { remote_policy: 'remote', description_raw: 'Fully remote team.' };
+  it('is empty for a remote posting with no office words', () => {
+    expect(remoteOverstated(base)).toEqual([]);
+  });
+  it('finds office words in the description or the rationale, any case', () => {
+    expect(remoteOverstated({ ...base, description_raw: 'Remote, but HYBRID: 3 Days a Week In the NYC office.' })).toEqual(['hybrid', 'days a week in']);
+    expect(remoteOverstated({ ...base, score_breakdown: { role_fit: { rationale: 'Mentions in-office Fridays.' } } })).toEqual(['in-office']);
+    expect(remoteOverstated({ ...base, description_raw: 'Onsite twice a month; in office for planning.' })).toEqual(['in office', 'onsite']);
+  });
+  it('only applies to jobs stored as remote', () => {
+    expect(remoteOverstated({ ...base, remote_policy: 'hybrid', description_raw: 'hybrid' })).toEqual([]);
+    expect(remoteOverstated({ remote_policy: 'remote' })).toEqual([]);
+  });
+});
+
+describe('parseWeights (F24)', () => {
+  it('reads remote, fit, company, pay and falls back to the defaults', () => {
+    expect(parseWeights('50, 25, 15, 10')).toEqual({ remote: 50, fit: 25, company: 15, comp: 10 });
+    expect(parseWeights('bad')).toEqual(DEFAULT_WEIGHTS);
+    expect(parseWeights(undefined)).toEqual({ remote: 40, fit: 30, company: 20, comp: 10 });
   });
 });

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { meterStep, meterFillClass, meterWidthPct } from '../meter';
 import { createPortal } from 'react-dom';
-import { ChevronDown, AlertCircle, Check, Loader2 } from 'lucide-react';
+import { ChevronDown, AlertCircle, Check, Info, Loader2 } from 'lucide-react';
 import { API_BASE } from '../lib';
 
 // ===========================================================================
@@ -259,14 +259,17 @@ export class ErrorBoundary extends React.Component {
   }
   render() {
     if (this.state.hasError) {
+      const raw = [this.state.error?.toString(), this.state.error?.stack].filter(Boolean).join('\n\n');
       return (
-        <div className="p-8 bg-danger-soft border border-danger-line rounded-xl text-danger">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><AlertCircle size={24} /> Something went wrong</h2>
-          <pre className="text-sm bg-canvas p-4 rounded-xl overflow-auto border border-hairline">
-            {this.state.error?.toString()}
-          </pre>
-          <button onClick={() => window.location.reload()} className="mt-4 px-4 py-2 bg-danger text-on-danger rounded-lg text-sm font-medium hover:bg-danger/85 transition-colors">
-            Reload Page
+        <div role="alert" className="p-6 bg-surface border border-danger-line rounded-xl text-ink max-w-2xl">
+          <h2 className="text-lg font-semibold mb-2 flex items-center gap-2 text-danger"><AlertCircle size={20} aria-hidden="true" /> This screen stopped working</h2>
+          <p className="text-sm text-ink-soft">Your jobs and settings are safe on the Spotlight server. Reload the page to carry on; if it happens again, the details below help track it down.</p>
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer w-fit rounded-sm text-ink-2 hover:text-ink focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus">Details</summary>
+            <pre className="mt-2 text-xs bg-canvas text-ink-2 p-4 rounded-lg overflow-auto max-h-64 border border-hairline whitespace-pre-wrap break-words">{raw}</pre>
+          </details>
+          <button type="button" onClick={() => window.location.reload()} className="mt-5 h-9 px-4 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+            Reload page
           </button>
         </div>
       );
@@ -274,6 +277,78 @@ export class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+// Small explanation behind a button: click or Enter opens it, Escape or a
+// click elsewhere closes it. Rendered in a portal (fixed position) so table
+// and card overflow never clip it; clicks inside never reach a clickable row.
+export const InfoPopover = ({ label, children, trigger, buttonClassName = '', className = '', width = 'w-72' }) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const btnRef = React.useRef(null);
+  const popRef = React.useRef(null);
+  const id = React.useId();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (btnRef.current?.contains(e.target) || popRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus(); } };
+    const dismiss = () => setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', dismiss, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', dismiss, true);
+    };
+  }, [open]);
+
+  const toggle = (e) => {
+    e.stopPropagation();
+    if (!open && btnRef.current) {
+      const r = btnRef.current.getBoundingClientRect();
+      const w = 288;
+      const left = Math.max(8, Math.min(r.left, (window.innerWidth || 1024) - w - 8));
+      setPos({ top: r.bottom + 6, left });
+    }
+    setOpen((v) => !v);
+  };
+
+  return (
+    <span className={`inline-flex ${className}`} onClick={(e) => e.stopPropagation()}>
+      <button
+        ref={btnRef}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={toggle}
+        className={buttonClassName || 'inline-flex items-center justify-center w-6 h-6 rounded-full text-ink-2 hover:text-ink hover:bg-surface-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus'}
+      >
+        {trigger ?? <Info size={14} aria-hidden="true" />}
+      </button>
+      {open && createPortal(
+        <div
+          ref={popRef}
+          id={id}
+          role="note"
+          aria-label={label}
+          onClick={(e) => e.stopPropagation()}
+          className={`fixed ${width} max-w-[calc(100vw-1rem)] p-3 bg-surface-2 border border-hairline-strong rounded-lg shadow-[0_8px_24px_var(--shadow-color)] text-sm font-normal text-ink-soft text-left whitespace-normal leading-relaxed`}
+          style={{ top: pos.top, left: pos.left, zIndex: 9999 }}
+        >
+          {children}
+        </div>,
+        document.body,
+      )}
+    </span>
+  );
+};
 
 // (mock fallback data removed — the dashboard renders only real API data now)
 
@@ -319,18 +394,27 @@ export const Badge = ({ children, variant = 'default' }) => {
 const METER_TRACK = { md: 'w-[88px] h-2', sm: 'w-14 h-1.5' };
 
 // `showLabel` prints the label before the number (cards, where no column header names it).
-export const MatchMeter = ({ score, label = 'Fit', size = 'md', showLabel = false, className = '' }) => {
+// `provisional`: setup is unfinished, so the score was measured against the
+// example profile. The track becomes an outline with a grey fill, and says so.
+export const PROVISIONAL_NOTE = 'Provisional: scored against the example profile until you finish setup.';
+
+export const MatchMeter = ({ score, label = 'Fit', size = 'md', showLabel = false, provisional = false, className = '' }) => {
   const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
   const strong = meterStep(value) === 'strong';
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`} role="img" aria-label={`${label} ${value} of 100`}>
+    <span
+      className={`inline-flex items-center gap-2 ${className}`}
+      role="img"
+      aria-label={`${label} ${value} of 100${provisional ? ', provisional' : ''}`}
+      title={provisional ? PROVISIONAL_NOTE : undefined}
+    >
       {showLabel && <span aria-hidden="true" className={`text-ink-2 ${size === 'sm' ? 'text-xs' : 'text-sm'}`}>{label}</span>}
-      <span aria-hidden="true" className={`tabular-nums ${showLabel ? '' : 'text-right'} ${size === 'sm' ? `${showLabel ? '' : 'w-6 '}text-xs` : `${showLabel ? '' : 'w-7 '}text-sm`} ${strong ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
+      <span aria-hidden="true" className={`tabular-nums ${showLabel ? '' : 'text-right'} ${size === 'sm' ? `${showLabel ? '' : 'w-6 '}text-xs` : `${showLabel ? '' : 'w-7 '}text-sm`} ${strong && !provisional ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
         {value}
       </span>
-      <span aria-hidden="true" className={`relative shrink-0 ${METER_TRACK[size] || METER_TRACK.md} rounded-full bg-meter-track`}>
+      <span aria-hidden="true" className={`relative shrink-0 ${METER_TRACK[size] || METER_TRACK.md} rounded-full ${provisional ? 'ring-1 ring-inset ring-ink-muted/70' : 'bg-meter-track'}`}>
         <span
-          className={`absolute inset-y-0 left-0 rounded-full ${meterFillClass(value)}`}
+          className={`absolute inset-y-0 left-0 rounded-full ${provisional ? 'bg-ink-muted/70' : meterFillClass(value)}`}
           style={{ width: `${meterWidthPct(value)}%` }}
         />
       </span>

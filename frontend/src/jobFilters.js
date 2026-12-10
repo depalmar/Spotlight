@@ -176,12 +176,13 @@ export function sortJobs(jobs, { sortBy = DEFAULT_SORT, sortSalary = false } = {
   });
 }
 
-// Board columns keyed by stage plus `closed` (rejected + withdrawn), each
-// sorted by role fit so the Saved column's "top N" is the best N.
-export function boardColumns(jobs) {
+// Board columns keyed by stage plus `closed` (rejected + withdrawn), each in
+// the dashboard's chosen order (Fit by default), so the Saved column's first
+// N are the first N of that order.
+export function boardColumns(jobs, { sortBy = DEFAULT_SORT, sortSalary = false } = {}) {
   const cols = { closed: [] };
   for (const s of FUNNEL_STAGES) cols[s] = [];
-  for (const job of sortJobs(jobs, { sortBy: 'Fit' })) {
+  for (const job of sortJobs(jobs, { sortBy, sortSalary })) {
     const s = statusOf(job);
     if (FUNNEL_STAGES.includes(s)) cols[s].push(job);
     else if (EXIT_STAGES.includes(s)) cols.closed.push(job);
@@ -196,4 +197,28 @@ export function statusPatch(job, nextStatus, today = localISODate()) {
   const body = { status: nextStatus };
   if (nextStatus === 'applied' && !dateOnly(job?.applied_date)) body.applied_date = today;
   return body;
+}
+
+// Words in a posting or in the AI notes that suggest office days.
+export const OFFICE_HINTS = ['hybrid', 'in-office', 'in office', 'days a week in', 'onsite'];
+
+// When a job is stored as remote but its description or the role-fit
+// rationale mentions office days, return the phrases found; otherwise [].
+// A plain case-insensitive keyword check, so it can be wrong ("hybrid cloud").
+export function remoteOverstated(job) {
+  if (String(job?.remote_policy || '').toLowerCase() !== 'remote') return [];
+  const text = [job.description_raw, job.score_breakdown?.role_fit?.rationale]
+    .filter((t) => typeof t === 'string').join('\n').toLowerCase();
+  if (!text) return [];
+  return OFFICE_HINTS.filter((w) => text.includes(w));
+}
+
+// SCORING_WEIGHTS ("40,30,20,10": remote, fit, company, pay) as numbers;
+// the defaults when it is missing or malformed.
+export const DEFAULT_WEIGHTS = { remote: 40, fit: 30, company: 20, comp: 10 };
+export function parseWeights(value) {
+  const parts = String(value ?? '').split(',').map((p) => Number(p.trim()));
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n) || n < 0)) return { ...DEFAULT_WEIGHTS };
+  const [remote, fit, company, comp] = parts;
+  return { remote, fit, company, comp };
 }

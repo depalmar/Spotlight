@@ -197,6 +197,23 @@ export function summarizeResume(resume) {
 
 export const ONBOARDING_FLAGS = ['profile_customized', 'resume_customized', 'ai_connected', 'search_configured', 'has_jobs'];
 
+// The first unfinished setup step, in the order that matters for scoring:
+// { flag, text, provisional }. `provisional` means Fit is still measured
+// against the example profile or résumé. null when nothing is missing.
+const SETUP_STEPS_TEXT = [
+  { flag: 'ai_connected', text: 'Connect an AI provider so jobs can be scored.', provisional: false },
+  { flag: 'resume_customized', text: 'Add your résumé so jobs are scored against you.', provisional: true },
+  { flag: 'profile_customized', text: 'Add your skills and target titles so Fit reflects what you want.', provisional: true },
+  { flag: 'search_configured', text: 'Set up job search so Spotlight can find new jobs for you.', provisional: false },
+  { flag: 'has_jobs', text: 'Add your first job to see it scored.', provisional: false },
+];
+export function nextSetupStep(status) {
+  if (!status) return null;
+  return SETUP_STEPS_TEXT.find((s) => !status[s.flag]) || null;
+}
+/** True while scores are measured against the example profile or résumé. */
+export const scoresProvisional = (status) => Boolean(status) && (!status.resume_customized || !status.profile_customized);
+
 /** How many of the five setup steps the backend reports as done. */
 export const onboardingDoneCount = (status) => ONBOARDING_FLAGS.filter((k) => status?.[k]).length;
 
