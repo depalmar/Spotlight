@@ -157,8 +157,13 @@ def test_demo_documents(tmp_db):
         doc = Document(Path(config.OUTPUT_DIR) / f["name"])
         assert doc.paragraphs[0].text.startswith("Jane Doe")  # the demo candidate, not the user's résumé
         assert "## Cover letter for" in job["interview_notes"]
-    for f in (f for f in files if f["kind"] == "tailoring"):
-        data = json.loads((Path(config.OUTPUT_DIR) / f["name"]).read_text(encoding="utf-8"))
+    # Files lists the readable Word notes; the JSON beside each stays for the exports.
+    tailoring = [f for f in files if f["kind"] == "tailoring"]
+    assert tailoring and all(f["name"].endswith(".docx") for f in tailoring)
+    for f in tailoring:
+        doc = Document(Path(config.OUTPUT_DIR) / f["name"])
+        assert doc.paragraphs[0].text == "Tailoring notes"
+        data = json.loads((Path(config.OUTPUT_DIR) / f["name"].replace(".docx", ".json")).read_text(encoding="utf-8"))
         assert data["demo_seed"] is True and "tailored_summary" not in data
 
     # Every featured bullet is a real bullet of the demo résumé (tailoring only reorders).

@@ -51,6 +51,7 @@ class TestClassify:
         ("resume_12.docx", ("resume", 12)),
         ("cover_letter_3.docx", ("cover_letter", 3)),
         ("tailoring_45.json", ("tailoring", 45)),
+        ("tailoring_45.docx", ("tailoring", 45)),
     ])
     def test_own_names(self, name, expected):
         assert output_files.classify(name) == expected
@@ -59,7 +60,7 @@ class TestClassify:
         "", "notes.txt", "resume.docx", "resume_0.docx", "resume_01.docx", "resume_-1.docx", "resume_1.docx.exe",
         "resume_1.pdf", "RESUME_1.DOCX", "resume_12345678901.docx", "../resume_1.docx", "..\\resume_1.docx",
         "sub/resume_1.docx", "resume_1.docx/", "resume_1.docx ", " resume_1.docx", "resume_1.docx\x00",
-        "cover-letter_1.docx", "tailoring_1.docx", "interview-prep-1.docx", "Jane_Doe_Full_Resume.docx", None, 7,
+        "cover-letter_1.docx", "tailoring_1.pdf", "interview-prep-1.docx", "Jane_Doe_Full_Resume.docx", None, 7,
     ])
     def test_everything_else_is_refused(self, name):
         assert output_files.classify(name) is None
@@ -100,6 +101,16 @@ class TestList:
         assert by_name["resume_999.docx"]["job"] is None  # "Job removed"
         assert data["total_size"] == sum(f["size"] for f in data["files"])
         assert [k["kind"] for k in data["kinds"]] == ["resume", "cover_letter", "tailoring"]
+
+    def test_tailoring_notes_list_the_word_copy_and_hide_its_json(self, client, out_dir):
+        a, b = _job(11), _job(12)
+        _write(out_dir / f"tailoring_{a}.docx", mtime=1_700_000_300)
+        _write(out_dir / f"tailoring_{a}.json", b'{"a": 1}', mtime=1_700_000_300)
+        _write(out_dir / f"tailoring_{b}.json", b'{"b": 1}', mtime=1_700_000_100)  # an older run, no Word copy
+        names = [f["name"] for f in client.get("/api/files").json()["files"]]
+        assert names == [f"tailoring_{a}.docx", f"tailoring_{b}.json"]
+        res = client.get(f"/api/files/tailoring_{a}.docx")
+        assert res.status_code == 200 and res.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument")
 
     def test_missing_folder_is_an_empty_list(self, client):
         assert client.get("/api/files").json()["files"] == []
@@ -201,6 +212,14 @@ class TestDownload:
 
 
 class TestDelete:
+    def test_deleting_tailoring_notes_takes_the_json_along(self, client, out_dir):
+        job_id = _job(13)
+        docx = _write(out_dir / f"tailoring_{job_id}.docx")
+        data = _write(out_dir / f"tailoring_{job_id}.json", b'{"a": 1}')
+        assert client.delete(f"/api/files/tailoring_{job_id}.docx").status_code == 204
+        assert not docx.exists() and not data.exists()
+        assert client.get("/api/files").json()["files"] == []
+
     def test_delete_removes_file_and_clears_job_path(self, client, out_dir):
         job_id = _job(5)
         path = _write(out_dir / f"resume_{job_id}.docx")

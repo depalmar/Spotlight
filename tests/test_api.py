@@ -1,4 +1,5 @@
 """Tests for api.py — FastAPI webhook endpoints."""
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -164,6 +165,33 @@ class TestTailorResume:
             data = response.json()
             assert data["status"] == "success"
             assert "notes" in data
+
+    def test_tailor_writes_readable_notes_beside_the_json(self, client, tmp_path):
+        import json as _json
+        import zipfile
+
+        import config
+
+        resume_file = tmp_path / "master_resume.json"
+        resume_file.write_text(_json.dumps({"contact": {"name": "Test"}, "summary": "Test", "experience": []}), encoding="utf-8")
+        out = Path(config.OUTPUT_DIR)
+        with patch("api.db") as mock_db, patch("api.call_ai_json") as mock_ai, \
+             patch("api.MASTER_RESUME_PATH", resume_file):
+            mock_db.get_job.return_value = SAMPLE_JOB
+            mock_ai.return_value = {
+                "tailored_summary": "A strong security candidate.",
+                "priority_skills": ["Python"],
+                "talking_points": ["Point 1"],
+                "bullets_to_emphasize": [],
+                "gaps_to_address": ["Gap 1"],
+                "application_strategy": "Apply directly.",
+            }
+            assert client.post("/api/jobs/1/tailor").status_code == 200
+        notes = out / "tailoring_1.docx"
+        assert notes.is_file() and (out / "tailoring_1.json").is_file()
+        with zipfile.ZipFile(notes) as z:
+            body = z.read("word/document.xml").decode("utf-8")
+        assert "Tailoring notes" in body and "Talking points" in body and "Point 1" in body
 
     def test_tailor_job_not_found(self, client):
         with patch("api.db") as mock_db:
