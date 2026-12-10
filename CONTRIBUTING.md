@@ -1,6 +1,10 @@
 # Contributing to Spotlight
 
-Thank you for your interest in contributing to Spotlight — an AI-powered job search platform in Python.
+Thank you for your interest in Spotlight.
+
+**Bug reports and feature suggestions are welcome** as GitHub issues (templates are provided). **Code contributions are not accepted at the moment:** Spotlight is licensed under PolyForm Strict, which does not permit changes or new works, and the author keeps sole ownership of the code. Pull requests from outside the project will be closed without review; please open an issue describing the problem or idea instead.
+
+The rest of this page describes how the project is built and tested, for running it from source.
 
 ## Development Setup
 
@@ -92,4 +96,4 @@ Be respectful and constructive. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-Spotlight is released under the [PolyForm Noncommercial License 1.0.0](LICENSE). It is source-available, not an OSI open-source license. By contributing you agree your contributions are provided under the same terms.
+Spotlight is released under the [PolyForm Strict License 1.0.0](LICENSE). It is source-available, not an OSI open-source license: noncommercial use is permitted, while redistribution, changes and new works are not. See the README's License section.
