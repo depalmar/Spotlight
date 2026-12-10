@@ -95,6 +95,7 @@
 
   /* Sidebar nav hues: one per main view (icon chips). */
   --color-nav-dashboard: var(--nav-dashboard);
+  --color-nav-files: var(--nav-files);
   --color-nav-analytics: var(--nav-analytics);
   --color-nav-chat: var(--nav-chat);
   --color-nav-settings: var(--nav-settings);
@@ -186,11 +187,12 @@
   --lit: color-mix(in srgb, var(--accent) 9%, transparent);
   --lit-soft: color-mix(in srgb, var(--accent) 5%, transparent);
 
-  /* Sidebar nav hues, in nav order (Dashboard, Analytics, Chat, Settings,
-     Setup). Checked with the dataviz validate_palette.js as a categorical set
+  /* Sidebar nav hues, in nav order (Dashboard, Files, Analytics, Chat,
+     Settings, Setup). Checked with the dataviz validate_palette.js as a categorical set
      against --surface (adjacent pairs: CVD and normal-vision separation, band,
      chroma, 3:1 contrast); the icon keeps >= 3:1 on its own tinted chip. */
   --nav-dashboard: #4a90f0;
+  --nav-files: #e06aa8; /* 5.22:1 on surface, 4.46:1 on its chip, 5.89:1 under on-nav */
   --nav-analytics: #2fae4a;
   --nav-chat: #9887ef;
   --nav-settings: #14a88e;
@@ -287,6 +289,7 @@
 
   /* Sidebar nav hues (same check as the dark set); each icon >= 3:1 on its 12% chip. */
   --nav-dashboard: #2563c9;
+  --nav-files: #b3307e; /* 5.43:1 on surface, 4.54:1 on its chip, 5.77:1 under on-nav */
   --nav-analytics: #1d7f33;
   --nav-chat: #6a4ce2;
   --nav-settings: #00897b;

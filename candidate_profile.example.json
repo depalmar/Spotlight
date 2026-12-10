@@ -1,48 +1,55 @@
 {
   "core_skills": [
     "Python",
-    "JavaScript",
+    "Go",
     "TypeScript",
-    "React",
-    "Node.js",
+    "FastAPI",
     "PostgreSQL",
+    "Kafka",
     "AWS",
-    "Docker",
-    "Kubernetes"
+    "Kubernetes",
+    "Terraform",
+    "Distributed systems"
   ],
   "ai_ml_skills": [
-    "Machine Learning",
-    "LLM Integration",
-    "Prompt Engineering",
-    "RAG Pipelines"
+    "LLM integration",
+    "Prompt engineering",
+    "RAG pipelines",
+    "Model evaluation"
   ],
   "platforms": [
     "AWS",
-    "GCP",
-    "Azure",
-    "GitHub Actions",
-    "Terraform"
+    "Kubernetes",
+    "Docker",
+    "Terraform",
+    "GitHub Actions"
   ],
   "languages_and_tools": [
     "Python",
+    "Go",
     "TypeScript",
     "SQL",
-    "Go",
-    "Docker",
-    "Git",
-    "VS Code"
+    "Bash",
+    "Redis",
+    "Git"
   ],
   "leadership": [
-    "Tech Lead",
-    "Team Management",
-    "Code Review",
-    "Mentoring"
+    "Tech lead",
+    "Mentoring",
+    "Incident command",
+    "Design reviews",
+    "Hiring"
   ],
-  "certifications": [],
+  "certifications": [
+    "AWS Certified Solutions Architect – Professional",
+    "Certified Kubernetes Administrator",
+    "HashiCorp Certified: Terraform Associate"
+  ],
   "target_titles": [
+    "Staff Software Engineer",
     "Senior Software Engineer",
-    "Staff Engineer",
     "Principal Engineer",
+    "Platform Engineer",
     "Engineering Manager"
   ],
   "preferred_regions": [
@@ -58,9 +65,9 @@
   ],
   "work_arrangement": "remote_or_hybrid",
   "role_fit_criteria": [
-    {"criterion": "Core skills match", "weight": 40},
-    {"criterion": "Domain focus: <describe your target domain, e.g. developer tools or fintech>", "weight": 30},
-    {"criterion": "Title and seniority match", "weight": 15},
-    {"criterion": "Leadership / scope", "weight": 15}
+    {"criterion": "Core skills: backend and platform work in Python or Go on AWS and Kubernetes", "weight": 40},
+    {"criterion": "Domain focus: developer tools, AI platforms or payments infrastructure", "weight": 25},
+    {"criterion": "Title and seniority: senior or staff engineer, or a first engineering manager role", "weight": 20},
+    {"criterion": "Leadership and scope: leads design across teams and mentors engineers", "weight": 15}
   ]
 }

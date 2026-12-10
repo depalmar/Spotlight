@@ -19,6 +19,7 @@ data/
 
 # Generated output
 output/*.docx
+output/*.json
 output/screenshots/
 
 # Personal data (copy examples and customize)

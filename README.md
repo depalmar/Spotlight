@@ -27,6 +27,7 @@ AI-powered job search intelligence platform. Ingests job listings, scores them a
 - **Setup Wizard** -- Five guided steps (profile, résumé, AI connection, where to look, first search); Settings in tabs afterwards
 - **ATS Check** -- Keyword coverage and format checks per job with no AI, plus suggested bullet rewrites you accept one at a time (guidance from the MIT-licensed ResumeSkills pack)
 - **Board View and Saved Views** -- Move jobs between stages, track follow-ups, jump to top matches or jobs that need data
+- **Files** -- Every document Spotlight generated (tailored résumés, cover letters, tailoring notes) in one list with its job, type, dates and size; filter, search, download, or delete with Undo
 
 ## See it in action
 
@@ -116,7 +117,18 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows
 
 Both scripts start the FastAPI backend on `http://localhost:8001` and the React dashboard on **`http://localhost:5173`** (open this). If `frontend/node_modules` is missing they fall back to the legacy Streamlit dashboard on `:8501`.
 
-To try the UI before configuring anything real, load 16 fictional jobs with scores, pipeline stages and history: `python seed_demo.py` (remove them with `python seed_demo.py --clear`).
+### Try it with demo data
+
+To learn the app, or to record a demo, load made-up sample data before configuring anything real:
+
+```bash
+python seed_demo.py           # add the demo jobs and sample documents (safe to run twice)
+python seed_demo.py --clear   # remove all of it again
+```
+
+This adds about 30 fictional jobs at 16 made-up companies, with full postings, scores and role-fit notes, a pipeline with dated stage changes and follow-ups (some applied, in screening, interviewing, with an offer, rejected or withdrawn), AI exposure estimates, company intel for five companies and interview prep for the jobs at the interview stage. A few jobs further along also get sample documents in `output/` (a tailored résumé, a cover letter and tailoring notes), so the **Files** view has something to show. No AI key is needed and nothing is sent anywhere. Everything is tagged `demo_seed`; `--clear` removes those jobs, their history and the sample documents, and leaves your own jobs and files alone.
+
+The demo candidate is **Jane Doe**, a fictional staff engineer whose two-page résumé is `master_resume.example.json` (summary, four roles over ten years with quantified bullets, projects, education, certifications and grouped skills; contact details on `example.com`). `candidate_profile.example.json` describes the same person. Copy both (step 2 above) to try tailoring, cover letters and interview practice on her material, then replace them with your own; the setup wizard keeps reminding you until you do.
 
 The **Streamlit dashboard** (`streamlit run app.py`, or `python run.py` for Streamlit + API) is the legacy UI; new features land in the React frontend.
 
@@ -312,7 +324,7 @@ Spotlight/
 |-- extension/             # Chrome extension
 |-- scripts/               # Utility scripts
 |-- data/                  # SQLite DB (gitignored)
-|-- output/                # Generated documents
+|-- output/                # Generated documents (listed in the Files view)
 ```
 
 ## Extending

@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 import db
+from api_files import router as files_router
 from api_ranking import router as ranking_router
 from api_resume import router as resume_router
 from config import BASE_DIR, CANDIDATE_PROFILE_PATH, MASTER_RESUME_PATH, OUTPUT_DIR, SEARCH_CONFIG_PATH
@@ -85,6 +86,7 @@ _ingest_pending = 0
 app = FastAPI(title="Spotlight Webhook API")
 app.include_router(resume_router)
 app.include_router(ranking_router)  # ranking presets, custom factors, AI exposure (api_ranking.py)
+app.include_router(files_router)  # generated documents in output/ (api_files.py)
 
 app.add_middleware(
     CORSMiddleware,

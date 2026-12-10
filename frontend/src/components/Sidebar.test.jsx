@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BarChart3, LayoutDashboard, ListChecks, MessageSquare, Settings } from 'lucide-react';
+import { BarChart3, FolderOpen, LayoutDashboard, ListChecks, MessageSquare, Settings } from 'lucide-react';
 
 import Sidebar from './Sidebar';
 import App from '../App';
@@ -17,6 +17,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, badge: 3, badgeLabel: '3 follow-ups due' },
+  { id: 'files', label: 'Files', icon: FolderOpen },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -316,7 +317,7 @@ describe('expanded sidebar', () => {
     const chip = (id) => host.querySelector(`[data-nav-chip="${id}"]`).className;
     expect(chip('analytics')).toMatch(/\bbg-nav-analytics\b/);
     expect(chip('analytics')).toMatch(/\btext-on-nav\b/);
-    for (const id of ['dashboard', 'chat', 'settings', 'setup']) {
+    for (const id of ['dashboard', 'files', 'chat', 'settings', 'setup']) {
       expect(chip(id)).toContain(`bg-nav-${id}/12`);
       expect(chip(id)).toContain(`text-nav-${id}`);
     }
@@ -327,7 +328,7 @@ describe('expanded sidebar', () => {
   it('collapsed, the chips are the icons', async () => {
     window.localStorage.setItem(SIDEBAR_KEY, 'collapsed');
     await mount(<Sidebar {...props()} />);
-    expect(host.querySelectorAll('[data-nav-chip]')).toHaveLength(5);
+    expect(host.querySelectorAll('[data-nav-chip]')).toHaveLength(6);
     expect(host.querySelector('[data-nav-chip="dashboard"]').className).toMatch(/\bbg-nav-dashboard\b/);
   });
 });
