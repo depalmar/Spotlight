@@ -79,7 +79,7 @@ describe('AnalyticsView', () => {
   it('renders every panel with full data', () => {
     const html = render({ stats: {}, activity: [], analytics, jobs, onOpenJob: vi.fn(), onNavigate: vi.fn() });
 
-    expect(html).toContain('20 jobs tracked · 15 scored');
+    expect(html).toContain('20 jobs tracked, 15 scored');
     expect(html).toContain('What to do next');
     expect(html).toContain('Review them');
     expect(html).toContain('No follow-ups due.');
@@ -100,7 +100,7 @@ describe('AnalyticsView', () => {
 
     // Matched skills stacked by fit; gaps fall back to one bar on an older backend.
     expect(html).toContain('aria-label="incident response: 9 jobs, 60% of scored jobs. Strong fit 2, Good fit 3, Weak fit 4. Show these jobs."');
-    expect(html).toContain('9 · 60%');
+    expect(html).toContain('9 (60%)');
     expect(html).toContain('aria-label="kubernetes: 6 jobs"');
     expect(html).toContain('bg-warning');
     expect(html).toContain('Gap phrases seen');
@@ -145,7 +145,7 @@ describe('AnalyticsView', () => {
 
   it('shows the legacy pipeline counts from status_counts on an older backend', () => {
     const html = render({ analytics: { total: 3, unscored: 1, status_counts: { saved: 2, applied: 1 }, score_buckets: {} }, jobs: [] });
-    expect(html).toContain('3 jobs tracked · 2 scored');
+    expect(html).toContain('3 jobs tracked, 2 scored');
     expect(html).toContain('aria-label="Saved: 2 jobs now"');
   });
 });

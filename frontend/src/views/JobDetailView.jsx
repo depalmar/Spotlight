@@ -353,7 +353,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                 const tone = fitValue != null && meterStep(fitValue) === 'strong' && !provisional ? 'text-accent-ink' : 'text-ink';
                 return (
                   <>
-                    <div className="text-xs text-ink-2 font-semibold">Fit{provisional && <span className="font-normal" title={PROVISIONAL_NOTE}> · provisional</span>}</div>
+                    <div className="text-xs text-ink-2 font-semibold">Fit{provisional && <span className="font-normal" title={PROVISIONAL_NOTE}> (provisional)</span>}</div>
                     {fitValue == null ? (
                       <div className="font-display text-5xl font-semibold text-ink-2 mt-1" aria-label="Fit not scored">—</div>
                     ) : (
@@ -506,7 +506,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
 
       {/* Score Breakdown */}
       <div className="space-y-4 pt-2">
-        <h2 className="text-xs font-semibold text-ink-muted">Score breakdown</h2>
+        <h2 className="text-base font-semibold text-ink">Score breakdown</h2>
         <ScoreBreakdown
           job={job}
           ranking={ranking}
@@ -525,8 +525,8 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
       {(job.score_breakdown?.role_fit?.rationale || job.score_breakdown?.role_fit?.matching_skills?.length || job.score_breakdown?.role_fit?.missing_skills?.length) && (() => {
         const fit = job.score_breakdown?.role_fit || {};
         const tagCards = [
-          { key: 'matching_skills', label: 'Matching strengths', dot: 'bg-success', text: 'text-success' },
-          { key: 'missing_skills', label: 'Identified gaps', dot: 'bg-warning', text: 'text-warning' },
+          { key: 'matching_skills', label: 'Matching strengths', text: 'text-ink' },
+          { key: 'missing_skills', label: 'Identified gaps', text: 'text-ink' },
         ].filter(({ key }) => fit[key]?.length);
         const sentences = splitSentences(fit.rationale);
         return (
@@ -534,12 +534,9 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
             {/* Strengths and gaps side by side (stacked on phones), the analysis below at full width. */}
             {tagCards.length > 0 && (
               <div className={`grid gap-4 items-start ${tagCards.length > 1 ? 'md:grid-cols-2' : ''}`}>
-                {tagCards.map(({ key, label, dot, text }) => (
+                {tagCards.map(({ key, label, text }) => (
                   <div key={key} className="p-5 bg-surface border border-hairline rounded-xl text-sm">
-                    <div className="flex items-center gap-2 mb-3">
-                      <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dot}`}></span>
-                      <h3 className={`font-semibold text-xs ${text}`}>{label}</h3>
-                    </div>
+                    <h3 className={`mb-3 font-semibold text-sm ${text}`}>{label}</h3>
                     <ul className="flex flex-wrap gap-1.5">
                       {fit[key].map((item) => (
                         <li key={item} className="px-2.5 py-1 rounded-md bg-surface-2 border border-hairline text-ink-soft text-xs leading-snug">{item}</li>
@@ -552,10 +549,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
 
             {sentences.length > 0 && (
               <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-ink-soft leading-relaxed">
-                <div className="flex items-center gap-2 mb-3">
-                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-info"></span>
-                  <h3 className="font-semibold text-info text-xs">AI fit analysis</h3>
-                </div>
+                <h3 className="mb-3 font-semibold text-sm text-ink">AI fit analysis</h3>
                 {sentences.length === 1 ? (
                   <p className="max-w-[90ch]">{sentences[0]}</p>
                 ) : (
@@ -664,7 +658,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
           <div className="text-ink-soft text-sm leading-relaxed space-y-6 animate-in fade-in duration-300">
             <div className="bg-surface-2 p-6 rounded-xl border border-hairline">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xs font-semibold text-ink-muted">Job description</h2>
+                <h2 className="text-base font-semibold text-ink">Job description</h2>
                 <button 
                   disabled={generatingPrep}
                   onClick={async () => {
@@ -710,7 +704,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
         {activeTab === 'contacts' && (
           <div className="text-ink-soft text-sm space-y-6 animate-in fade-in duration-300">
             <div className="bg-surface-2 p-6 rounded-xl border border-hairline mb-6">
-              <h2 className="text-xs font-semibold text-ink-muted mb-4">Add contact</h2>
+              <h2 className="text-base font-semibold text-ink mb-4">Add contact</h2>
               <div className="grid gap-3 md:grid-cols-2 mb-4">
                 <input type="text" placeholder="Name" value={newContact.name} onChange={e => setNewContact({...newContact, name: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-info focus:ring-1 focus:ring-focus transition" />
                 <input type="text" placeholder="Title or role" value={newContact.title} onChange={e => setNewContact({...newContact, title: e.target.value})} className="bg-surface-2 border border-hairline-strong rounded-lg p-2.5 text-sm text-ink focus:outline-hidden focus:border-info focus:ring-1 focus:ring-focus transition" />
@@ -723,7 +717,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
             <div className="grid gap-4 md:grid-cols-2">
               {(job.contacts || []).map((c, i) => (
                 <div key={i} className="bg-surface-2 p-5 rounded-xl border border-hairline relative group">
-                  <button type="button" aria-label={`Remove contact ${c.name || ''}`} onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 p-1 rounded-sm text-ink-muted hover:text-danger opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus transition-all"><Trash2 size={14} aria-hidden="true" /></button>
+                  <button type="button" aria-label={`Remove contact ${c.name || ''}`} onClick={() => handleRemoveContact(i)} className="absolute top-3 right-3 p-1 rounded-sm text-ink-muted hover:text-danger opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus transition-[color,opacity] motion-reduce:transition-none"><Trash2 size={14} aria-hidden="true" /></button>
                   <div className="font-semibold text-ink">{c.name}</div>
                   <div className="text-ink-2 text-xs mb-2">{c.title}</div>
                   {isHttpUrl(c.linkedin) && <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-info hover:underline text-xs block mb-2">LinkedIn profile</a>}
@@ -741,15 +735,15 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
           <div className="text-ink-soft text-sm space-y-6 animate-in fade-in duration-300">
             {job.tailoring_notes && (
               <div className="bg-surface p-6 rounded-xl border border-hairline">
-                <h2 className="text-xs font-semibold text-info mb-4 flex items-center gap-2">
-                  <FileText size={14} aria-hidden="true" /> Tailored résumé strategy
+                <h2 className="text-base font-semibold text-ink mb-4 flex items-center gap-2">
+                  <FileText size={16} aria-hidden="true" className="text-info" /> Tailored résumé strategy
                 </h2>
-                <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.tailoring_notes)}</Markdown>
+                <Markdown className="text-ink-soft [&>*]:max-w-[75ch]">{notesToMarkdown(job.tailoring_notes)}</Markdown>
               </div>
             )}
             <div className="bg-surface-2 p-6 rounded-xl border border-hairline">
               <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
-                <h2 className="text-xs font-semibold text-ink-muted">Interview notes and cover letters</h2>
+                <h2 className="text-base font-semibold text-ink">Interview notes and cover letters</h2>
                 <Button
                   type="button"
                   variant="secondary"
@@ -774,7 +768,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                   <p className="mt-2 text-xs text-ink-2">Saves when you click outside the box. Markdown is supported.</p>
                 </>
               ) : job.interview_notes ? (
-                <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
+                <Markdown className="text-ink-soft [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
               ) : (
                 <p className="text-sm text-ink-2">No notes yet. Generated cover letters and interview prep are saved here, and you can add your own.</p>
               )}
@@ -788,7 +782,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
           <div className="text-ink-soft text-sm space-y-6 animate-in fade-in duration-300">
              <div className="bg-surface-2 p-6 rounded-xl border border-hairline">
                <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-3 mb-6">
-                 <h2 className="text-xs font-semibold text-ink-muted">AI prep material</h2>
+                 <h2 className="text-base font-semibold text-ink">AI prep material</h2>
                  <div className="flex flex-wrap items-center gap-2">
                    <button
                      disabled={generatingPrep}
@@ -819,7 +813,7 @@ const JobDetailView = ({ job: initialJob, onBack, onRefresh, ranking, provisiona
                      fileName={markdownFileName('interview-prep', job)}
                      docxHref={`${API_BASE}/api/jobs/${job.id}/interview-prep.docx`}
                    />
-                   <Markdown className="text-ink-soft bg-canvas p-5 rounded-xl border border-hairline [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
+                   <Markdown className="text-ink-soft [&>*]:max-w-[75ch]">{notesToMarkdown(job.interview_notes)}</Markdown>
                  </>
                ) : (
                  <div className="p-8 text-center text-ink-muted border border-dashed border-hairline rounded-xl leading-relaxed">

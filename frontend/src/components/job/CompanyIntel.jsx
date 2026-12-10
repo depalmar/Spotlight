@@ -60,7 +60,7 @@ export const PipelineJobs = ({ jobs, onOpenJob }) => (
             {job.title}
           </button>
         ) : <span className="text-ink-soft">{job.title}</span>}
-        {' · '}{STATUS_LABEL[job.status] || job.status}
+        {' ('}{STATUS_LABEL[job.status] || job.status}{')'}
       </span>
     ))}
   </p>
@@ -300,7 +300,7 @@ const Sources = ({ view, id }) => {
               >
                 {s.title}
               </a>
-              <span className="text-ink-2"> · {s.domain}{s.date ? ` · ${formatIntelDate(s.date)}` : ''}</span>
+              <span className="text-ink-2"> ({s.domain}{s.date ? `, ${formatIntelDate(s.date)}` : ''})</span>
             </span>
           </li>
         ))}
@@ -430,7 +430,7 @@ const CompanyIntel = ({ job, onJobUpdated, onOpenJob, busy = false, initialView 
             {view.updatedAt ? (
               <>Updated <time dateTime={view.updatedAt} title={formatLocal(view.updatedAt)}>{formatRelative(view.updatedAt)}</time></>
             ) : 'Update date unknown'}
-            {note && <> · {note}</>}
+            {note && <>. {note}</>}
           </p>
         </div>
         <div className="flex flex-col gap-1.5 lg:items-end">

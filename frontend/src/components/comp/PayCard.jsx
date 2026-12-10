@@ -81,11 +81,11 @@ function JobList({ pay }) {
       <ul className="mt-2 divide-y divide-hairline">
         {pay.jobs.map((j) => (
           <li key={j.id} className="py-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="min-w-0 text-ink break-words">{j.title}{j.company ? <span className="text-ink-2"> · {j.company}</span> : null}</span>
+            <span className="min-w-0 text-ink break-words">{j.title}{j.company ? <span className="text-ink-2"> at {j.company}</span> : null}</span>
             <span className="ml-auto tabular-nums text-ink-soft">
               {j.low && j.high ? `${formatK(j.low)}–${formatK(j.high)}` : formatK(j.value)}
             </span>
-            <span className="w-full text-ink-2">{j.location} · Fit {j.fit} · {j.source === 'estimated' ? 'estimated pay' : 'posted pay'}</span>
+            <span className="w-full flex flex-wrap gap-x-3 text-ink-2"><span>Fit {j.fit}</span><span>{j.source === 'estimated' ? 'Estimated pay' : 'Posted pay'}</span>{j.location ? <span>{j.location}</span> : null}</span>
           </li>
         ))}
       </ul>
@@ -98,7 +98,7 @@ function EstimateBlock({ comp, running, onEstimate, compact = false }) {
   const cost = comp?.estimate_cost;
   const price = formatCost(cost?.cost_usd_est);
   const canRun = Boolean(comp?.pay?.stats) && cost?.available !== false;
-  const costLine = ['One AI call', cost?.model, price].filter(Boolean).join(' · ');
+  const costLine = [cost?.model ? `One AI call (${cost.model})` : 'One AI call', price].filter(Boolean).join(', ');
   const action = (
     <Button variant="secondary" className="min-h-11 sm:min-h-9" onClick={onEstimate} loading={running} disabled={running || !canRun}>
       {!running && <Sparkles size={15} aria-hidden="true" />}
@@ -205,7 +205,7 @@ export default function PayCard({ variant = 'settings', jobId, onUse }) {
     return (
       <section aria-labelledby={headingId} className="space-y-4 pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id={headingId} className="text-xs font-semibold text-ink-muted">Pay</h2>
+          <h2 id={headingId} className="text-base font-semibold text-ink">Pay</h2>
           <span className={TAG}>From your pipeline</span>
         </div>
         <div className="p-5 sm:p-6 bg-surface border border-hairline rounded-xl grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

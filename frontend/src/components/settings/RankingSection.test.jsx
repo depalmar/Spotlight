@@ -287,7 +287,7 @@ describe('RankingSection: score this factor for all jobs', () => {
 
     await click(button('Score Visa sponsorship for all jobs'));
     expect(fetchMock.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/ranking/score-factors/estimate?factor_id=cf_0000aaaa']);
-    expect(host.textContent).toContain('13 jobs · model claude-haiku-5-5 · about $0.01');
+    expect(host.textContent).toContain('13 jobs, model claude-haiku-5-5, about $0.01');
     expect(host.textContent).toContain('One AI call per job');
 
     vi.useFakeTimers();

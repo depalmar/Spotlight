@@ -356,7 +356,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
           <summary className={`flex items-center gap-2 min-h-11 px-4 py-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden rounded-xl font-semibold text-ink hover:bg-surface-2 ${FOCUS_RING}`}>
             <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-ink-2 transition-transform group-open:rotate-90" />
             How scoring works
-            <span className="font-normal text-ink-2 hidden sm:inline">· Fit, Overall and each factor</span>
+            <span className="font-normal text-ink-2 hidden sm:inline">(Fit, Overall and each factor)</span>
           </summary>
           <ul className="px-4 pb-4 pt-1 space-y-1.5 list-disc ml-5 leading-relaxed max-w-[85ch]">
             <li><b className="text-ink">Overall</b>: each factor that is on in your ranking preset, times its share. A factor with no data counts as a neutral 50.</li>
@@ -539,7 +539,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
               <>
                 <span aria-hidden="true" className="w-2 h-2 rounded-full bg-warning shrink-0" />
                 <span className="text-warning font-medium">Unsaved changes</span>
-                {invalidReason && !error && <span className="text-ink-2">· {invalidReason}</span>}
+                {invalidReason && !error && <span className="text-ink-2">({invalidReason})</span>}
               </>
             ) : success ? (
               <>

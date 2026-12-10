@@ -226,7 +226,7 @@ export default function Sidebar({
     <aside
       id={SIDEBAR_ID}
       data-collapsed={collapsed ? 'true' : 'false'}
-      className={`hidden md:flex shrink-0 bg-surface border-r border-hairline flex-col transition-[width] ${MOTION} ${collapsed ? 'w-[69px]' : 'w-60'}`}
+      className={`hidden md:flex shrink-0 bg-surface border-r border-hairline flex-col ${collapsed ? 'w-[69px]' : 'w-60'}`}
     >
       <div className="shrink-0 px-5 h-16 flex items-center gap-2.5 border-b border-hairline overflow-hidden">
         {collapsed ? <Logo size={28} title="Spotlight" /> : <LogoLockup size={28} className="shrink-0" />}
@@ -249,7 +249,7 @@ export default function Sidebar({
                 onClick={() => onNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={navName(item)}
-                className={`${ROW} ${collapsed ? 'h-11' : 'h-10'} transition-[color,background-color,border-color,height] ${MOTION} ${
+                className={`${ROW} ${collapsed ? 'h-11' : 'h-10'} transition-colors ${MOTION} ${
                   isActive
                     ? 'bg-info-soft text-ink border-info-line'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-3 border-transparent'

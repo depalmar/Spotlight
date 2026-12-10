@@ -79,7 +79,7 @@ const AiExposureNote = ({ job }) => {
   if (!risk) return null;
   return (
     <span className="shrink-0 whitespace-nowrap" title={`AI estimate: ${risk.likelihood}% likelihood that AI automates this role`}>
-      <span aria-hidden="true">· </span>AI exposure: {risk.levelLabel.toLowerCase()}
+      AI exposure: {risk.levelLabel.toLowerCase()}
     </span>
   );
 };
@@ -480,10 +480,11 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           key={id}
           type="button"
           aria-pressed={layout === id}
+          title={label}
           onClick={() => chooseLayout(id)}
-          className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-ink' : 'text-ink-2 hover:text-ink'}`}
+          className={`inline-flex items-center gap-1.5 h-10 sm:h-8 px-2.5 sm:px-3 rounded-md text-sm font-medium transition-colors ${FOCUS} ${layout === id ? 'bg-surface-3 text-ink' : 'text-ink-2 hover:text-ink'}`}
         >
-          <Icon size={14} aria-hidden="true" /> {label}
+          <Icon size={14} aria-hidden="true" /> <span className="max-sm:sr-only">{label}</span>
         </button>
         );
       })}
@@ -573,13 +574,13 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
     )}
 
     {/* Toolbar: Search · Filters · Sort. Always shown from md up; below md a disclosure. */}
-    <div className="md:hidden flex items-center justify-between gap-3">
+    <div className="md:hidden flex flex-wrap items-center justify-between gap-2">
       <button
         type="button"
         aria-expanded={filtersOpen}
         aria-controls="dashboard-filters"
         onClick={() => setFiltersOpen(o => !o)}
-        className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${activeFilterCount > 0 ? 'text-info border-info-line bg-info-soft' : 'text-ink border-hairline-strong bg-surface hover:bg-surface-3'}`}
+        className={`inline-flex items-center gap-2 min-h-11 px-3 sm:px-4 rounded-lg text-sm font-medium border transition-colors ${FOCUS} ${activeFilterCount > 0 ? 'text-info border-info-line bg-info-soft' : 'text-ink border-hairline-strong bg-surface hover:bg-surface-3'}`}
       >
         <Filter size={15} aria-hidden="true" />
         Filters
@@ -600,7 +601,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           value={search}
           onChange={e => setSearch(e.target.value)}
           onKeyDown={e => { if (e.key === 'Escape' && search) { e.preventDefault(); setSearch(''); } }}
-          className="w-full h-9 bg-transparent text-ink rounded-lg pl-9 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-focus transition placeholder:text-ink-muted"
+          className="w-full h-9 bg-transparent text-ink rounded-lg border-0 pl-9 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-focus transition-colors placeholder:text-ink-muted"
         />
       </div>
       {divider}
@@ -621,7 +622,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
           multiple
         />
         <label className="flex items-center gap-2 h-9 px-3 text-sm text-ink-soft cursor-pointer hover:text-ink transition-colors hover:bg-surface-3 rounded-lg whitespace-nowrap">
-          <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-hairline-strong bg-surface-3 text-info focus:ring-focus w-4 h-4 transition-all" />
+          <input type="checkbox" checked={remoteOnly} onChange={e => setRemoteOnly(e.target.checked)} className="rounded-xs border-hairline-strong bg-surface-3 text-info focus:ring-focus w-4 h-4 transition-colors" />
           Remote only
         </label>
       </div>
@@ -743,9 +744,9 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
               {selectMode && <span className="mt-0.5">{selectBox(job, selected)}</span>}
               <div className="flex-1 min-w-0 space-y-1.5">
                 {titleButton(job, lit, 'block w-full line-clamp-2')}
-                <div className="text-xs text-ink-2 flex items-center gap-1.5 min-w-0">
+                <div className="text-xs text-ink-2 flex flex-wrap items-center gap-x-4 gap-y-0.5 min-w-0">
                   <span className="truncate">{job.company}</span>
-                  <WorkArrangement policy={job.remote_policy} hideUnknown separator />
+                  <WorkArrangement policy={job.remote_policy} hideUnknown />
                   <AiExposureNote job={job} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -774,21 +775,21 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
         <thead>
           <tr className="border-b border-hairline text-xs text-ink-2 bg-surface-2">
             <th scope="col" className="pl-6 pr-4 py-2.5 font-semibold">Title and company</th>
-            <th scope="col" className="px-4 py-2 font-semibold">
+            <th scope="col" className="px-3 py-2 font-semibold">
               <span className="inline-flex items-center gap-1">
                 <span>Fit</span>
                 <InfoPopover label="About the Fit score"><FitHelp /></InfoPopover>
               </span>
             </th>
-            <th scope="col" className="px-4 py-2 font-semibold text-right">
+            <th scope="col" className="px-3 py-2 font-semibold text-right">
               <span className="inline-flex items-center gap-1">
                 <span>Overall</span>
                 <InfoPopover label="About the Overall score"><OverallHelp ranking={shownRanking} fromSettings={Boolean(ranking)} /></InfoPopover>
               </span>
             </th>
-            <th scope="col" className="px-4 py-2.5 font-semibold">Salary</th>
-            <th scope="col" className="px-4 py-2.5 font-semibold">Status</th>
-            <th scope="col" className="px-4 py-2.5 font-semibold hidden lg:table-cell">Added</th>
+            <th scope="col" className="px-3 py-2.5 font-semibold">Salary</th>
+            <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
+            <th scope="col" className="px-3 py-2.5 font-semibold hidden lg:table-cell">Added</th>
             <th scope="col" className="pl-2 pr-4 py-2.5 font-semibold text-right"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
@@ -823,13 +824,13 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     </button>
                   )}
                 </div>
-                <div className="text-xs leading-4 text-ink-2 mt-0.5 flex items-center gap-1.5 min-w-0">
+                <div className="text-xs leading-4 text-ink-2 mt-0.5 flex items-center gap-x-5 min-w-0">
                   <span className="truncate" title={job.company}>{job.company}</span>
-                  <WorkArrangement policy={job.remote_policy} hideUnknown separator />
+                  <WorkArrangement policy={job.remote_policy} hideUnknown />
                   <AiExposureNote job={job} />
                 </div>
               </td>
-              <td className="px-4 py-3 whitespace-nowrap">
+              <td className="px-3 py-3 whitespace-nowrap">
                 {!scored ? (
                   <div className="flex items-center gap-2">
                     <ScoreChip scored={false} />
@@ -841,7 +842,7 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                   <MatchMeter score={roleFit} provisional={provisional} />
                 )}
               </td>
-              <td className="px-4 py-3 text-right whitespace-nowrap">
+              <td className="px-3 py-3 text-right whitespace-nowrap">
                 <div className="inline-flex items-center gap-2">
                   {isLowData(job) && lowDataTag(job, missing)}
                   {total == null
@@ -849,13 +850,13 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
                     : <span className="text-sm text-ink-2 tabular-nums">{Math.round(total)}</span>}
                 </div>
               </td>
-              <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+              <td className="px-3 py-3 tabular-nums whitespace-nowrap">
                 <SalaryText job={job} />
               </td>
-              <td className="px-4 py-3">
+              <td className="px-3 py-3">
                 <StatusText status={status}>{stageName(status)}</StatusText>
               </td>
-              <td className="px-4 py-3 text-sm text-ink-2 whitespace-nowrap hidden lg:table-cell">
+              <td className="px-3 py-3 text-sm text-ink-2 whitespace-nowrap hidden lg:table-cell">
                 <time dateTime={job.created_at || undefined} title={formatLocal(job.created_at)}>{formatRelative(job.created_at)}</time>
               </td>
               <td className="pl-2 pr-4 py-2 text-right">

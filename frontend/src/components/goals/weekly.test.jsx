@@ -114,7 +114,7 @@ describe('ThisWeekCard', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     await click(toggle);
     expect(JSON.parse(data.get(GOALS_KEY)).collapsed).toBe(true);
-    expect(card().querySelector('p').textContent).toBe('2 of 3 applications · No follow-ups due · 0 of 1 practice interview');
+    expect(card().querySelector('p').textContent).toBe('2 of 3 applications, No follow-ups due, 0 of 1 practice interview');
     expect(goal('applications')).toBeNull();
     expect(host.querySelector('[data-encouragement]').closest('[hidden]')).not.toBeNull();
     expect(btn('Show this week’s goals').getAttribute('aria-expanded')).toBe('false');

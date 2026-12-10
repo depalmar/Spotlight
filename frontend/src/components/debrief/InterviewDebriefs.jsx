@@ -16,7 +16,7 @@ const summaryLine = (d) => [
   `${d.questions.length} question${d.questions.length === 1 ? '' : 's'}`,
   d.rating ? `went ${RATING_LABELS[d.rating].toLowerCase()} (${d.rating} of 5)` : 'not rated',
   d.feedback ? (d.feedback_outdated ? 'feedback outdated' : 'feedback ready') : 'no feedback yet',
-].join(' · ');
+].join(', ');
 
 /**
  * "After the interview" on the job page's Interview prep tab: debriefs of

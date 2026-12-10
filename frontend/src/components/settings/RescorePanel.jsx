@@ -18,7 +18,7 @@ export function EstimateLine({ estimate }) {
   const parts = [jobsWord(Number(estimate.jobs)), estimate.model ? `model ${estimate.model}` : null, cost].filter(Boolean);
   return (
     <div className="text-sm">
-      <p className="text-ink font-medium">{parts.join(' · ')}</p>
+      <p className="text-ink font-medium">{parts.join(', ')}</p>
       {(estimate.note || !cost) && (
         <p className="text-ink-2 mt-0.5">{estimate.note || 'No cost estimate is available for this model.'}</p>
       )}

@@ -103,7 +103,7 @@ describe('CompanyIntel: sourced record', () => {
     expect(shown).toContain('4.2 / 5');
     expect(shown).toContain('Competitive landscape');
     expect(shown).toContain('Smaller, Series B.');
-    expect(shown).toContain('In your pipeline: Agent Platform Engineer · Saved');
+    expect(shown).toContain('In your pipeline: Agent Platform Engineer (Saved)');
     expect(shown).toContain('18 Nov 2026 Lumen Forge launches Trace Positive');
     expect(shown).toContain('Negative');
     expect(shown).toContain('What to know before you talk to them');
@@ -124,7 +124,7 @@ describe('CompanyIntel: sourced record', () => {
     }
     expect(html).toContain('aria-label="Source 1: Series C news (demo), news.demo.example, opens in a new tab"');
     expect(text(html)).toContain('Sources');
-    expect(text(html)).toContain('Series C news (demo) · news.demo.example · 16 Sep 2026');
+    expect(text(html)).toContain('Series C news (demo) (news.demo.example, 16 Sep 2026)');
   });
 
   it('opens a citation through openExternal (noopener,noreferrer)', async () => {

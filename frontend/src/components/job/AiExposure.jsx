@@ -24,7 +24,7 @@ const AiExposure = ({ job, onEstimate, estimating = false, weight = 0 }) => {
   return (
     <section aria-labelledby={headingId} className="space-y-4 pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={headingId} className="text-xs font-semibold text-ink-muted">AI exposure</h2>
+        <h2 id={headingId} className="text-base font-semibold text-ink">AI exposure</h2>
         <span className="px-2 py-0.5 rounded-full border border-hairline-strong text-xs text-ink-2">AI estimate</span>
       </div>
       <div className="p-6 bg-surface border border-hairline rounded-xl text-sm text-ink-soft">

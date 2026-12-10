@@ -69,6 +69,8 @@ bash scripts/start.sh           # Windows: powershell -ExecutionPolicy Bypass -F
 - SQLite for local persistence — no external database dependencies
 - Markdown-first for any generated output (cover letters, summaries)
 - Frontend form helper text under a field goes through `components/FieldHint.jsx` (or `HINT_CLS` in `settingsApi.js`): `text-sm` with relaxed leading, never `text-xs`
+- Frontend type sizes are set once in `frontend/src/index.css` (`@theme`): `text-sm` is 15px (the working size) and `text-xs` 13px (captions, table heads, meta rows); `text-base` and up are Tailwind's defaults. Don't use arbitrary pixel sizes. Section headings on a page are real `h2`/`h3` at `text-base` or larger, not small muted labels.
+- UI copy: no "A · B · C" middle-dot joins and no decorative coloured dots before labels (a dot that shows live state, like Connected or Unsaved changes, is fine); no em dashes in sentences. Use commas, parentheses or separate spans with a gap. Form fields draw their edge with `--field-edge` (3:1 on every surface; applied to inputs, selects and textareas in `index.css`).
 
 ## Privacy Notes
 

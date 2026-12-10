@@ -373,7 +373,7 @@ const ChatView = ({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold text-ink tracking-tight">Pipeline chat</h1>
-          <p className="text-sm text-ink-2 mt-1">Your AI career strategist — ask about fit, gaps, strategy, and next actions.</p>
+          <p className="text-sm text-ink-2 mt-1">Your AI career strategist. Ask about fit, gaps, strategy and next actions.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === 'chat' && (
@@ -544,7 +544,7 @@ const ChatView = ({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="text-sm text-ink-2 tabular-nums whitespace-nowrap" aria-live="polite">
                   {progress.ended
-                    ? `Finished · ${progress.answered} of ${progress.total} answered`
+                    ? `Finished, ${progress.answered} of ${progress.total} answered`
                     : `Question ${progress.question} of ${progress.total}`}
                 </p>
                 <PracticeExport conversation={interview} />
@@ -572,7 +572,7 @@ const ChatView = ({
                   {staleCheckIn || !weekly
                     ? 'From an earlier week. Start a new one for this week.'
                     : weekGoals.length
-                      ? `${weekLabel(weekly.week)}: ${weekGoals.map(goalSummary).join(' · ')}`
+                      ? `${weekLabel(weekly.week)}: ${weekGoals.map(goalSummary).join(', ')}`
                       : `${weekLabel(weekly.week)}: no weekly goals set`}
                 </p>
               </div>

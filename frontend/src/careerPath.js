@@ -40,7 +40,7 @@ export function planProgress(plan) {
 
 export function progressText({ done, inProgress, total }) {
   if (!total) return 'No actions';
-  return `${done} of ${total} done${inProgress ? ` · ${inProgress} in progress` : ''}`;
+  return `${done} of ${total} done${inProgress ? `, ${inProgress} in progress` : ''}`;
 }
 
 // A plan with one action set to `state` (for the optimistic update before the

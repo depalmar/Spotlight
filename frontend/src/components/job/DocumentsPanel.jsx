@@ -40,7 +40,7 @@ export default function DocumentsPanel({ jobId, documents, onTailor, onCoverLett
                   {doc ? (
                     <p className="mt-0.5 text-sm text-ink-2">
                       {doc.generated_at ? (
-                        <>Created <time dateTime={doc.generated_at}>{formatLocal(doc.generated_at)}</time> · {formatRelative(doc.generated_at)}</>
+                        <>Created <time dateTime={doc.generated_at}>{formatLocal(doc.generated_at)}</time> ({formatRelative(doc.generated_at)})</>
                       ) : 'Ready to download.'}
                     </p>
                   ) : (

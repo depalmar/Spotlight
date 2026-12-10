@@ -10,7 +10,7 @@ const FIT_BANDS = [
   { key: 'weak', label: 'Weak (under 60)', short: 'Weak', color: 'band-weak' },
 ];
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
-const countText = (r) => (r.share === null ? `${r.count}` : `${r.count} · ${shareText(r)}`);
+const countText = (r) => (r.share === null ? `${r.count}` : `${r.count} (${shareText(r)})`);
 const byFitOf = (job) => Number(job?.score_role_fit) || 0;
 
 /**
@@ -106,7 +106,7 @@ const SkillStack = ({ rows, kind, scored, strongTotal, distinctGapPhrases, jobsB
         />
       </div>
       <p className="text-sm text-ink-2">
-        Count · share of scored jobs. Bars are split by how well those jobs fit you. Click a skill to list its jobs.
+        Count (share of scored jobs). Bars are split by how well those jobs fit you. Click a skill to list its jobs.
       </p>
 
       {sel && (

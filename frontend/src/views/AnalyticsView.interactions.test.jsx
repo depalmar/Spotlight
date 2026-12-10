@@ -90,7 +90,7 @@ describe('saved AI analysis', () => {
     store.set(INSIGHTS_KEY, JSON.stringify({ text: 'Earlier analysis.', generatedAt, jobCount: 8 }));
     await mount();
     expect(host.textContent).toContain('Earlier analysis.');
-    expect(host.textContent).toContain('Generated 2 hours ago, from 8 jobs · 4 jobs added since');
+    expect(host.textContent).toContain('Generated 2 hours ago, from 8 jobs. 4 jobs added since');
     const when = [...host.querySelectorAll('span[title]')].find((s) => s.textContent.startsWith('Generated'));
     expect(when.getAttribute('title')).toMatch(/\d/);
     // Same text tokens as the line, not a warning colour.

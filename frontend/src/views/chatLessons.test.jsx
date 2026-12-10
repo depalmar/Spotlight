@@ -214,7 +214,7 @@ describe('interview debriefs on the job page', () => {
     });
     expect(document.querySelector('form[aria-labelledby]')).toBeNull();
     expect(document.body.textContent).toContain('Technical interview');
-    expect(document.body.textContent).toContain('2 questions · went ok (3 of 5) · no feedback yet');
+    expect(document.body.textContent).toContain('2 questions, went ok (3 of 5), no feedback yet');
 
     await click(byText('Get feedback'));
     expect(calls('POST', '/api/debriefs/11/feedback')).toHaveLength(1);
@@ -293,7 +293,7 @@ describe('lessons overview and focused practice', () => {
 
     const headings = [...document.querySelectorAll('#chat-panel-lessons h3')].map((h) => h.firstChild.textContent);
     expect(headings).toEqual(['Impact and results', 'Questions to ask', 'Other lessons']);
-    expect(document.body.textContent).toContain('3 lessons from 1 interview · 1 practiced');
+    expect(document.body.textContent).toContain('3 lessons from 1 interview, 1 practiced');
 
     // Hide practiced.
     const hide = [...document.querySelectorAll('input[type="checkbox"]')].find((c) => c.parentElement.textContent.includes('Hide practiced'));

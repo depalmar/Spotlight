@@ -74,7 +74,7 @@ export function ResumeSummary({ resume }) {
     <div role="status" className="p-3 rounded-lg border border-success-line bg-success-soft text-sm text-success">
       <p className="font-medium">Read from your file{s.name ? `: ${s.name}` : ''}</p>
       <p className="mt-0.5">
-        {plural(s.roles, 'role')} with {plural(s.bullets, 'bullet')} · {plural(s.skills, 'skill')} · {plural(s.education, 'education entry', 'education entries')} · {plural(s.certifications, 'certification')}
+        {plural(s.roles, 'role')} with {plural(s.bullets, 'bullet')}, {plural(s.skills, 'skill')}, {plural(s.education, 'education entry', 'education entries')}, {plural(s.certifications, 'certification')}
       </p>
       <p className="mt-0.5 text-success">Check the details below and fix anything that was misread.</p>
     </div>
@@ -138,7 +138,7 @@ function FormSections({ form, setForm }) {
                 <legend className="sr-only">Role {i + 1}{role.title ? `: ${role.title}` : ''}</legend>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-sm font-medium text-ink truncate" aria-hidden="true">
-                    Role {i + 1}{role.title ? ` · ${role.title}` : ''}
+                    Role {i + 1}{role.title ? `: ${role.title}` : ''}
                   </span>
                   <RowActions
                     what="role" index={i} count={form.experience.length}

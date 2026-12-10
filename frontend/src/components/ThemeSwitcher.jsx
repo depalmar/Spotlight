@@ -19,7 +19,7 @@ export const ThemeSwitcher = ({ compact = false, className = '' }) => {
             <label
               key={value}
               className={`relative flex-1 inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${
-                compact ? 'h-8 px-2' : 'h-9 px-3'
+                compact ? 'h-8 px-1.5 min-w-0' : 'h-9 px-3'
               } ${checked ? 'bg-surface-3 text-ink shadow-[0_1px_2px_var(--shadow-color)]' : 'text-ink-2 hover:text-ink'}`}
             >
               <input
@@ -30,7 +30,8 @@ export const ThemeSwitcher = ({ compact = false, className = '' }) => {
                 onChange={() => setChoice(value)}
                 className="sr-only"
               />
-              <Icon size={15} aria-hidden="true" />
+              {/* The sidebar is narrow: words only there, so all three fit at 13px. */}
+              {!compact && <Icon size={15} aria-hidden="true" />}
               <span>{label}</span>
             </label>
           );

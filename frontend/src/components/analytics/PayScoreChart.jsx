@@ -28,7 +28,7 @@ const PointTooltip = ({ active, payload, xLabel }) => {
   return (
     <div className="max-w-xs p-3 rounded-lg bg-surface-2 border border-hairline-strong shadow-[0_8px_24px_var(--shadow-color)] text-sm">
       <p className="font-semibold text-ink tabular-nums">
-        {g.count} {plural(g.count, 'job')} · {xLabel.toLowerCase()} {g.score} · {payText(g)}
+        {g.count} {plural(g.count, 'job')} at {xLabel.toLowerCase()} {g.score}: {payText(g)}
       </p>
       <ul className="mt-2 space-y-1 text-ink-soft">
         {g.jobs.slice(0, MAX_LISTED).map((j) => (
@@ -68,10 +68,10 @@ export const JobRows = ({ jobs, onOpenJob }) => (
         <>
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink leading-snug">{j.title}</span>
-            <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-2 mt-0.5">
+            <span className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2 mt-0.5">
               {j.company && <span>{j.company}</span>}
-              <WorkArrangement policy={j.remote} separator={Boolean(j.company)} />
-              {j.status && <span><span aria-hidden="true">· </span>{cap(j.status)}</span>}
+              <WorkArrangement policy={j.remote} />
+              {j.status && <span>{cap(j.status)}</span>}
             </span>
           </span>
           {/* Why it fits: the first sentence of the AI fit analysis. */}
@@ -84,8 +84,7 @@ export const JobRows = ({ jobs, onOpenJob }) => (
             {j.comp > 0 && <span className="block text-ink">{payText(j)}</span>}
             {/* Fit and Overall on one line, except in a very narrow list. */}
             <span className="block @xs:inline">Fit {j.roleFit}</span>
-            <span className="hidden @xs:inline"> · </span>
-            <span className="block @xs:inline">Overall {j.total}</span>
+            <span className="block @xs:inline @xs:ml-3">Overall {j.total}</span>
           </span>
         </>
       );
@@ -118,7 +117,7 @@ const PayScoreChart = ({ points, onOpenJob }) => {
   const uid = useId();
   const [xMode, setXMode] = useState('roleFit');
   const c = useCssVars(CHART_VARS);
-  const AXIS = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 12 }, tickLine: false };
+  const AXIS = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 13 }, tickLine: false };
   const [filters, setFilters] = useState({ company: 'all', remote: 'all', status: 'all' });
   const [selectedKey, setSelectedKey] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -213,11 +212,11 @@ const PayScoreChart = ({ points, onOpenJob }) => {
               <CartesianGrid stroke={c.border} vertical={false} />
               <XAxis
                 type="number" dataKey="score" domain={xDomain} tickCount={(xDomain[1] - xDomain[0]) / 10 + 1} {...AXIS}
-                label={{ value: mode.axis, position: 'insideBottom', offset: -16, fill: c['text-2'], fontSize: 12 }}
+                label={{ value: mode.axis, position: 'insideBottom', offset: -16, fill: c['text-2'], fontSize: 13 }}
               />
               <YAxis
                 type="number" dataKey="comp" domain={yDomain} ticks={payTicks} tickFormatter={formatPayK} width={64} axisLine={false} {...AXIS}
-                label={{ value: 'Pay (midpoint of range)', angle: -90, position: 'insideLeft', offset: 0, fill: c['text-2'], fontSize: 12, style: { textAnchor: 'middle' } }}
+                label={{ value: 'Pay (midpoint of range)', angle: -90, position: 'insideLeft', offset: 0, fill: c['text-2'], fontSize: 13, style: { textAnchor: 'middle' } }}
               />
               {/* Dot area grows with the number of jobs it stands for. */}
               <ZAxis type="number" dataKey="count" domain={[1, Math.max(2, biggest)]} range={[70, 520]} />

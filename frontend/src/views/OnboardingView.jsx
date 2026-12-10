@@ -360,7 +360,7 @@ export default function OnboardingView({ status = null, onStatusChange, onDismis
               <TestResult result={aiTest} />
             </div>
             {!isDone(current) && !aiPassed && (
-              <p className="text-sm text-ink-2">Continue unlocks when a test passes. You can also skip this step and connect a provider later.</p>
+              <p className="text-sm text-ink-2">Continue turns on when a test passes. You can also skip this step and connect a provider later.</p>
             )}
           </>
         )}

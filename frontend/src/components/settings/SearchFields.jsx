@@ -71,7 +71,7 @@ export function CompaniesField({ companies, onChange }) {
                     <Plus size={13} aria-hidden="true" /> Add
                   </button>
                   <span className="text-sm text-ink pt-1.5 min-w-0">
-                    {s.name}{s.reason && <span className="text-ink-2"> · {s.reason}</span>}
+                    {s.name}{s.reason && <span className="text-ink-2">: {s.reason}</span>}
                   </span>
                 </li>
               ))}

@@ -52,7 +52,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
   const [insightsError, setInsightsError] = useState('');
   const [loadingInsights, setLoadingInsights] = useState(false);
   const c = useCssVars(CHART_VARS);
-  const axis = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 12 }, tickLine: false, axisLine: false };
+  const axis = { stroke: c['border-strong'], tick: { fill: c['text-2'], fontSize: 13 }, tickLine: false, axisLine: false };
 
   const jobList = useMemo(() => (Array.isArray(jobs) ? jobs : []), [jobs]);
   const data = analytics && typeof analytics === 'object' ? analytics : null;
@@ -106,7 +106,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
       <div>
         <h1 className="text-3xl font-semibold text-ink tracking-tight">Analytics</h1>
         <p className="text-sm text-ink-2 mt-1 tabular-nums">
-          {header.total} {plural(header.total, 'job')} tracked{header.scored !== null ? ` · ${header.scored} scored` : ''}
+          {header.total} {plural(header.total, 'job')} tracked{header.scored !== null ? `, ${header.scored} scored` : ''}
         </p>
       </div>
 
@@ -122,7 +122,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
             {insightsMeta && !loadingInsights && (
               <p className="text-sm text-ink-2 mt-1">
                 <span title={insightsMeta.full}>{insightsMeta.generated}</span>
-                {insightsMeta.change ? ` · ${insightsMeta.change}` : ''}
+                {insightsMeta.change ? `. ${insightsMeta.change}` : ''}
               </p>
             )}
           </div>
@@ -145,7 +145,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
             <Button variant="secondary" className="min-h-11" onClick={runAnalysis}>Generate AI analysis</Button>
           </div>
         ) : (
-          <span className="text-sm text-ink-muted">Add more than 10 jobs to unlock pipeline insights.</span>
+          <span className="text-sm text-ink-muted">Pipeline insights appear once you track more than 10 jobs.</span>
         )}
       </div>
 

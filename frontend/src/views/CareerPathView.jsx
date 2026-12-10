@@ -58,8 +58,8 @@ function ProgressBar({ progress, label }) {
       aria-valuetext={progressText(progress)}
       className="flex h-1.5 w-full rounded-full bg-surface-3 overflow-hidden"
     >
-      <span className="h-full bg-success transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${progress.donePct}%` }} />
-      <span className="h-full bg-success/40 transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${progress.inProgressPct}%` }} />
+      <span className="h-full bg-success" style={{ width: `${progress.donePct}%` }} />
+      <span className="h-full bg-success/40" style={{ width: `${progress.inProgressPct}%` }} />
     </div>
   );
 }
@@ -67,10 +67,10 @@ function ProgressBar({ progress, label }) {
 function CostLine({ cost }) {
   if (!cost) return null;
   const price = formatCost(cost.cost_usd_est);
-  const parts = ['One AI call', cost.model || null, price].filter(Boolean);
+  const parts = [cost.model ? `One AI call (${cost.model})` : 'One AI call', price].filter(Boolean);
   return (
     <p className="text-sm text-ink-2">
-      <span className="text-ink-soft font-medium">{parts.join(' · ')}</span>
+      <span className="text-ink-soft font-medium">{parts.join(', ')}</span>
       {!price && cost.note ? <span className="block mt-0.5">{cost.note}</span> : null}
     </p>
   );
@@ -182,7 +182,7 @@ function DataColumns({ analysis, onOpenJob }) {
                   <span className="ml-auto shrink-0 text-sm tabular-nums text-ink-soft">{g.good_fit}/{total}</span>
                 </div>
                 <p className="text-sm text-ink-2">
-                  {gapCountText(g.good_fit, total)}{g.closed ? ' · closed: in your profile' : ''}
+                  {gapCountText(g.good_fit, total)}{g.closed ? ' (closed: in your profile)' : ''}
                 </p>
                 <div className="mt-1.5"><Bar value={g.good_fit} total={total} tone={g.closed ? 'bg-success/60' : 'bg-warning/80'} /></div>
               </li>
@@ -292,7 +292,7 @@ function RoleList({ roles, onOpenJob }) {
                 <span className="font-medium text-info underline underline-offset-2 decoration-info/40 group-hover:decoration-info break-words">
                   {r.job.title}{r.job.company ? ` at ${r.job.company}` : ''}
                 </span>
-                <span className="text-ink-2"> · Fit {r.job.fit} · from your pipeline</span>
+                <span className="block text-ink-2">Fit {r.job.fit}, from your pipeline</span>
               </button>
             ) : r.job_id != null ? (
               <span className="text-ink-2">A job that is no longer in your pipeline</span>
@@ -312,7 +312,7 @@ function StageBlock({ stage, index, total, gapCounts, busyIds, onState, onOpenJo
   return (
     <li className="grid gap-x-8 gap-y-4 py-7 first:pt-0 last:pb-0 md:grid-cols-[13rem_minmax(0,1fr)]">
       <div className="min-w-0">
-        <p className="text-sm text-ink-2 tabular-nums">Stage {index + 1} of {total} · {monthsLabel(stage)}</p>
+        <p className="text-sm text-ink-2 tabular-nums">Stage {index + 1} of {total}, {monthsLabel(stage)}</p>
         <h3 className="mt-1 text-base font-semibold text-ink break-words">{stage.title}</h3>
         <div className="mt-3 max-w-60">
           <ProgressBar progress={progress} label={`Stage ${index + 1} progress`} />
@@ -328,7 +328,7 @@ function StageBlock({ stage, index, total, gapCounts, busyIds, onState, onOpenJo
               <li key={s.skill} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-2 border border-hairline text-sm text-ink-soft">
                 {s.skill}
                 {s.gap && gapCounts.rows[s.gap] && (
-                  <span className="text-xs text-ink-2 tabular-nums">· missing in {gapCounts.rows[s.gap].now} of {gapCounts.total}</span>
+                  <span className="text-xs text-ink-2 tabular-nums">(missing in {gapCounts.rows[s.gap].now} of {gapCounts.total})</span>
                 )}
               </li>
             ))}
@@ -406,8 +406,7 @@ function PlanView({ plan, inputsMatch, onState, busyIds, onRecheck, rechecking, 
               {plan.current_role && <span className="break-words">{plan.current_role}</span>}
               {plan.current_role && <ArrowRight size={14} aria-hidden="true" className="shrink-0" />}
               <span className="font-medium text-ink break-words">{plan.target.title}</span>
-              <span aria-hidden="true">·</span>
-              <span>{plan.months} months</span>
+              <span>in {plan.months} months</span>
             </p>
             <p className="mt-3 text-base text-ink-soft max-w-[70ch]">{plan.summary}</p>
             <p className="mt-3 text-sm text-ink-2">
@@ -672,8 +671,8 @@ export default function CareerPathView({ jobs = [], onOpenJob }) {
             <>
               <p className="font-semibold text-ink break-words">{role.title}</p>
               <p className="text-sm text-ink-2 break-words">
-                {[role.company, role.dates].filter(Boolean).join(' · ')}
-                {data?.experience_years ? ` · about ${data.experience_years} years since your first role` : ''}
+                {[role.company, role.dates].filter(Boolean).join(', ')}
+                {data?.experience_years ? `. About ${data.experience_years} years since your first role.` : ''}
               </p>
             </>
           ) : data ? (

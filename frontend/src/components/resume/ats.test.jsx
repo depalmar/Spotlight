@@ -222,7 +222,7 @@ describe('AtsPanel (server render with mocked data)', () => {
   it('shows keyword coverage with the honesty note on missing terms', () => {
     expect(body).toContain('Found in your résumé (2)');
     expect(body).toContain('Not found in your résumé (1)');
-    expect(body).toContain('only add if true for you');
+    expect(body).toContain('add only what is true for you');
     expect(body).toContain('GraphQL');
   });
 
