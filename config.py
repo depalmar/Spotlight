@@ -20,8 +20,10 @@ MASTER_RESUME_PATH = BASE_DIR / "master_resume.json"
 CANDIDATE_PROFILE_PATH = BASE_DIR / "candidate_profile.json"
 SEARCH_CONFIG_PATH = BASE_DIR / "search_config.json"
 # Ranking presets and custom factors (modules/ranking.py). Optional: without it
-# SCORING_WEIGHTS below is the active "Custom" preset.
-RANKING_CONFIG_PATH = BASE_DIR / "ranking_config.json"
+# SCORING_WEIGHTS below is the active "Custom" preset. Unlike the files above
+# the app writes this one, so SPOTLIGHT_RANKING_CONFIG can move it to a
+# writable place (docker-compose.yml keeps it in the data volume).
+RANKING_CONFIG_PATH = Path(os.getenv("SPOTLIGHT_RANKING_CONFIG", "").strip() or BASE_DIR / "ranking_config.json")
 
 # AI Configuration
 # Providers: anthropic, gemini, openai
