@@ -169,6 +169,41 @@ class TestCostGuide:
         assert data["jobs"] == 0 and data["actions"][0]["input_tokens"] > 500
         assert data["actions"][5]["label"] == "Re-score all 0 jobs" and data["actions"][5]["cost_usd"] == 0
 
+    def test_usage_counts_the_last_30_days_and_prices_the_month(self, client):
+        ai = {"role_fit": {"score": 80, "ai_scored": True}}
+        recent = make_job(score_breakdown=ai)
+        make_job(score_breakdown={"role_fit": {"score": 50, "ai_scored": False}})  # no AI call
+        old = make_job(score_breakdown=ai)
+        demo = make_job(score_breakdown=ai, source="demo_seed")  # the demo seeder never calls AI
+        with db.get_db() as conn:
+            conn.execute("UPDATE jobs SET created_at = '2020-01-01T00:00:00.000Z' WHERE id = ?", (old,))
+        db.log_activity(recent, "tailored", "Resume tailored")
+        db.log_activity(recent, "scored", "Re-scored: 71")
+        db.log_activity(recent, "scored", "Re-scored with intel: 72")  # no AI: not counted
+        db.log_activity(demo, "tailored", "Resume tailored")            # a demo job: not counted
+        data = client.get("/api/settings/cost-guide", params={"model": "claude-sonnet-5-5", "practice": 2}).json()
+        usage = data["usage"]
+        assert usage["days"] == 30
+        assert usage["counts"] == {"score_job": 2, "tailor": 1, "cover_letter": 0, "ai_risk": 0, "interview_practice": 2}
+        by_id = {a["id"]: a["cost_usd"] for a in data["actions"]}
+        expected = 2 * by_id["score_job"] + by_id["tailor"] + 2 * by_id["interview_practice"]
+        assert usage["cost_usd"] == pytest.approx(expected, abs=1e-4)
+
+    def test_compare_lists_priced_models_cheapest_first(self, client):
+        make_job(score_breakdown={"role_fit": {"score": 80, "ai_scored": True}})
+        data = client.get("/api/settings/cost-guide", params={"model": "claude-sonnet-5-5"}).json()
+        rows = data["compare"]
+        monthly = [r["monthly_usd"] for r in rows]
+        assert monthly == sorted(monthly)
+        current = [r for r in rows if r["current"]]
+        assert [r["model"] for r in current] == ["claude-sonnet-5-5"]
+        assert {r["model"] for r in rows if r["recommended"]} == set(config.RECOMMENDED_MODELS.values())
+        assert "one model per provider" in data["recommendation"]
+
+    @pytest.mark.parametrize("practice", [-1, 1001, "lots"])
+    def test_practice_count_is_validated(self, client, practice):
+        assert client.get("/api/settings/cost-guide", params={"practice": practice}).status_code == 422
+
     def test_model_without_price_data(self, client):
         with patch.dict(ai_client.PRICES_PER_MTOK, clear=True):
             data = client.get("/api/settings/cost-guide", params={"model": "claude-opus-5-5"}).json()

@@ -4,6 +4,8 @@ import { MODEL_OPTIONS, RECOMMENDED_MODELS } from '../../lib';
 import { FOCUS_RING, INPUT_CLS } from './settingsApi';
 import { formatUsd, MODEL_KEY_PROVIDER, modelLabel, PROVIDER_NAMES } from './modelChoice';
 import useCostGuide from './useCostGuide';
+import { loadConversations } from '../../chatStorage';
+import { USAGE_DAYS, monthlyText, practiceSessionsSince, usageSentence } from './costUsage';
 
 const num = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-US') : '—');
 const perMillion = (p) => `$${Number(p).toFixed(2)}`;
@@ -20,7 +22,10 @@ export default function CostGuide({ defaultModel, notSetUp = false }) {
   const [picked, setPicked] = useState('');
   const [expanded, setExpanded] = useState(false);
   const model = picked || defaultModel || '';
-  const { guide, loading, error } = useCostGuide(model);
+  // Mock interviews live in this browser; the server adds them to the month.
+  const [practice] = useState(() => practiceSessionsSince(loadConversations().conversations));
+  const { guide, loading, error } = useCostGuide(model, practice);
+  const [comparing, setComparing] = useState(false);
   const shownModel = guide?.model || model;
   const local = Boolean(guide?.local);
   const priced = Boolean(guide?.priced);
@@ -104,6 +109,61 @@ export default function CostGuide({ defaultModel, notSetUp = false }) {
               </tbody>
             </table>
           </div>
+          {guide.usage && (
+            <div className="mt-4 rounded-lg bg-surface-2 p-3 sm:p-4 max-w-2xl">
+              <h4 className="text-sm font-semibold text-ink">Your last {USAGE_DAYS} days</h4>
+              <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                {usageSentence(guide.usage.counts)
+                  ? <>{usageSentence(guide.usage.counts)}.</>
+                  : 'No AI actions counted yet.'}
+                {monthlyText(guide) && (
+                  <> With {modelLabel(shownModel) || shownModel} that is <strong className="font-semibold text-ink">{monthlyText(guide)}</strong> a month.</>
+                )}
+              </p>
+              <p className="mt-1 text-sm text-ink-2">Chat, the weekly check-in, the pipeline analysis and Re-score all are not counted.</p>
+            </div>
+          )}
+          {Array.isArray(guide.compare) && guide.compare.length > 0 && (
+            <div className="mt-3">
+              <button
+                type="button"
+                aria-expanded={comparing}
+                aria-controls={`${id}-compare`}
+                onClick={() => setComparing((v) => !v)}
+                className={`inline-flex items-center gap-1 min-h-11 px-2 -mx-2 rounded-lg text-sm text-info hover:text-ink ${FOCUS_RING}`}
+              >
+                <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${comparing ? 'rotate-180' : ''}`} />
+                {comparing ? 'Hide the model comparison' : 'Compare models for your usage'}
+              </button>
+              <div id={`${id}-compare`} hidden={!comparing} className="mt-1 max-w-2xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <caption className="sr-only">Estimated monthly cost of your last {USAGE_DAYS} days with each model, cheapest first</caption>
+                    <thead>
+                      <tr className="text-ink-2 border-b border-hairline">
+                        <th scope="col" className="py-2 pr-3 font-medium">Model</th>
+                        <th scope="col" className="py-2 px-3 font-medium text-right whitespace-nowrap">Per month</th>
+                        <th scope="col" className="py-2 pl-3 font-medium text-right whitespace-nowrap">Per 100 jobs scored</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {guide.compare.map((r) => (
+                        <tr key={r.model} className={r.current ? 'bg-info-soft' : ''}>
+                          <th scope="row" className="py-2 pr-3 font-normal text-ink">
+                            {modelLabel(r.model) || r.model}
+                            <span className="text-ink-2"> ({String(r.provider_label || '').replace(/\s*\(.*\)$/, '')}{r.recommended ? ', recommended' : ''}{r.current ? ', shown above' : ''})</span>
+                          </th>
+                          <td className="py-2 px-3 text-right tabular-nums text-ink whitespace-nowrap">{formatUsd(r.monthly_usd) ?? '—'}</td>
+                          <td className="py-2 pl-3 text-right tabular-nums text-ink-2 whitespace-nowrap">{formatUsd(r.per_100_scored_usd) ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {guide.recommendation && <p className="mt-2 text-sm leading-relaxed text-ink-2 max-w-[75ch]">{guide.recommendation}</p>}
+              </div>
+            </div>
+          )}
           <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1">
             <button
               type="button"

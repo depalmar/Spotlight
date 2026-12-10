@@ -17,7 +17,7 @@ from typing import Annotated, Any, Literal
 
 import docx
 from dotenv import set_key
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
@@ -2285,8 +2285,36 @@ def _master_resume_or_empty() -> dict[str, Any]:
         return {}
 
 
+def _usage_counts(days: int) -> dict[str, int]:
+    """How often each costed action ran in the last ``days`` days, from the jobs table and the activity log.
+
+    Scoring = jobs added in the window whose Fit came from AI (ingest and polls
+    score new jobs) plus single AI re-scores. "Re-score all" and chat are not
+    logged, so they are not counted.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    new_scored = 0
+    for job in db.get_all_jobs(include_archived=True):
+        if str(job.get("created_at") or "") < since or job.get("source") == "demo_seed":
+            continue  # older, or a demo job that never cost an AI call
+        breakdown = job.get("score_breakdown") if isinstance(job.get("score_breakdown"), dict) else {}
+        if (breakdown.get("role_fit") or {}).get("ai_scored"):
+            new_scored += 1
+    logged = db.activity_counts_since(
+        since, ["scored", "tailored", "cover_letter", "ai_risk"], {"scored": "Re-scored:"}, exclude_source="demo_seed",
+    )
+    return {
+        "score_job": new_scored + logged["scored"],
+        "tailor": logged["tailored"],
+        "cover_letter": logged["cover_letter"],
+        "ai_risk": logged["ai_risk"],
+    }
+
+
 @app.get("/api/settings/cost-guide")
-def api_cost_guide(model: str | None = None) -> dict[str, Any]:
+def api_cost_guide(model: str | None = None, practice: int = Query(0, ge=0, le=1000)) -> dict[str, Any]:
     """Estimated tokens and cost of typical AI actions with one model. Calls no AI.
 
     ``model`` is any model from the Settings menus; without it, the model the
@@ -2341,6 +2369,17 @@ def api_cost_guide(model: str | None = None) -> dict[str, Any]:
     )
     guide = cost_guide.build_guide(provider, model, sizes)
     guide["ready"] = ready
+    counts = _usage_counts(cost_guide.USAGE_DAYS)
+    # Mock interviews are kept in the browser; the UI passes how many it saw.
+    counts["interview_practice"] = practice
+    guide["usage"] = {
+        "days": cost_guide.USAGE_DAYS,
+        "counts": counts,
+        "cost_usd": cost_guide.usage_cost(guide["actions"], counts),
+    }
+    models = [(_MODEL_KEY_PROVIDER[key], m) for key, options in config.MODEL_OPTIONS.items() for m in options]
+    guide["compare"] = cost_guide.compare_models(models, sizes, counts, set(config.RECOMMENDED_MODELS.values()), model)
+    guide["recommendation"] = cost_guide.RECOMMENDATION
     # Ollama runs on this computer: no API charges, so no price is ever "missing".
     guide["local"] = provider == "ollama"
     return guide

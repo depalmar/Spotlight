@@ -82,6 +82,54 @@ def practice_input_chars(system_chars: int) -> int:
     return sum(system_chars + PRACTICE_TASK_CHARS + turn * pair for turn in range(PRACTICE_QUESTIONS + 1))
 
 
+# Actions whose use the server can count (the activity log and the jobs table).
+# Chat and the pipeline analysis are not logged, and a mock interview lives in
+# the browser, so the UI adds practice sessions from its own history.
+USAGE_ACTIONS = ("score_job", "tailor", "cover_letter", "ai_risk", "interview_practice")
+USAGE_DAYS = 30
+
+RECOMMENDATION = (
+    "Spotlight uses one model per provider for every action. The recommended model is the balance "
+    "for the writing tasks that most affect your results (tailoring, cover letters, interview practice). "
+    "A smaller model costs less for scoring large batches, but writes weaker cover letters and practice feedback."
+)
+
+
+def usage_cost(actions: list[dict[str, Any]], counts: dict[str, int]) -> float | None:
+    """What ``counts`` uses of each action would cost, from a guide's per-action costs; None without prices."""
+    by_id = {a["id"]: a for a in actions}
+    total = 0.0
+    for action_id, n in counts.items():
+        if not n:
+            continue
+        cost = by_id.get(action_id, {}).get("cost_usd")
+        if cost is None:
+            return None
+        total += cost * n
+    return round(total, 4)
+
+
+def compare_models(models: list[tuple[str, str]], sizes: PromptSizes, counts: dict[str, int],
+                   recommended: set[str], current: str) -> list[dict[str, Any]]:
+    """Monthly cost of ``counts`` with each priced (provider, model), cheapest first."""
+    rows = []
+    for provider, model in models:
+        if ai_client.price_per_mtok(model) is None:
+            continue
+        guide = build_guide(provider, model, sizes)
+        rows.append({
+            "provider": provider,
+            "provider_label": ai_client.PROVIDER_LABELS.get(provider, provider),
+            "model": model,
+            "monthly_usd": usage_cost(guide["actions"], counts),
+            "per_100_scored_usd": round(next(a["cost_usd"] for a in guide["actions"] if a["id"] == "score_job") * 100, 4),
+            "recommended": model in recommended,
+            "current": model == current,
+        })
+    rows.sort(key=lambda r: (r["monthly_usd"] if r["monthly_usd"] is not None else float("inf"), r["model"]))
+    return rows
+
+
 def build_guide(provider: str, model: str, sizes: PromptSizes) -> dict[str, Any]:
     """Estimated tokens and cost per typical action for ``model``.
 
