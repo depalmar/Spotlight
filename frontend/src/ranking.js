@@ -6,7 +6,7 @@ import { isScored } from './lib';
 export const CLASSIC_FACTORS = ['remote', 'role_fit', 'company', 'comp'];
 export const BUILTIN_FACTORS = [
   { key: 'remote', label: 'Remote', hint: 'Fully remote scores 100, hybrid 60, onsite lower.' },
-  { key: 'role_fit', label: 'Fit', hint: "The AI's judgement of how well the job matches your profile." },
+  { key: 'role_fit', label: 'Fit', hint: "The AI's judgment of how well the job matches your profile." },
   { key: 'company', label: 'Company', hint: 'Rating, headcount trend, layoffs and funding.' },
   { key: 'comp', label: 'Pay', hint: 'Total pay against your target band.' },
   { key: 'ai_risk', label: 'AI exposure', hint: 'An AI estimate of how exposed the role is to automation. Lower exposure scores higher.' },

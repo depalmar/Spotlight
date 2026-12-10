@@ -70,7 +70,7 @@ const ScoreBreakdown = ({
     },
     {
       key: 'role_fit', label: 'Fit', score: job.score_role_fit,
-      tip: 'The AI judgement of how well this role matches your profile (skills, target titles). 70 or higher is a top match.',
+      tip: 'The AI judgment of how well this role matches your profile (skills, target titles). 70 or higher is a top match.',
       missing: roleMissing,
       missingLabel: 'Not scored',
       missingText: 'The AI has not scored the fit for this job yet.',

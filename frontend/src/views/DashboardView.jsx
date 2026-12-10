@@ -55,7 +55,7 @@ const isTypingTarget = (t) => t instanceof HTMLElement
 
 export const FitHelp = () => (
   <>
-    <p><strong className="text-ink">Fit</strong> is the AI&apos;s judgement of how well the job matches your profile: skills, target titles and your role-fit criteria.</p>
+    <p><strong className="text-ink">Fit</strong> is the AI&apos;s judgment of how well the job matches your profile: skills, target titles and your role-fit criteria.</p>
     <p className="mt-1.5">{TOP_MATCH_ROLE_FIT} or higher is a top match.</p>
   </>
 );

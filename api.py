@@ -1011,7 +1011,7 @@ async def api_rescore_estimate(only_unscored: bool = False) -> dict[str, Any]:
         notes.append(f"No cost estimate for {model or provider}: no price data for this model.")
     skipped = len(jobs) - ai_jobs
     if skipped:
-        notes.append(f"{skipped} job(s) have too little description to analyse and will not use AI.")
+        notes.append(f"{skipped} job(s) have too little description to analyze and will not use AI.")
 
     return {
         "jobs": len(jobs),

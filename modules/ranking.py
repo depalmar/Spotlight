@@ -54,7 +54,7 @@ FACTOR_LABELS: dict[str, str] = {
 }
 FACTOR_HINTS: dict[str, str] = {
     "remote": "Fully remote scores 100, hybrid 60, onsite lower.",
-    "role_fit": "The AI's judgement of how well the job matches your profile.",
+    "role_fit": "The AI's judgment of how well the job matches your profile.",
     "company": "Rating, headcount trend, layoffs and funding.",
     "comp": "Total pay against your target band.",
     "ai_risk": "An AI estimate of how exposed the role is to automation. Lower exposure scores higher.",

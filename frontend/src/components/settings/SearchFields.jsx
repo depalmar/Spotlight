@@ -33,7 +33,7 @@ export function CompaniesField({ companies, onChange }) {
     <div>
       <TagInput
         label="Target companies"
-        hint="Optional. Leave empty to treat all companies equally; add companies to prioritise them in scoring and analysis."
+        hint="Optional. Leave empty to treat all companies equally; add companies to prioritize them in scoring and analysis."
         placeholder="e.g. Acme Corp"
         values={list}
         onChange={onChange}
