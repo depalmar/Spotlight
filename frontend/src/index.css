@@ -434,3 +434,16 @@ html {
   background-image: linear-gradient(var(--lit-soft), var(--lit-soft));
 }
 
+/* A weekly goal completed while the "This week" card is on screen: one small
+   check pop. Used as motion-safe:animate-[goal-met_...], so never with
+   reduced motion. */
+@keyframes goal-met {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-15deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

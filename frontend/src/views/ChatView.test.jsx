@@ -12,6 +12,8 @@ import { CHAT_STORAGE_KEY, CONVERSATIONS_KEY } from '../chatStorage';
 import { PROMPT_STORAGE_KEY } from '../promptLibrary';
 import { pickableJobs } from '../components/chat/pickableJobs';
 import { flush, mockFetch } from './testUtils';
+import { weekOf, weeklyProgress } from '../goals';
+import { localISODate } from '../jobFilters';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -314,6 +316,83 @@ describe('interview practice', () => {
     expect(document.body.querySelector('p[aria-live="polite"]').textContent).toBe('Question 2 of 6');
     expect(input().placeholder).toBe('Type your answer…');
     expect(practiceCalls()).toHaveLength(0); // opening a conversation spends nothing
+  });
+});
+
+describe('weekly check-in', () => {
+  const CHECKIN = 'POST /api/chat/check-in';
+  const week = weekOf(localISODate());
+  const progress = weeklyProgress({ jobs: [{ id: 1, applied_date: week.start }], week });
+  const weekly = { week, progress };
+  const coach = ({ body }) => ({ reply: body.history.length ? 'Fair enough. 1. Rest tonight.' : 'One application in. 1. Apply to [Saved Role](job:1).' });
+  const checkInCalls = () => fetchMock.calls.filter((c) => c.path === '/api/chat/check-in');
+
+  it('starts from the header: the coach opens with this week\'s numbers and links jobs', async () => {
+    fetchMock = mockFetch({ ...routes(), [CHECKIN]: coach });
+    const onOpenJob = vi.fn();
+    await mount(<ChatView jobs={JOBS} weekly={weekly} onOpenJob={onOpenJob} />);
+    await click(byLabel('Weekly check-in'));
+    expect(checkInCalls()).toHaveLength(1);
+    expect(checkInCalls()[0].body).toEqual({
+      progress: {
+        week_start: week.start,
+        day_of_week: week.day,
+        applications: { done: 1, target: 3 },
+        follow_ups: { done: 0, target: 0, due_now: 0 },
+        practice: { done: 0, target: 1 },
+      },
+      history: [],
+    });
+    expect(log()).toContain('Coach');
+    expect(log()).toContain('One application in.');
+    await click(document.body.querySelector('[role="log"] button[data-job-id="1"]'));
+    expect(onOpenJob).toHaveBeenCalledWith(1);
+    // The strip names the week and the goals; replies go back with the transcript.
+    expect(document.body.textContent).toContain('1 of 3 applications');
+    await send('Tired this week.');
+    expect(checkInCalls()[1].body.history.map((m) => m.role)).toEqual(['assistant', 'user']);
+    expect(log()).toContain('Fair enough.');
+    const stored = saved().conversations[0];
+    expect(stored).toMatchObject({ type: 'check-in', week: week.start });
+    expect(stored.messages).toHaveLength(3);
+    expect(rows()[0]).toMatch(/^Weekly check-in, week of/);
+  });
+
+  it('starts when the Dashboard asks, once', async () => {
+    fetchMock = mockFetch({ ...routes(), [CHECKIN]: coach });
+    const handled = vi.fn();
+    const request = { key: 1 };
+    await mount(<ChatView jobs={JOBS} weekly={weekly} checkInRequest={request} onCheckInHandled={handled} />);
+    expect(checkInCalls()).toHaveLength(1);
+    expect(handled).toHaveBeenCalledTimes(1);
+    await act(async () => { root.render(<><ChatView jobs={JOBS} weekly={weekly} checkInRequest={request} onCheckInHandled={handled} /><Toaster /></>); await flush(); });
+    expect(checkInCalls()).toHaveLength(1);
+  });
+
+  it('a check-in from an earlier week can be read but not continued', async () => {
+    fetchMock = mockFetch({ ...routes(), [CHECKIN]: coach });
+    seed({ id: 'old', type: 'check-in', week: '2020-01-06', title: '', createdAt: at(9000), updatedAt: at(9000), messages: [{ role: 'assistant', content: 'Old advice.' }] });
+    await mount(<ChatView jobs={JOBS} weekly={weekly} />);
+    expect(log()).toContain('Old advice.');
+    expect(input().disabled).toBe(true);
+    expect(input().placeholder).toBe('This check-in is from an earlier week.');
+    expect(document.body.textContent).toContain('From an earlier week');
+    await click(byText('New check-in'));
+    expect(checkInCalls()).toHaveLength(1);
+    expect(input().disabled).toBe(false);
+  });
+
+  it('offers a retry when the coach does not answer', async () => {
+    fetchMock = mockFetch({ ...routes() }); // no check-in endpoint: 404
+    await mount(<ChatView jobs={JOBS} weekly={weekly} />);
+    await click(byLabel('Weekly check-in'));
+    expect(document.body.querySelector('[role="alert"]').textContent).toContain('Couldn');
+    expect(byText('Retry')).toBeTruthy();
+  });
+
+  it('has no check-in button without weekly goals data', async () => {
+    await mount(<ChatView jobs={JOBS} />);
+    expect(byLabel('Weekly check-in')).toBeNull();
   });
 });
 

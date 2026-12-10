@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, MessageSquare, MoreHorizontal, Pencil, Trash2, UserRoundSearch } from 'lucide-react';
+import { CalendarCheck, Loader2, MessageSquare, MoreHorizontal, Pencil, Trash2, UserRoundSearch } from 'lucide-react';
 import ActionMenu from '../job/ActionMenu';
 import { formatRelative } from '../../lib';
 import { MAX_TITLE_LENGTH, conversationTitle } from '../../chatStorage';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
+const KINDS = {
+  chat: { icon: MessageSquare, label: 'Chat' },
+  interview: { icon: UserRoundSearch, label: 'Interview practice' },
+  'check-in': { icon: CalendarCheck, label: 'Weekly check-in' },
+};
 
 const RenameField = ({ title, onDone }) => {
   const ref = useRef(null);
@@ -60,7 +65,8 @@ const ConversationList = ({ conversations = [], activeId = null, busyIds = {}, o
           {conversations.map((c) => {
             const title = conversationTitle(c);
             const active = c.id === activeId;
-            const Icon = c.type === 'interview' ? UserRoundSearch : MessageSquare;
+            const kind = KINDS[c.type] || KINDS.chat;
+            const Icon = kind.icon;
             return (
               <li
                 key={c.id}
@@ -82,7 +88,7 @@ const ConversationList = ({ conversations = [], activeId = null, busyIds = {}, o
                         ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
                         : <Icon size={12} aria-hidden="true" />}
                       <span className="truncate">
-                        {c.type === 'interview' ? 'Interview practice' : 'Chat'}
+                        {kind.label}
                         {' · '}
                         {busyIds[c.id] ? 'waiting for a reply' : formatRelative(c.updatedAt)}
                       </span>

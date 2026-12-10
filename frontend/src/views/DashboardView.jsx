@@ -20,6 +20,7 @@ import DuplicatesBanner from '../components/board/DuplicatesBanner';
 import FollowUpPrompt from '../components/job/FollowUpPrompt';
 import ActionMenu from '../components/job/ActionMenu';
 import WorkArrangement from '../components/WorkArrangement';
+import ThisWeekCard from '../components/goals/ThisWeekCard';
 
 const FOCUS = 'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus';
 const LAYOUT_KEY = 'spotlight.dashboard.layout';
@@ -83,7 +84,7 @@ const AiExposureNote = ({ job }) => {
   );
 };
 
-const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView, ranking, provisional = false }) => {
+const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initialView, ranking, provisional = false, weekly, onCheckIn }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [companyFilter, setCompanyFilter] = useState([]);
@@ -528,6 +529,8 @@ const DashboardView = ({ onViewJob, jobs = [], loading = false, onRefresh, initi
         </Button>
       </div>
     </div>
+
+    {weekly && <ThisWeekCard weekly={weekly} onOpenJob={onViewJob} onCheckIn={onCheckIn} />}
 
     <DuplicatesBanner onRefresh={onRefresh} />
 

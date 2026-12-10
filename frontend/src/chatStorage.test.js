@@ -271,3 +271,22 @@ describe('conversation storage: many conversations', () => {
     expect('ended' in createConversation()).toBe(false);
   });
 });
+
+describe('conversation storage: weekly check-in', () => {
+  it('keeps the check-in type and its week, and titles it by the week', () => {
+    const c = createConversation({ type: 'check-in', week: '2026-12-07' });
+    expect(c).toMatchObject({ type: 'check-in', week: '2026-12-07', messages: [] });
+    expect(c.job).toBeUndefined();
+    expect(conversationTitle(c)).toMatch(/^Weekly check-in, week of Dec 7$/);
+    expect(normalizeConversation({ ...c, week: 'last week' }).week).toBeUndefined();
+    expect(conversationTitle({ type: 'check-in' })).toBe('Weekly check-in');
+    // Survives a save and load like any conversation.
+    const s = fakeStorage();
+    saveConversations({ activeId: c.id, conversations: [c] }, s);
+    expect(loadConversations(s).conversations[0]).toMatchObject({ type: 'check-in', week: '2026-12-07' });
+  });
+
+  it('never gives a week to other types', () => {
+    expect(normalizeConversation({ ...conv(1), week: '2026-12-07' }).week).toBeUndefined();
+  });
+});

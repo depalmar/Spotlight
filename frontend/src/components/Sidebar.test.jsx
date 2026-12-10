@@ -417,6 +417,23 @@ describe('quick stats', () => {
     expect(insight.getAttribute('title')).toBe(name);
   });
 
+  it('shows this week\'s goal progress and opens the Dashboard', async () => {
+    const setCollapsed = vi.fn();
+    const goal = { id: 'applications', label: 'Applications', done: 2, target: 3, active: true, met: false, vacuous: false };
+    const weekly = { ready: true, setCollapsed, progress: { allMet: false, goals: [goal] } };
+    const p = props({ weekly });
+    await mount(<Sidebar {...p} />);
+    const tile = host.querySelector('[data-sidebar-week]');
+    expect(tile.textContent).toContain('This week');
+    expect(tile.textContent).toContain('2 of 3 applications');
+    expect(tile.getAttribute('aria-label')).toBe('This week: 2 of 3 applications. Show your weekly goals on the Dashboard');
+    await click(tile);
+    expect(setCollapsed).toHaveBeenCalledWith(false);
+    expect(p.onNavigate).toHaveBeenCalledWith('dashboard');
+    await act(async () => { root.render(<Sidebar {...props({ weekly: { ...weekly, progress: { allMet: false, goals: [] } } })} />); });
+    expect(host.querySelector('[data-sidebar-week]')).toBeNull(); // every goal off
+  });
+
   it('is not shown on the collapsed rail', async () => {
     window.localStorage.setItem(SIDEBAR_KEY, 'collapsed');
     await mount(<Sidebar {...props()} />);
