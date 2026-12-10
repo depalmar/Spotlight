@@ -1697,14 +1697,15 @@ def api_analytics_insights() -> dict[str, str]:
         pipeline_context = _build_pipeline_context()
         prompt = (
             "You are a senior career strategist analyzing a job search pipeline. "
-            "Given the data below, provide exactly 5 bullet points using • character.\n\n"
-            "Include:\n"
-            "1. Pipeline health assessment (conversion rate from saved → applied → interview)\n"
-            "2. Biggest opportunity the candidate is overlooking\n"
-            "3. Pattern in the highest-scoring jobs (what they have in common)\n"
-            "4. Specific next action to take THIS WEEK with a named company/role\n"
-            "5. Strategic risk or blind spot in the current approach\n\n"
-            "Be specific — name actual companies and roles from the data. No generic advice.\n\n"
+            "Given the data below, write a scannable Markdown summary with exactly these five sections, in order:\n"
+            "Pipeline health (conversion saved → applied → interview), Biggest overlooked opportunity, "
+            "What the best-fitting jobs have in common, Do this week (a named company and role), Risk or blind spot.\n\n"
+            "Format, strictly:\n"
+            "- Each section is a top-level bullet whose text is only the section name in bold, e.g. `- **Pipeline health**`.\n"
+            "- Under it, 2 or 3 indented sub-bullets (`  - `), each one short sentence of at most 20 words.\n"
+            "- No paragraphs, no headings, no introduction or closing line.\n"
+            "- Link a job the first time you name it as [Job title](job:ID).\n\n"
+            "Be specific: name actual companies and roles from the data. No generic advice.\n\n"
             "Pipeline Data:\n" + pipeline_context
         )
         import config

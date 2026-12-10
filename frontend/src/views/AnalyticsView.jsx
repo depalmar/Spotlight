@@ -91,6 +91,30 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
 
       <NextActions actions={shapeNextActions(data)} onNavigate={onNavigate} onRefresh={onRefresh} />
 
+      {/* AI pipeline analysis: right after the next actions, so the summary is read before the detail. */}
+      <div className="p-6 bg-surface border border-hairline rounded-xl">
+        <h2 className="text-sm font-semibold text-info mb-4 flex items-center gap-2">
+          <Zap size={16} className="text-info" aria-hidden="true" /> AI pipeline analysis
+        </h2>
+        {loadingInsights ? (
+          <div role="status" className="flex items-center gap-3 text-ink-2 text-sm">
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Analyzing your pipeline…
+          </div>
+        ) : insights ? (
+          <Markdown className="text-sm text-ink-soft max-w-[85ch]" onOpenJob={onOpenJob}>{insights}</Markdown>
+        ) : enoughData ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="text-sm text-ink-2">Generate an AI summary of your pipeline (one call, about 45 seconds).</span>
+            <Button variant="secondary" className="min-h-11" onClick={loadInsights}>Generate AI analysis</Button>
+          </div>
+        ) : (
+          <span className="text-sm text-ink-muted">Add more than 10 jobs to unlock pipeline insights.</span>
+        )}
+      </div>
+
+
+      <TopMatchesPanel rows={shapeTopMatches(data)} available={Array.isArray(data?.top_matches)} onOpenJob={onOpenJob} />
+
       {/* One of the most useful views, so it sits near the top at full width. */}
       <Panel title="Pay vs. fit" hint="Which jobs pay best for how well they fit. Filter, then click a dot to see the jobs behind it.">
         {scatterData.length < MIN_CHART_POINTS ? (
@@ -137,28 +161,7 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         <CoveragePanel coverage={shapeCoverage(data)} />
       </div>
 
-      {/* AI Insights Widget */}
-      <div className="p-6 bg-surface border border-hairline rounded-xl">
-        <h2 className="text-sm font-semibold text-info mb-4 flex items-center gap-2">
-          <Zap size={16} className="text-info" aria-hidden="true" /> AI pipeline analysis
-        </h2>
-        {loadingInsights ? (
-          <div role="status" className="flex items-center gap-3 text-ink-2 text-sm">
-            <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Analyzing your pipeline…
-          </div>
-        ) : insights ? (
-          <Markdown className="text-sm text-ink-soft">{insights}</Markdown>
-        ) : enoughData ? (
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="text-sm text-ink-2">Generate an AI summary of your pipeline (one call, about 45 seconds).</span>
-            <Button variant="secondary" className="min-h-11" onClick={loadInsights}>Generate AI analysis</Button>
-          </div>
-        ) : (
-          <span className="text-sm text-ink-muted">Add more than 10 jobs to unlock pipeline insights.</span>
-        )}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div>
         <Panel title="Jobs added over time">
           {timelineData.length < MIN_CHART_POINTS ? (
             <EmptyNote>This chart appears once jobs have been added on at least {MIN_CHART_POINTS} different days.</EmptyNote>
@@ -186,7 +189,6 @@ const AnalyticsView = ({ stats, analytics, jobs, onOpenJob, onNavigate, onRefres
         </Panel>
       </div>
 
-      <TopMatchesPanel rows={shapeTopMatches(data)} available={Array.isArray(data?.top_matches)} onOpenJob={onOpenJob} />
     </div>
   );
 };
