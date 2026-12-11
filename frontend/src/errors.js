@@ -18,6 +18,9 @@ const TIMEOUT = /timed? ?out|timeout/i;
 const RATE = /too many (requests|jobs)|rate limit|queue is full/i;
 const SEARCH = /\b(brave|tavily|serper)\b|search (provider|key)/i;
 const AI = /\bai (provider|scoring)|api key|anthropic|openai|gemini|ollama|claude|credit balance|quota|unauthori[sz]ed|authentication|invalid x-api-key|model .*not found|provider/i;
+// The server's own sentence about a local model (modules/ai_client._failure_message):
+// it already names the cause and the fix, so it is shown as it is.
+const LOCAL_AI = /^Ollama (did not answer|is not reachable|has no model)\b/;
 
 /**
  * { kind, cause, next, raw }. kind: network | timeout | rate | search | ai | other.
@@ -26,6 +29,9 @@ const AI = /\bai (provider|scoring)|api key|anthropic|openai|gemini|ollama|claud
 export function describeError(e) {
   const raw = rawMessage(e);
   const status = Number(e?.status) || 0;
+  if (LOCAL_AI.test(raw)) {
+    return { kind: 'ai', cause: raw, next: '', raw };
+  }
   if (e?.name === 'AbortError' || TIMEOUT.test(raw)) {
     return { kind: 'timeout', cause: 'The request timed out.', next: 'Try again in a moment.', raw };
   }
@@ -55,5 +61,5 @@ export function errorText(prefix, e) {
 // whenever it says something the visible text does not.
 export function toastError(prefix, e) {
   const d = describeError(e);
-  toast(errorText(prefix, e), 'error', d.kind === 'other' ? {} : { details: d.raw });
+  toast(errorText(prefix, e), 'error', d.kind === 'other' || d.raw === d.cause ? {} : { details: d.raw });
 }

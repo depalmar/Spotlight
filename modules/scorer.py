@@ -18,6 +18,7 @@ import config
 from config import CANDIDATE_PROFILE_PATH
 from modules import ai_risk, factor_scoring, ranking
 from modules.ai_client import call_ai_json, sanitize_prompt_input
+from modules.skills import normalize_skill, profile_skills
 from modules.text_safety import safe_model_markdown
 
 logger = logging.getLogger(__name__)
@@ -508,7 +509,8 @@ def _score_role_fit(description: str, custom_factors: list[dict[str, str]] | Non
     if not description or len(description.strip()) < 50:
         return {"score": 50, "ai_scored": False, "rationale": "Insufficient job description for analysis."}
 
-    prompt = build_role_fit_prompt(_load_candidate_profile(), description, custom_factors)
+    profile = _load_candidate_profile()
+    prompt = build_role_fit_prompt(profile, description, custom_factors)
 
     try:
         result = call_ai_json(prompt, system=ROLE_FIT_SYSTEM)
@@ -516,6 +518,7 @@ def _score_role_fit(description: str, custom_factors: list[dict[str, str]] | Non
             raise ValueError("role-fit reply is not a JSON object")
         custom_raw = result.pop("custom_factors", None)
         validated = _validate_role_fit_result(result)
+        validated["missing_skills"] = _drop_listed_skills(validated["missing_skills"], profile)
         validated["ai_scored"] = True
         if custom_factors:
             validated["custom_factors"] = factor_scoring.validate_custom_scores(custom_raw, custom_factors)
@@ -523,6 +526,16 @@ def _score_role_fit(description: str, custom_factors: list[dict[str, str]] | Non
     except Exception as e:
         logger.error("Role fit scoring failed: %s", e)
         return {"score": 50, "ai_scored": False, "rationale": f"Scoring failed: {e}"}
+
+
+def _drop_listed_skills(skills: list[str], profile: dict[str, Any]) -> list[str]:
+    """Missing skills without the ones the profile already lists.
+
+    A "missing" skill the candidate lists is a model mistake (small local
+    models make it often); kept, it would show as a gap the user does not have.
+    """
+    have = profile_skills(profile)
+    return [s for s in skills if normalize_skill(s) not in have]
 
 
 def _validate_role_fit_result(result: dict[str, Any]) -> dict[str, Any]:

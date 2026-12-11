@@ -226,3 +226,21 @@ def aggregate_skills(jobs: list[dict[str, Any]], top: int = 10) -> dict[str, Any
         out[label] = _top(groups, labels, jobs, top)
     out["distinct_gap_phrases"] = len(raw_gap_phrases)
     return out
+
+
+# Profile lists that are not skills (titles, places, companies, scoring criteria).
+_NOT_SKILL_LISTS = frozenset({"target_titles", "preferred_regions", "preferred_companies", "role_fit_criteria"})
+
+
+def profile_skills(profile: dict[str, Any] | None) -> dict[str, str]:
+    """Grouping key -> the profile's own wording, for every skill-like list in the profile."""
+    out: dict[str, str] = {}
+    for field, values in (profile or {}).items():
+        if field in _NOT_SKILL_LISTS or not isinstance(values, list):
+            continue
+        for value in values:
+            if isinstance(value, str) and value.strip():
+                key = normalize_skill(value)
+                if key and key not in out:
+                    out[key] = " ".join(value.split())[:80]
+    return out

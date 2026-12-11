@@ -200,10 +200,13 @@ The Anthropic SDK reads and refreshes the stored token itself; Spotlight only ch
 | `CLAUDE_MODEL`    | No | Claude model (recommended: claude-sonnet-5-5) |
 | `GPT_MODEL`       | No | OpenAI model (recommended: gpt-6-luna) |
 | `AUTO_AI_EXPOSURE` | No | `true` estimates AI exposure once, in the background, for each job scored at Fit 70+ without an estimate (default: false). Settings, Scoring shows the cost per job. |
-
-Model menus were last updated in Dec 2026. Leave the model lines blank to choose in **Settings → AI & keys**: a provider's model shows "Not set" until that provider has a key, then the recommended model is preselected and labeled "(recommended)". While no model is saved, AI calls use the recommended one, and a model you saved earlier is kept. The choices live in `config.py` (`MODEL_OPTIONS`; recommended ones in `MODEL_DEFAULTS`); a saved model id that is no longer listed falls back to the recommended one. Next to the models, a cost guide estimates what typical actions cost with each model (scoring a job, tailoring a résumé, a cover letter, an interview practice session, the AI pipeline analysis, re-scoring all your jobs), from the prompts Spotlight would send for your own jobs. It is an estimate; your provider's bill is the real figure.
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | No | Local Ollama server and model (defaults: `http://localhost:11434`, `llama3.1`) |
+| `OLLAMA_NUM_CTX` | No | Context window sent to Ollama, in tokens (default: 8192, range 2048 to 131072). Ollama's own default can be too small for the résumé-tailoring prompt. |
+| `OLLAMA_TIMEOUT` | No | Seconds to wait for one Ollama reply (default: 600, range 30 to 3600). A local model on a CPU can take minutes; a timeout is not retried. |
 | `POLLING_ENABLED` | No | Enable automated polling (default: false) |
 | `POLLING_INTERVAL_HOURS` | No | Hours between poll cycles (default: 6) |
+
+Model menus were last updated in Dec 2026. Leave the model lines blank to choose in **Settings → AI & keys**: a provider's model shows "Not set" until that provider has a key, then the recommended model is preselected and labeled "(recommended)". While no model is saved, AI calls use the recommended one, and a model you saved earlier is kept. The choices live in `config.py` (`MODEL_OPTIONS`; recommended ones in `MODEL_DEFAULTS`); a saved model id that is no longer listed falls back to the recommended one. Next to the models, a cost guide estimates what typical actions cost with each model (scoring a job, tailoring a résumé, a cover letter, an interview practice session, the AI pipeline analysis, re-scoring all your jobs), from the prompts Spotlight would send for your own jobs. It is an estimate; your provider's bill is the real figure.
 
 ### Candidate Profile (`candidate_profile.json`)
 

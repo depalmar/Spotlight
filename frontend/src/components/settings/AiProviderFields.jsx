@@ -193,6 +193,11 @@ export default function ProviderConnection({ provider, env, setEnv, tests = null
           <code className="font-mono text-xs">OLLAMA_BASE_URL</code> and <code className="font-mono text-xs">OLLAMA_MODEL</code> from your <code className="font-mono text-xs">.env</code> file
           (defaults: <code className="font-mono text-xs">http://localhost:11434</code>, <code className="font-mono text-xs">llama3.1</code>).
         </p>
+        <p>
+          A local model is slower than a cloud one. Without a GPU that Ollama can use, scoring a job can take about a minute and
+          tailoring a résumé a few minutes. By default Spotlight waits up to 10 minutes for each reply; change it with{' '}
+          <code className="font-mono text-xs">OLLAMA_TIMEOUT</code> (seconds) in <code className="font-mono text-xs">.env</code>.
+        </p>
         <KeyTest provider="ollama" tests={tests} label="Test Ollama" needsSave={needsSave} />
       </div>
     );

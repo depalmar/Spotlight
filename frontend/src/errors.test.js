@@ -22,6 +22,18 @@ describe('describeError', () => {
     expect(describeError(new Error('Anthropic API key is invalid')).kind).toBe('ai');
   });
 
+  it('shows the server sentence about a local model as it is', () => {
+    const body = '{"detail":"Ollama did not answer within 600 seconds. A local model can be slow without a GPU: try a smaller model, give it longer with OLLAMA_TIMEOUT in .env, or let Ollama use a GPU."}';
+    const d = describeError(httpErr(502, body));
+    expect(d.kind).toBe('ai');
+    expect(d.cause).toMatch(/^Ollama did not answer within 600 seconds\./);
+    expect(d.next).toBe('');
+    expect(errorText('Could not tailor the résumé', httpErr(502, '{"detail":"Ollama is not reachable. Start Ollama and try again."}')))
+      .toBe('Could not tailor the résumé. Ollama is not reachable. Start Ollama and try again.');
+    // Other text that merely mentions Ollama keeps the general advice.
+    expect(describeError(new Error('ollama failed')).cause).toBe('The AI provider did not answer.');
+  });
+
   it('maps search provider failures and timeouts', () => {
     expect(describeError(new Error('Brave API key missing')).kind).toBe('search');
     const abort = Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' });

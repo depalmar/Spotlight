@@ -174,6 +174,21 @@ FIRECRAWL_API_KEY: str = env_api_key("FIRECRAWL_API_KEY")
 OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "llama3.1")
 
+
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    """A whole number from the environment within [low, high]; anything else gives the default."""
+    raw = os.getenv(name, "").strip()
+    return int(raw) if raw.isdigit() and low <= int(raw) <= high else default
+
+
+# Context window sent with every Ollama call, in tokens. Ollama's own default
+# can be as small as 4,096, which silently cuts the start off a tailoring
+# prompt. One fixed size: changing it between calls makes Ollama reload the model.
+OLLAMA_NUM_CTX: int = _env_int("OLLAMA_NUM_CTX", 8192, 2048, 131072)
+# Seconds to wait for one Ollama reply. A local model on a CPU can take
+# minutes to tailor a résumé; a timeout is not retried (it would start over).
+OLLAMA_TIMEOUT: int = _env_int("OLLAMA_TIMEOUT", 600, 30, 3600)
+
 # Scoring Weights (remote, role_fit, company, comp)
 _WEIGHT_KEYS = ["remote", "role_fit", "company", "comp"]
 _weights_raw = os.getenv("SCORING_WEIGHTS", "40,30,20,10")

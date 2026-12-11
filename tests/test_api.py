@@ -193,6 +193,37 @@ class TestTailorResume:
             body = z.read("word/document.xml").decode("utf-8")
         assert "Tailoring notes" in body and "Talking points" in body and "Point 1" in body
 
+    def test_tailor_provider_failure_is_a_502_with_the_reason(self, client, tmp_path):
+        import json as _json
+
+        import config
+        from modules.ai_client import AIProviderError
+
+        resume_file = tmp_path / "master_resume.json"
+        resume_file.write_text(_json.dumps({"contact": {"name": "Test"}, "summary": "Test", "experience": []}), encoding="utf-8")
+        reason = "Ollama did not answer within 600 seconds. Try a smaller model."
+        boom = AIProviderError("All AI providers failed. Errors: ollama failed: timed out", public=reason)
+        with patch("api.db") as mock_db, patch("api.call_ai_json", side_effect=boom), \
+             patch("api.MASTER_RESUME_PATH", resume_file), patch.object(config, "AI_PROVIDER", "ollama"):
+            mock_db.get_job.return_value = SAMPLE_JOB
+            response = client.post("/api/jobs/1/tailor")
+        assert response.status_code == 502
+        assert response.json()["detail"] == reason
+
+    def test_tailor_other_failure_stays_generic(self, client, tmp_path):
+        import json as _json
+
+        import config
+
+        resume_file = tmp_path / "master_resume.json"
+        resume_file.write_text(_json.dumps({"contact": {"name": "Test"}, "summary": "Test", "experience": []}), encoding="utf-8")
+        with patch("api.db") as mock_db, patch("api.call_ai_json", side_effect=RuntimeError("secret-detail")), \
+             patch("api.MASTER_RESUME_PATH", resume_file), patch.object(config, "AI_PROVIDER", "ollama"):
+            mock_db.get_job.return_value = SAMPLE_JOB
+            response = client.post("/api/jobs/1/tailor")
+        assert response.status_code == 500
+        assert "secret-detail" not in response.text
+
     def test_tailor_job_not_found(self, client):
         with patch("api.db") as mock_db:
             mock_db.get_job.return_value = None
