@@ -375,3 +375,44 @@ class TestOllamaLocalModels:
             ai_client.call_ai("hi")
         assert exc.value.public == "Google (Gemini) did not answer. Check Settings, AI & keys, and try again."
         assert "secret-detail" in str(exc.value)  # the log keeps the detail
+
+
+class TestOllamaIsNeverASilentFallback:
+    """Security review F101: Ollama answers only when it was chosen."""
+
+    def test_cloud_failure_does_not_fall_back_to_ollama(self):
+        ollama = MagicMock(return_value="from ollama")
+        with patch.object(config, "ANTHROPIC_API_KEY", ""), \
+             patch.object(config, "GOOGLE_API_KEY", "test-google-key"), \
+             patch.object(config, "OPENAI_API_KEY", ""), \
+             patch.object(config, "AI_PROVIDER", "gemini"), \
+             patch.object(ai_client._PROVIDERS["gemini"], "call", side_effect=ValueError("bad request")), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", ollama), \
+             pytest.raises(ai_client.AIProviderError):
+            ai_client.call_ai("hi")
+        ollama.assert_not_called()
+
+    def test_no_key_sends_nothing_to_the_local_port(self):
+        ollama = MagicMock(return_value="from ollama")
+        with patch.object(config, "ANTHROPIC_API_KEY", ""), \
+             patch.object(config, "GOOGLE_API_KEY", ""), \
+             patch.object(config, "OPENAI_API_KEY", ""), \
+             patch.object(config, "AI_PROVIDER", "gemini"), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", ollama):
+            with pytest.raises(RuntimeError, match="No AI provider is configured"):
+                ai_client.call_ai("hi")
+            assert ai_client.active_model() == ("", "")
+        ollama.assert_not_called()
+
+    def test_chosen_ollama_is_used(self):
+        with patch.object(config, "AI_PROVIDER", "ollama"), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", return_value="from ollama"):
+            assert ai_client.call_ai("hi") == "from ollama"
+
+    @pytest.mark.parametrize("chat_provider", ["ollama", "Ollama", " OLLAMA "])
+    def test_chat_provider_ollama_is_used_whatever_the_case(self, chat_provider):
+        with patch.object(config, "GOOGLE_API_KEY", "test-google-key"), \
+             patch.object(config, "AI_PROVIDER", "gemini"), \
+             patch.object(ai_client._PROVIDERS["gemini"], "call", return_value="from gemini"), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", return_value="from ollama"):
+            assert ai_client.call_ai("hi", provider_name=chat_provider) == "from ollama"

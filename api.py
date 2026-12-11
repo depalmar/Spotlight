@@ -2344,12 +2344,8 @@ def api_cost_guide(model: str | None = None, practice: int = Query(0, ge=0, le=1
     else:
         provider, model = ai_client.active_model()
         primary = (config.AI_PROVIDER or "").lower()
-        # Ollama is "available" whenever a URL is set; without any key and without
-        # choosing Ollama, nothing is really set up yet.
-        unset = not provider or (
-            provider == "ollama" and primary != "ollama" and not ai_client._has_configured_provider()
-        )
-        if unset and primary in _PROVIDER_MODEL_KEY:
+        # Nothing set up yet (Ollama is never a fallback, so it only shows here when chosen).
+        if not provider and primary in _PROVIDER_MODEL_KEY:
             ready = False
             provider = primary
             model = config.RECOMMENDED_MODELS[_PROVIDER_MODEL_KEY[primary]]
