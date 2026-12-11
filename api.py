@@ -2121,7 +2121,9 @@ async def api_get_env() -> dict[str, str]:
     floor, ceiling = _comp_targets()
     return {
         "AI_PROVIDER": os.getenv("AI_PROVIDER", "gemini"),
-        "CHAT_AI_PROVIDER": os.getenv("CHAT_AI_PROVIDER", "gemini"),
+        # Unset, chat follows AI_PROVIDER (config.py). Reporting "gemini" here made
+        # Settings save CHAT_AI_PROVIDER=gemini for an Ollama user who never chose it.
+        "CHAT_AI_PROVIDER": os.getenv("CHAT_AI_PROVIDER") or os.getenv("AI_PROVIDER", "gemini"),
         "ANTHROPIC_API_KEY": _mask_key(env_api_key("ANTHROPIC_API_KEY")),
         "ANTHROPIC_AUTH": config.ANTHROPIC_AUTH,
         "ANTHROPIC_CONSOLE_PROFILE": config.ANTHROPIC_CONSOLE_PROFILE,

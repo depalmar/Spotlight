@@ -67,7 +67,16 @@ export function aiStatus(env) {
   const primary = String(env?.AI_PROVIDER || '').toLowerCase();
   const name = PROVIDER_NAMES[primary] || 'Your AI provider';
   if (primary === 'ollama') {
-    return { ready: true, provider: 'ollama', model: '', message: 'AI features use Ollama on this computer. Keep it running.' };
+    // The backend never falls back to a cloud provider from Ollama, even with a key saved.
+    // Only a chat provider chosen below (with a key) takes the features that follow it.
+    const chat = String(env?.CHAT_AI_PROVIDER || 'ollama').toLowerCase();
+    if (chat !== 'ollama' && PROVIDER_NAMES[chat] && hasUsableKey(env, chat)) {
+      return {
+        ready: true, provider: 'ollama', model: '',
+        message: `AI features use Ollama on this computer, except chat, practice sessions and the AI analysis, which use ${PROVIDER_NAMES[chat]}, the chat provider below. Keep Ollama running.`,
+      };
+    }
+    return { ready: true, provider: 'ollama', model: '', message: 'AI features use Ollama on this computer, never a cloud provider. Keep it running.' };
   }
   const consoleMode = primary === 'anthropic' && (env?.ANTHROPIC_AUTH || 'api_key') === 'console';
   const missing = consoleMode ? 'has no Claude Console sign-in yet' : 'has no API key yet';

@@ -340,6 +340,14 @@ class TestEnvSettings:
             assert "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" in data["ANTHROPIC_API_KEY"]
             assert data["AI_PROVIDER"] == "gemini"
 
+    def test_get_env_unset_chat_provider_follows_ai_provider(self, client):
+        """An Ollama user who never set CHAT_AI_PROVIDER must not see (and then save) gemini."""
+        with patch("os.getenv") as mock_env:
+            mock_env.side_effect = lambda key, default="": {"AI_PROVIDER": "ollama"}.get(key, default)
+            data = client.get("/api/settings/env").json()
+        assert data["AI_PROVIDER"] == "ollama"
+        assert data["CHAT_AI_PROVIDER"] == "ollama"
+
     def test_put_env_skips_masked(self, client):
         import config
         from api import _MASK

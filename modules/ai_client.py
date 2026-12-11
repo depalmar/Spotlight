@@ -349,9 +349,15 @@ def _build_provider_chain() -> list[AIProvider]:
     pipeline) to whatever listens on that local port (security review F101).
     AI_PROVIDER=ollama uses it, and CHAT_AI_PROVIDER=ollama for chat
     (``call_ai(provider_name="ollama")``).
+
+    The other way round too: with AI_PROVIDER=ollama the chain is Ollama alone.
+    Someone who chose a local model must not have a failure (Ollama stopped or
+    too slow) send the prompt to a cloud provider whose key is still saved.
     """
     import config
     primary = config.AI_PROVIDER.lower()
+    if primary == "ollama":
+        return [_PROVIDERS["ollama"]]
     chain: list[AIProvider] = []
 
     if primary in _PROVIDERS:

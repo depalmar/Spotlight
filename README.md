@@ -200,7 +200,7 @@ The Anthropic SDK reads and refreshes the stored token itself; Spotlight only ch
 | `CLAUDE_MODEL`    | No | Claude model (recommended: claude-sonnet-5-5) |
 | `GPT_MODEL`       | No | OpenAI model (recommended: gpt-6-luna) |
 | `AUTO_AI_EXPOSURE` | No | `true` estimates AI exposure once, in the background, for each job scored at Fit 70+ without an estimate (default: false). Settings, Scoring shows the cost per job. |
-| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | No | Local Ollama server and model (defaults: `http://localhost:11434`, `llama3.1`). Used only when `AI_PROVIDER` (or `CHAT_AI_PROVIDER` for chat) is `ollama`, never as an automatic fallback. |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | No | Local Ollama server and model (defaults: `http://localhost:11434`, `llama3.1`). Used only when `AI_PROVIDER` (or `CHAT_AI_PROVIDER` for chat) is `ollama`, never as an automatic fallback. With `AI_PROVIDER=ollama`, nothing falls back to a cloud provider either, even with a key saved. |
 | `OLLAMA_NUM_CTX` | No | Context window sent to Ollama, in tokens (default: 8192, range 2048 to 131072). Ollama's own default can be too small for the résumé-tailoring prompt. |
 | `OLLAMA_TIMEOUT` | No | Seconds to wait for one Ollama reply (default: 600, range 30 to 3600). A local model on a CPU can take minutes; a timeout is not retried. |
 | `POLLING_ENABLED` | No | Enable automated polling (default: false) |
