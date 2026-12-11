@@ -226,11 +226,18 @@ def _server_error(e: Exception, status_code: int = 500, public: str = "Internal 
 
 
 def _ai_failure(e: Exception) -> HTTPException:
-    """An AI feature failed: say what is missing when no provider is set up, else a generic error."""
+    """An AI feature failed: say what is missing when no provider is set up.
+
+    When the provider itself failed (timeout, not running, unknown model) it is
+    a 502 with the provider's plain sentence; anything else stays a generic 500.
+    """
     problem = ai_client.ai_setup_problem()
     if problem:
         logger.warning("AI feature unavailable: %s", problem)
         return HTTPException(status_code=400, detail=problem)
+    if isinstance(e, ai_client.AIProviderError):
+        logger.warning("AI feature failed: %s", e)
+        return HTTPException(status_code=502, detail=e.public)
     return _server_error(e)
 
 
@@ -2600,7 +2607,9 @@ def api_test_key(payload: TestKeyRequest) -> dict[str, Any]:
                             "Run `ant auth login` in a terminal, then test again."
                         )
                     return _err(_NO_KEY)
-                reply = p.probe(prompt, 64, model=model) if model and model != saved else p.call(prompt, None, 64)
+                # Ollama's probe keeps the test short; its call may wait OLLAMA_TIMEOUT.
+                use_probe = provider == "ollama" or (model and model != saved)
+                reply = p.probe(prompt, 64, model=model) if use_probe else p.call(prompt, None, 64)
             text = (str(reply) or "").strip()[:40] or "(empty reply)"
             shown = model or (cfg.OLLAMA_MODEL if provider == "ollama" else provider)
             return _ok(f"{shown} responded: {text}")

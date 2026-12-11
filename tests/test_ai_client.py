@@ -2,6 +2,7 @@
 import json
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 import config
@@ -290,3 +291,87 @@ class TestCallAiTransientRetry:
              pytest.raises(RuntimeError):
             ai_client.call_ai("hi")
         assert call.call_count == 1
+
+
+class TestOllamaLocalModels:
+    """Ollama runs on this machine: a fixed context window, one long wait, a plain reason on failure."""
+
+    @staticmethod
+    def _reply(text="OK"):
+        resp = MagicMock()
+        resp.json.return_value = {"response": text}
+        return resp
+
+    @pytest.fixture
+    def only_ollama(self):
+        """AI_PROVIDER=ollama and no cloud key: a typical local-only install."""
+        with patch.object(config, "ANTHROPIC_API_KEY", ""), patch.object(config, "GOOGLE_API_KEY", ""), \
+             patch.object(config, "OPENAI_API_KEY", ""), patch.object(config, "AI_PROVIDER", "ollama"), \
+             patch.object(config, "OLLAMA_MODEL", "llama3.1"), patch.object(config, "OLLAMA_TIMEOUT", 600), \
+             patch.object(ai_client.time, "sleep"):
+            yield
+
+    def test_call_sends_the_context_window_and_waits_ollama_timeout(self):
+        with patch.object(config, "OLLAMA_NUM_CTX", 8192), patch.object(config, "OLLAMA_TIMEOUT", 600), \
+             patch.object(ai_client.httpx, "post", return_value=self._reply()) as post:
+            assert ai_client._PROVIDERS["ollama"].call("hi", "be brief", 100) == "OK"
+        sent = post.call_args.kwargs
+        assert sent["json"]["options"] == {"num_predict": 100, "num_ctx": 8192}
+        assert sent["json"]["system"] == "be brief"
+        assert sent["timeout"].read == 600
+        assert sent["timeout"].connect == 10.0  # a stopped Ollama still fails fast
+
+    def test_settings_probe_stays_short(self):
+        with patch.object(config, "OLLAMA_TIMEOUT", 600), \
+             patch.object(ai_client.httpx, "post", return_value=self._reply()) as post:
+            ai_client._PROVIDERS["ollama"].probe("hi", 64)
+        assert post.call_args.kwargs["timeout"].read == ai_client._API_TIMEOUT
+
+    def test_ollama_timeout_is_not_retried_and_says_what_to_do(self, only_ollama):
+        call = MagicMock(side_effect=httpx.ReadTimeout("timed out"))
+        with patch.object(ai_client._PROVIDERS["ollama"], "call", call), \
+             pytest.raises(ai_client.AIProviderError) as exc:
+            ai_client.call_ai("hi")
+        assert call.call_count == 1
+        public = exc.value.public
+        assert public.startswith("Ollama did not answer within 600 seconds.")
+        assert "OLLAMA_TIMEOUT" in public
+        assert "No AI provider is configured" not in str(exc.value)
+
+    @pytest.mark.parametrize("error, expected", [
+        (httpx.ConnectError("Connection refused"), "Ollama is not reachable."),
+        (httpx.HTTPStatusError(
+            "404 Not Found",
+            request=httpx.Request("POST", "http://localhost:11434/api/generate"),
+            response=httpx.Response(404, request=httpx.Request("POST", "http://localhost:11434/api/generate")),
+        ), 'Ollama has no model named llama3.1. Run "ollama pull llama3.1"'),
+    ])
+    def test_ollama_failures_name_the_cause(self, only_ollama, error, expected):
+        with patch.object(ai_client._PROVIDERS["ollama"], "call", side_effect=error), \
+             pytest.raises(ai_client.AIProviderError) as exc:
+            ai_client.call_ai("hi")
+        assert exc.value.public.startswith(expected)
+        assert "Connection refused" not in exc.value.public
+
+    def test_cloud_timeout_is_still_retried(self):
+        call = MagicMock(side_effect=[httpx.ReadTimeout("timed out"), "OK after retry"])
+        with patch.object(config, "ANTHROPIC_API_KEY", "sk-ant-test"), \
+             patch.object(config, "GOOGLE_API_KEY", ""), \
+             patch.object(config, "OPENAI_API_KEY", ""), \
+             patch.object(config, "OLLAMA_BASE_URL", ""), \
+             patch.object(ai_client._PROVIDERS["anthropic"], "call", call), \
+             patch.object(ai_client.time, "sleep"):
+            assert ai_client.call_ai("hi") == "OK after retry"
+        assert call.call_count == 2
+
+    def test_the_chosen_provider_is_explained_without_its_error_text(self):
+        with patch.object(config, "ANTHROPIC_API_KEY", ""), \
+             patch.object(config, "GOOGLE_API_KEY", "test-google-key"), \
+             patch.object(config, "OPENAI_API_KEY", ""), \
+             patch.object(config, "AI_PROVIDER", "gemini"), \
+             patch.object(ai_client._PROVIDERS["gemini"], "call", side_effect=ValueError("secret-detail")), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", side_effect=httpx.ConnectError("refused")), \
+             pytest.raises(ai_client.AIProviderError) as exc:
+            ai_client.call_ai("hi")
+        assert exc.value.public == "Google (Gemini) did not answer. Check Settings, AI & keys, and try again."
+        assert "secret-detail" in str(exc.value)  # the log keeps the detail

@@ -42,3 +42,19 @@ class TestCompTargets:
 
     def test_ceiling_above_floor(self):
         assert config.TARGET_COMP_CEILING > config.TARGET_COMP_FLOOR
+
+
+class TestEnvInt:
+    """OLLAMA_NUM_CTX / OLLAMA_TIMEOUT: a whole number in range, else the default."""
+
+    @pytest.mark.parametrize("raw, expected", [
+        ("900", 900), (" 30 ", 30), ("3600", 3600),
+        ("29", 600), ("3601", 600), ("-5", 600), ("1.5", 600), ("abc", 600), ("", 600),
+    ])
+    def test_range_and_fallback(self, monkeypatch, raw, expected):
+        monkeypatch.setenv("SPOTLIGHT_TEST_INT", raw)
+        assert config._env_int("SPOTLIGHT_TEST_INT", 600, 30, 3600) == expected
+
+    def test_unset_gives_default(self, monkeypatch):
+        monkeypatch.delenv("SPOTLIGHT_TEST_INT", raising=False)
+        assert config._env_int("SPOTLIGHT_TEST_INT", 8192, 2048, 131072) == 8192

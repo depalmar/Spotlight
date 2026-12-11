@@ -25,7 +25,7 @@ from modules import ai_client
 from modules.interview_practice import candidate_block
 from modules.resume_skills import safe_skill_guidance
 from modules.scorer import is_ai_scored
-from modules.skills import GOOD_FIT, STRONG_FIT, aggregate_skills, clean_skill, normalize_skill
+from modules.skills import GOOD_FIT, STRONG_FIT, aggregate_skills, clean_skill, normalize_skill, profile_skills
 from modules.text_safety import prompt_field, strip_controls
 
 TIMEFRAMES: tuple[int, ...] = (3, 6, 12)
@@ -93,23 +93,6 @@ def clean_target(value: object) -> str:
 
 
 # --- Candidate files -------------------------------------------------------------
-
-_NOT_SKILL_LISTS = frozenset({"target_titles", "preferred_regions", "preferred_companies", "role_fit_criteria"})
-
-
-def profile_skills(profile: dict[str, Any] | None) -> dict[str, str]:
-    """Grouping key -> the profile's own wording, for every skill-like list in the profile."""
-    out: dict[str, str] = {}
-    for field, values in (profile or {}).items():
-        if field in _NOT_SKILL_LISTS or not isinstance(values, list):
-            continue
-        for value in values:
-            if isinstance(value, str) and value.strip():
-                key = normalize_skill(value)
-                if key and key not in out:
-                    out[key] = " ".join(value.split())[:80]
-    return out
-
 
 def target_titles(profile: dict[str, Any] | None) -> list[str]:
     """The profile's target titles (plain one-liners, no duplicates)."""

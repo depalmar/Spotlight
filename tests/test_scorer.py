@@ -252,6 +252,27 @@ class TestAiScoredFlag:
         assert result["score_breakdown"]["role_fit"]["ai_scored"] is False
 
 
+class TestMissingSkillsGuard:
+    """A "missing" skill the profile already lists is a model mistake and is dropped."""
+
+    def test_listed_skills_are_dropped_from_missing(self):
+        from modules import scorer
+        profile = {"core_skills": ["Go", "PostgreSQL"], "target_titles": ["Kafka"]}
+        reply = {"score": 80, "matching_skills": ["Python"], "missing_skills": ["Go", "postgresql", "Kafka", "Rust"]}
+        with patch.object(scorer, "_load_candidate_profile", return_value=profile), \
+             patch.object(scorer, "call_ai_json", return_value=reply):
+            result = scorer._score_role_fit("x" * 200)
+        # Target titles are not skills, so "Kafka" stays a gap.
+        assert result["missing_skills"] == ["Kafka", "Rust"]
+        assert result["matching_skills"] == ["Python"]
+
+    def test_empty_profile_keeps_every_gap(self):
+        from modules import scorer
+        with patch.object(scorer, "_load_candidate_profile", return_value={}), \
+             patch.object(scorer, "call_ai_json", return_value={"score": 60, "missing_skills": ["Go"]}):
+            assert scorer._score_role_fit("x" * 200)["missing_skills"] == ["Go"]
+
+
 JD = "We need a senior engineer to own our payments platform, mentor engineers, and ship Python services. " * 2
 
 

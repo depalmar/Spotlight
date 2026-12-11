@@ -44,10 +44,19 @@ _TRANSIENT_NAME_MARKERS = (
 )
 
 
+def _status_code(e: Exception) -> int | None:
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def _is_timeout(e: Exception) -> bool:
+    return "timeout" in type(e).__name__.lower()
+
+
 def _is_transient(e: Exception) -> bool:
     """Heuristic: is this provider error worth a short retry on the same provider?"""
-    status = getattr(getattr(e, "response", None), "status_code", None)
-    if isinstance(status, int) and status in _TRANSIENT_STATUS:
+    status = _status_code(e)
+    if status is not None and status in _TRANSIENT_STATUS:
         return True
     if any(m in type(e).__name__.lower() for m in _TRANSIENT_NAME_MARKERS):
         return True
@@ -77,6 +86,9 @@ class AIProvider(ABC):
     """Interface that all AI providers must implement."""
 
     name: str
+    # Retry this provider after a timeout. A cloud timeout is usually a brief
+    # hiccup; a local model that ran out of time would only start over.
+    retry_timeouts: bool = True
 
     @abstractmethod
     def is_available(self) -> bool:
@@ -261,6 +273,7 @@ class OpenAIProvider(AIProvider):
 
 class OllamaProvider(AIProvider):
     name = "ollama"
+    retry_timeouts = False
 
     def is_available(self) -> bool:
         import config
@@ -268,11 +281,22 @@ class OllamaProvider(AIProvider):
 
     def call(self, prompt: str, system: str | None, max_tokens: int) -> str:
         import config
+        return self._generate(prompt, system, max_tokens, float(config.OLLAMA_TIMEOUT))
+
+    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
+        # No key and no model menu: the test is one short call. It may have to
+        # load the model first, so it gets the cloud call limit, not the probe one.
+        import config
+        return self._generate(prompt, None, max_tokens, min(float(config.OLLAMA_TIMEOUT), _API_TIMEOUT))
+
+    @staticmethod
+    def _generate(prompt: str, system: str | None, max_tokens: int, timeout: float) -> str:
+        import config
         payload: dict[str, Any] = {
             "model": config.OLLAMA_MODEL,
             "prompt": prompt,
             "stream": False,
-            "options": {"num_predict": max_tokens},
+            "options": {"num_predict": max_tokens, "num_ctx": config.OLLAMA_NUM_CTX},
         }
         if system:
             payload["system"] = system
@@ -280,14 +304,12 @@ class OllamaProvider(AIProvider):
         response = httpx.post(
             f"{config.OLLAMA_BASE_URL}/api/generate",
             json=payload,
-            timeout=_API_TIMEOUT,
+            # Not streamed, so the reply arrives in one piece when the model is
+            # done: the read limit is the whole generation time.
+            timeout=httpx.Timeout(timeout, connect=10.0),
         )
         response.raise_for_status()
         return response.json()["response"]
-
-    def probe(self, prompt: str, max_tokens: int, model: str | None = None, api_key: str | None = None) -> str:
-        # No key and no model menu: the test is one ordinary call.
-        return self.call(prompt, None, max_tokens)
 
 
 # ---------------------------------------------------------------------------
@@ -390,6 +412,35 @@ def ai_setup_problem(provider_name: str | None = None) -> str:
     return f"No AI provider is set up: {label} has no API key yet. Add one in Settings, AI & keys."
 
 
+class AIProviderError(RuntimeError):
+    """Every provider ``call_ai`` tried failed.
+
+    ``str(e)`` carries each provider's error for the log. ``public`` is one
+    plain sentence for the user: it names the cause and the next step, and
+    holds no key, response body or exception text.
+    """
+
+    def __init__(self, message: str, public: str) -> None:
+        super().__init__(message)
+        self.public = public
+
+
+def _failure_message(provider_name: str, e: Exception) -> str:
+    """``public`` for an :class:`AIProviderError`: why ``provider_name`` failed, for the user."""
+    import config
+    if provider_name == "ollama":
+        if _is_timeout(e):
+            return (f"Ollama did not answer within {config.OLLAMA_TIMEOUT} seconds. A local model can be slow without "
+                    "a GPU: try a smaller model, give it longer with OLLAMA_TIMEOUT in .env, or let Ollama use a GPU.")
+        if isinstance(e, httpx.ConnectError):
+            return "Ollama is not reachable. Start Ollama (or check OLLAMA_BASE_URL in .env) and try again."
+        if _status_code(e) == 404:
+            model = " ".join(str(config.OLLAMA_MODEL).split())[:80]
+            return f'Ollama has no model named {model}. Run "ollama pull {model}", or set OLLAMA_MODEL in .env.'
+    label = PROVIDER_LABELS.get(provider_name, "The AI provider")
+    return f"{label} did not answer. Check Settings, AI & keys, and try again."
+
+
 # Rough list prices in USD per 1M tokens (input, output). Used for cost
 # ESTIMATES before a run and in the Settings cost guide; not a billing source
 # of truth. Output prices include thinking/reasoning tokens.
@@ -460,6 +511,7 @@ def call_ai(prompt: str, system: str | None = None, max_tokens: int = 8192, prov
     Returns:
         The AI response text.
     """
+    import config
     chain = _build_provider_chain()
     if provider_name:
         requested = get_provider(provider_name)
@@ -469,6 +521,7 @@ def call_ai(prompt: str, system: str | None = None, max_tokens: int = 8192, prov
         if requested is not None and requested.is_available():
             chain = [requested]
     errors: list[str] = []
+    failures: dict[str, Exception] = {}
 
     for provider in chain:
         if not provider.is_available():
@@ -477,7 +530,8 @@ def call_ai(prompt: str, system: str | None = None, max_tokens: int = 8192, prov
             try:
                 return provider.call(prompt, system, max_tokens)
             except Exception as e:
-                if attempt < _MAX_TRANSIENT_RETRIES and _is_transient(e):
+                retry = _is_transient(e) and (provider.retry_timeouts or not _is_timeout(e))
+                if attempt < _MAX_TRANSIENT_RETRIES and retry:
                     delay = _RETRY_BACKOFF_BASE * (2 ** attempt)
                     logger.warning(
                         "%s transient error (attempt %d/%d): %s — retrying in %.2fs",
@@ -488,14 +542,20 @@ def call_ai(prompt: str, system: str | None = None, max_tokens: int = 8192, prov
                 msg = f"{provider.name} failed: {e}"
                 logger.warning(msg)
                 errors.append(msg)
+                failures.setdefault(provider.name, e)
                 break
 
-    if not _has_configured_provider():
+    wanted = (provider_name or config.AI_PROVIDER or "").lower()
+    # Ollama needs no key, so choosing it is a setup; its own error says what went wrong.
+    if not _has_configured_provider() and wanted != "ollama":
         raise RuntimeError(
             "No AI provider is configured. Add an API key (Anthropic, Gemini, or "
             "OpenAI) in Settings or your .env file."
         )
-    raise RuntimeError(f"All AI providers failed. Errors: {'; '.join(errors)}")
+    # Explain the provider the user chose; if it never ran, the first that did.
+    name, err = (wanted, failures[wanted]) if wanted in failures else next(iter(failures.items()), ("", None))
+    public = _failure_message(name, err) if err is not None else "No AI provider answered. Check Settings, AI & keys."
+    raise AIProviderError(f"All AI providers failed. Errors: {'; '.join(errors)}", public=public)
 
 
 def call_ai_json(
