@@ -58,6 +58,20 @@ describe('aiStatus', () => {
     expect(fallback.message).toContain('so AI features use GPT-6.2 Sol instead');
     expect(aiStatus({ ...base, AI_PROVIDER: 'ollama' }).ready).toBe(true);
   });
+
+  it('keeps Ollama local even with a cloud key saved', () => {
+    const s = aiStatus({ ...base, AI_PROVIDER: 'ollama', GOOGLE_API_KEY: MASKED });
+    expect(s.provider).toBe('ollama');
+    expect(s.message).toBe('AI features use Ollama on this computer, never a cloud provider. Keep it running.');
+    // A chat provider without a key cannot be used, so chat stays on Ollama too.
+    expect(aiStatus({ ...base, AI_PROVIDER: 'ollama', CHAT_AI_PROVIDER: 'openai' }).message).toContain('never a cloud provider');
+  });
+
+  it('names a cloud chat provider chosen next to Ollama', () => {
+    const s = aiStatus({ ...base, AI_PROVIDER: 'ollama', CHAT_AI_PROVIDER: 'gemini', GOOGLE_API_KEY: MASKED });
+    expect(s.provider).toBe('ollama');
+    expect(s.message).toContain('except chat, practice sessions and the AI analysis, which use Google (Gemini)');
+  });
 });
 
 describe('setup wizard provider', () => {

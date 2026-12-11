@@ -416,3 +416,39 @@ class TestOllamaIsNeverASilentFallback:
              patch.object(ai_client._PROVIDERS["gemini"], "call", return_value="from gemini"), \
              patch.object(ai_client._PROVIDERS["ollama"], "call", return_value="from ollama"):
             assert ai_client.call_ai("hi", provider_name=chat_provider) == "from ollama"
+
+
+class TestChosenOllamaStaysLocal:
+    """AI_PROVIDER=ollama means local only: a failure never sends the prompt to a cloud provider."""
+
+    def test_ollama_failure_does_not_reach_a_saved_cloud_key(self):
+        gemini = MagicMock(return_value="from gemini")
+        with patch.object(config, "AI_PROVIDER", "ollama"), \
+             patch.object(config, "GOOGLE_API_KEY", "test-google-key"), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", side_effect=httpx.ConnectError("refused")), \
+             patch.object(ai_client._PROVIDERS["gemini"], "call", gemini), \
+             pytest.raises(ai_client.AIProviderError) as exc:
+            ai_client.call_ai("my résumé")
+        gemini.assert_not_called()
+        assert exc.value.public.startswith("Ollama is not reachable.")
+
+    def test_the_chain_is_ollama_alone(self):
+        with patch.object(config, "AI_PROVIDER", "Ollama"), \
+             patch.object(config, "GOOGLE_API_KEY", "test-google-key"):
+            assert [p.name for p in ai_client._build_provider_chain()] == ["ollama"]
+
+    def test_a_chat_provider_with_a_key_is_still_honoured(self):
+        """CHAT_AI_PROVIDER=gemini with a key is an explicit cloud choice for chat."""
+        with patch.object(config, "AI_PROVIDER", "ollama"), \
+             patch.object(config, "GOOGLE_API_KEY", "test-google-key"), \
+             patch.object(ai_client._PROVIDERS["gemini"], "call", return_value="from gemini"):
+            assert ai_client.call_ai("hi", provider_name="gemini") == "from gemini"
+
+    def test_a_chat_provider_without_a_key_stays_local(self):
+        with patch.object(config, "AI_PROVIDER", "ollama"), \
+             patch.object(config, "ANTHROPIC_API_KEY", ""), \
+             patch.object(config, "ANTHROPIC_AUTH", "api_key"), \
+             patch.object(config, "GOOGLE_API_KEY", "test-google-key"), \
+             patch.object(ai_client._PROVIDERS["ollama"], "call", return_value="from ollama"), \
+             patch.object(ai_client._PROVIDERS["gemini"], "call", return_value="from gemini"):
+            assert ai_client.call_ai("hi", provider_name="anthropic") == "from ollama"

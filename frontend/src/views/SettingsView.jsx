@@ -463,7 +463,7 @@ const SettingsView = ({ onDirtyChange, onRunSetup, initialTab, jobs, onRankingCh
             <TextField as="select" label="Primary extraction provider" hint="Used for parsing jobs and scoring." value={env.AI_PROVIDER} onChange={(e) => setEnv({ ...env, AI_PROVIDER: e.target.value })}>
               {PROVIDER_OPTIONS}
             </TextField>
-            <TextField as="select" label="Chat provider" hint="Used for the pipeline chat." value={env.CHAT_AI_PROVIDER || env.AI_PROVIDER} onChange={(e) => setEnv({ ...env, CHAT_AI_PROVIDER: e.target.value })}>
+            <TextField as="select" label="Chat provider" hint="Used for chat, practice sessions and the AI analysis." value={env.CHAT_AI_PROVIDER || env.AI_PROVIDER} onChange={(e) => setEnv({ ...env, CHAT_AI_PROVIDER: e.target.value })}>
               {PROVIDER_OPTIONS}
             </TextField>
           </div>

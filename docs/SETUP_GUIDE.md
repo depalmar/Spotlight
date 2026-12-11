@@ -100,7 +100,7 @@ ANTHROPIC_API_KEY=               # paste the key for the provider you chose
 
 - Model defaults (`claude-sonnet-5-5`, `gemini-4-hydrogen`, `gpt-6-luna`) were last updated in Dec 2026. They're configurable in `.env` or **Settings**; the menu lives in `config.py` (`MODEL_OPTIONS`), and a saved model that's no longer listed falls back to the default.
 - **No Anthropic key?** Sign in once with `ant auth login` (Claude Console account) and set `ANTHROPIC_AUTH=console`, or choose **Claude Console sign-in** in Settings. See the README section "Anthropic without an API key". A Claude Pro/Max subscription can't be used.
-- If `AI_PROVIDER` and your key don't match, Spotlight falls back to whichever provider **is** configured, so it still works. With **no** key set it won't crash — it shows a clear "add an API key" message.
+- If `AI_PROVIDER` and your key don't match, Spotlight falls back to whichever cloud provider **is** configured, so it still works. Ollama is the exception both ways: it is never a fallback, and when you choose it (`AI_PROVIDER=ollama`) nothing falls back to a cloud provider. With **no** key set it won't crash — it shows a clear "add an API key" message.
 
 ### 2c. Localhost note (you're already set)
 
