@@ -342,7 +342,14 @@ register_provider(OllamaProvider())
 
 
 def _build_provider_chain() -> list[AIProvider]:
-    """Build an ordered fallback chain based on AI_PROVIDER config."""
+    """Build an ordered fallback chain based on AI_PROVIDER config.
+
+    Ollama is in the chain only when it is the primary provider. OLLAMA_BASE_URL
+    has a default, so as a silent fallback it would send prompts (résumé,
+    pipeline) to whatever listens on that local port (security review F101).
+    AI_PROVIDER=ollama uses it, and CHAT_AI_PROVIDER=ollama for chat
+    (``call_ai(provider_name="ollama")``).
+    """
     import config
     primary = config.AI_PROVIDER.lower()
     chain: list[AIProvider] = []
@@ -351,7 +358,7 @@ def _build_provider_chain() -> list[AIProvider]:
         chain.append(_PROVIDERS[primary])
 
     for name, provider in _PROVIDERS.items():
-        if name != primary:
+        if name != primary and name != "ollama":
             chain.append(provider)
 
     return chain
@@ -514,7 +521,7 @@ def call_ai(prompt: str, system: str | None = None, max_tokens: int = 8192, prov
     import config
     chain = _build_provider_chain()
     if provider_name:
-        requested = get_provider(provider_name)
+        requested = get_provider(provider_name.strip().lower())
         # Honour an explicit provider only when it is actually configured;
         # otherwise fall back to the full chain so a provider/key mismatch
         # (e.g. AI_PROVIDER=anthropic but only a Gemini key is set) still works.

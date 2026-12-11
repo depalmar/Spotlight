@@ -224,9 +224,10 @@ class TestCostGuide:
         assert data["ready"] is False
         assert data["model"] == config.RECOMMENDED_MODELS["GPT_MODEL"]
 
-    def test_an_unchosen_ollama_fallback_is_not_set_up(self, client):
-        with patch("api.ai_client.active_model", return_value=("ollama", "llama3.1")), \
-                patch.object(ai_client, "_has_configured_provider", return_value=False), \
+    def test_an_unchosen_ollama_is_not_set_up(self, client):
+        # No key and Gemini chosen: Ollama is never a fallback (F101), so nothing is set up.
+        with patch.object(config, "ANTHROPIC_API_KEY", ""), patch.object(config, "GOOGLE_API_KEY", ""), \
+                patch.object(config, "OPENAI_API_KEY", ""), patch.object(config, "ANTHROPIC_AUTH", "api_key"), \
                 patch.object(config, "AI_PROVIDER", "gemini"):
             data = client.get("/api/settings/cost-guide").json()
         assert data["ready"] is False and data["local"] is False
